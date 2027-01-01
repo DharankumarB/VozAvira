@@ -1,0 +1,233 @@
+// VozAvira — Phase 1 database schema (PostgreSQL via Prisma).
+// Docs: docs/DATABASE_SCHEMA.md. All timestamps are UTC (`timestamptz`).
+// Hospital time zones are stored as IANA names on Hospital, never derived
+// from user devices. No passwords, tokens, or clinical data are stored here:
+// identity lives in Firebase Auth; this database holds application profiles,
+// roles, memberships and audit events only.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum AccountStatus {
+  ACTIVE
+  SUSPENDED
+  DISABLED
+}
+
+enum PlatformRole {
+  PLATFORM_ADMIN
+}
+
+enum MembershipRole {
+  DOCTOR
+  RECEPTIONIST
+  HOSPITAL_ADMIN
+}
+
+enum MembershipStatus {
+  ACTIVE
+  SUSPENDED
+  REVOKED
+}
+
+enum HospitalStatus {
+  ONBOARDING
+  ACTIVE
+  SUSPENDED
+  DISABLED
+}
+
+enum DoctorVerificationStatus {
+  UNVERIFIED
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
+enum DepartmentStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum ThemePreference {
+  SYSTEM
+  LIGHT
+  DARK
+}
+
+enum AuditOutcome {
+  SUCCESS
+  FAILURE
+  DENIED
+}
+
+/// Internal application user, keyed 1:1 to a Firebase Auth UID.
+/// Created idempotently by POST /auth/sync after Firebase token verification.
+/// Passwords are NEVER stored here.
+model User {
+  id              String        @id @default(uuid()) @db.Uuid
+  firebaseUid     String        @unique
+  email           String        @unique
+  fullName        String
+  profileImageUrl String?
+  accountStatus   AccountStatus @default(ACTIVE)
+  createdAt       DateTime      @default(now()) @db.Timestamptz(6)
+  updatedAt       DateTime      @updatedAt @db.Timestamptz(6)
+
+  patientProfile       PatientProfile?
+  preferences          UserPreferences?
+  platformRoles        PlatformRoleAssignment[]
+  memberships          HospitalMembership[]
+  doctorProfiles       DoctorProfile[]
+  assignedPlatformRoles PlatformRoleAssignment[] @relation("PlatformRoleAssignedBy")
+  auditEvents          AuditLog[]               @relation("AuditActor")
+
+  @@index([accountStatus])
+  @@index([createdAt])
+}
+
+/// Platform-level role grant (today: PLATFORM_ADMIN only).
+/// Granted ONLY via the server-side bootstrap CLI or a future reviewed
+/// admin workflow — never via a public/self-service endpoint.
+model PlatformRoleAssignment {
+  id        String       @id @default(uuid()) @db.Uuid
+  userId    String       @db.Uuid
+  role      PlatformRole
+  assignedById String?   @db.Uuid
+  createdAt DateTime     @default(now()) @db.Timestamptz(6)
+
+  user       User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  assignedBy User? @relation("PlatformRoleAssignedBy", fields: [assignedById], references: [id], onDelete: SetNull)
+
+  @@unique([userId, role])
+  @@index([assignedById])
+}
+
+/// Minimal patient profile. No clinical/sensitive health data in Phase 1.
+model PatientProfile {
+  id                String   @id @default(uuid()) @db.Uuid
+  userId            String   @unique @db.Uuid
+  phone             String?
+  preferredLanguage String   @default("en")
+  createdAt         DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt         DateTime @updatedAt @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model UserPreferences {
+  id                 String          @id @default(uuid()) @db.Uuid
+  userId             String          @unique @db.Uuid
+  preferredLanguage  String          @default("en")
+  theme              ThemePreference @default(SYSTEM)
+  emailNotifications Boolean         @default(true)
+  inAppNotifications Boolean         @default(true)
+  updatedAt          DateTime        @updatedAt @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+/// A tenant. Every operational record is scoped to exactly one hospital.
+model Hospital {
+  id           String         @id @default(uuid()) @db.Uuid
+  name         String
+  slug         String         @unique
+  contactEmail String
+  contactPhone String?
+  address      String?
+  timeZone     String         @default("Asia/Kolkata")
+  status       HospitalStatus @default(ONBOARDING)
+  createdAt    DateTime       @default(now()) @db.Timestamptz(6)
+  updatedAt    DateTime       @updatedAt @db.Timestamptz(6)
+
+  memberships    HospitalMembership[]
+  doctorProfiles DoctorProfile[]
+  departments    Department[]
+  auditLogs      AuditLog[]
+
+  @@index([status])
+  @@index([createdAt])
+}
+
+/// Tenant-scoped role assignment. The ONLY way a user gains DOCTOR /
+/// RECEPTIONIST / HOSPITAL_ADMIN capabilities, and only inside one hospital.
+model HospitalMembership {
+  id        String           @id @default(uuid()) @db.Uuid
+  userId    String           @db.Uuid
+  hospitalId String          @db.Uuid
+  role      MembershipRole
+  status    MembershipStatus @default(ACTIVE)
+  createdAt DateTime         @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime         @updatedAt @db.Timestamptz(6)
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  hospital Hospital @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, hospitalId])
+  @@index([hospitalId, role])
+  @@index([status])
+}
+
+/// Professional profile of a doctor INSIDE one hospital.
+/// `verificationStatus` defaults to UNVERIFIED and can only be changed by a
+/// controlled administrative process — never by the doctor nor the API user.
+model DoctorProfile {
+  id                    String                 @id @default(uuid()) @db.Uuid
+  userId                String                 @db.Uuid
+  hospitalId            String                 @db.Uuid
+  displayName           String
+  specialization        String?
+  registrationReference String?
+  verificationStatus    DoctorVerificationStatus @default(UNVERIFIED)
+  createdAt             DateTime               @default(now()) @db.Timestamptz(6)
+  updatedAt             DateTime               @updatedAt @db.Timestamptz(6)
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  hospital Hospital @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, hospitalId])
+  @@index([hospitalId, verificationStatus])
+}
+
+model Department {
+  id          String           @id @default(uuid()) @db.Uuid
+  hospitalId  String           @db.Uuid
+  name        String
+  description String?
+  status      DepartmentStatus @default(ACTIVE)
+  createdAt   DateTime         @default(now()) @db.Timestamptz(6)
+  updatedAt   DateTime         @updatedAt @db.Timestamptz(6)
+
+  hospital Hospital @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
+
+  @@unique([hospitalId, name])
+  @@index([hospitalId, status])
+}
+
+/// Append-only security audit trail. Stores NO passwords, tokens, medical
+/// records or raw request payloads — only who/what/outcome/correlation id.
+model AuditLog {
+  id            String       @id @default(uuid()) @db.Uuid
+  actorUserId   String?      @db.Uuid
+  hospitalId    String?      @db.Uuid
+  action        String
+  resourceType  String
+  resourceId    String?      @db.Uuid
+  correlationId String
+  outcome       AuditOutcome
+  createdAt     DateTime     @default(now()) @db.Timestamptz(6)
+
+  actor    User?     @relation("AuditActor", fields: [actorUserId], references: [id], onDelete: SetNull)
+  hospital Hospital? @relation(fields: [hospitalId], references: [id], onDelete: SetNull)
+
+  @@index([actorUserId, createdAt])
+  @@index([hospitalId, createdAt])
+  @@index([action, createdAt])
+  @@index([correlationId])
+}

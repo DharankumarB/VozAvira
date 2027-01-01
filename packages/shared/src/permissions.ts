@@ -1,0 +1,109 @@
+import type { AppRole, MembershipRole, PlatformRole } from './roles.js';
+
+/**
+ * Least-privilege permission matrix (Phase 1).
+ *
+ * This module is the single source of truth consumed by BOTH the API
+ * (authoritative enforcement) and the web app (supplementary route guards /
+ * navigation). The backend `requirePermission` middleware re-checks every
+ * request; the frontend checks only improve UX and are never trusted.
+ *
+ * PLATFORM_ADMIN intentionally does NOT receive clinical-record permissions:
+ * platform administration is operational, not a licence to read patient data.
+ */
+export const PERMISSIONS = [
+  'profile.read',
+  'profile.update',
+  'preferences.read',
+  'preferences.update',
+  'hospital.read.own',
+  'hospital.update.own',
+  'hospital.staff.read.own',
+  'hospital.departments.read.own',
+  'hospital.departments.write.own',
+  'hospital.memberships.provision',
+  'doctor.profile.read.own',
+  'doctor.profile.update.own',
+  'platform.hospitals.read',
+  'platform.hospitals.write',
+  'platform.users.read',
+  'platform.audit.read',
+  'platform.overview.read',
+] as const;
+
+export type Permission = (typeof PERMISSIONS)[number];
+
+export const ROLE_PERMISSIONS: Readonly<Record<AppRole, readonly Permission[]>> = {
+  PATIENT: ['profile.read', 'profile.update', 'preferences.read', 'preferences.update'],
+  DOCTOR: [
+    'profile.read',
+    'profile.update',
+    'preferences.read',
+    'preferences.update',
+    'hospital.read.own',
+    'hospital.departments.read.own',
+    'doctor.profile.read.own',
+    'doctor.profile.update.own',
+  ],
+  RECEPTIONIST: [
+    'profile.read',
+    'profile.update',
+    'preferences.read',
+    'preferences.update',
+    'hospital.read.own',
+    'hospital.departments.read.own',
+  ],
+  HOSPITAL_ADMIN: [
+    'profile.read',
+    'profile.update',
+    'preferences.read',
+    'preferences.update',
+    'hospital.read.own',
+    'hospital.update.own',
+    'hospital.staff.read.own',
+    'hospital.departments.read.own',
+    'hospital.departments.write.own',
+    'hospital.memberships.provision',
+  ],
+  PLATFORM_ADMIN: [
+    'profile.read',
+    'profile.update',
+    'preferences.read',
+    'preferences.update',
+    'platform.hospitals.read',
+    'platform.hospitals.write',
+    'platform.users.read',
+    'platform.audit.read',
+    'platform.overview.read',
+    'hospital.memberships.provision',
+  ],
+} as const;
+
+export function hasPermission(role: AppRole, permission: Permission): boolean {
+  return ROLE_PERMISSIONS[role].includes(permission);
+}
+
+/** Effective AppRoles for a user: PATIENT baseline + platform + memberships. */
+export interface RoleBearer {
+  platformRoles: readonly PlatformRole[];
+  membershipRoles: readonly MembershipRole[];
+}
+
+export function effectiveRoles(bearer: RoleBearer): AppRole[] {
+  const roles = new Set<AppRole>(['PATIENT']);
+  for (const role of bearer.platformRoles) roles.add(role);
+  for (const role of bearer.membershipRoles) roles.add(role);
+  return [...roles];
+}
+
+export function bearerHasPermission(bearer: RoleBearer, permission: Permission): boolean {
+  return effectiveRoles(bearer).some((role) => hasPermission(role, permission));
+}
+
+/** Roles that may never be self-assigned through any public endpoint. */
+export const PRIVILEGED_ROLES: readonly AppRole[] = [
+  'DOCTOR',
+  'RECEPTIONIST',
+  'HOSPITAL_ADMIN',
+  'PLATFORM_ADMIN',
+] as const;

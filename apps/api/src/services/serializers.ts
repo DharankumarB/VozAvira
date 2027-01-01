@@ -1,0 +1,154 @@
+import { effectiveRoles, type AuthProfile, type PaginationMeta } from '@vozavira/shared';
+import type {
+  AuditLogRecord,
+  DepartmentRecord,
+  DoctorProfileRecord,
+  HospitalRecord,
+  StaffRow,
+  AdminUserRow,
+  UserPreferencesRecord,
+} from '../types/domain.js';
+import type { UserProfileAggregate } from '../repositories/types.js';
+
+export function paginationMeta(page: number, pageSize: number, total: number): PaginationMeta {
+  return { page, pageSize, total, totalPages: total === 0 ? 0 : Math.ceil(total / pageSize) };
+}
+
+export function offsetFor(page: number, pageSize: number): number {
+  return (page - 1) * pageSize;
+}
+
+/**
+ * Serializes the authoritative profile. `emailVerified` comes from the
+ * freshly verified Firebase token (never from the database or the client),
+ * while roles/memberships always come from the database aggregate resolved
+ * server-side on this request.
+ */
+export function toAuthProfile(aggregate: UserProfileAggregate, emailVerified: boolean): AuthProfile {
+  const activeMembershipRoles = aggregate.memberships
+    .filter((m) => m.status === 'ACTIVE')
+    .map((m) => m.role);
+  return {
+    id: aggregate.user.id,
+    firebaseUid: aggregate.user.firebaseUid,
+    email: aggregate.user.email,
+    emailVerified,
+    fullName: aggregate.user.fullName,
+    profileImageUrl: aggregate.user.profileImageUrl,
+    accountStatus: aggregate.user.accountStatus,
+    phone: aggregate.patientProfile.phone,
+    preferredLanguage: aggregate.patientProfile.preferredLanguage,
+    platformRoles: [...aggregate.platformRoles],
+    memberships: aggregate.memberships.map((m) => ({
+      id: m.id,
+      hospitalId: m.hospitalId,
+      hospitalName: m.hospital.name,
+      hospitalSlug: m.hospital.slug,
+      hospitalStatus: m.hospital.status,
+      role: m.role,
+      status: m.status,
+      createdAt: m.createdAt.toISOString(),
+    })),
+    doctorProfiles: aggregate.doctorProfiles.map(toDoctorProfile),
+    effectiveRoles: effectiveRoles({ platformRoles: aggregate.platformRoles, membershipRoles: activeMembershipRoles }),
+    createdAt: aggregate.user.createdAt.toISOString(),
+    updatedAt: aggregate.user.updatedAt.toISOString(),
+  };
+}
+
+export function toDoctorProfile(record: DoctorProfileRecord) {
+  return {
+    id: record.id,
+    hospitalId: record.hospitalId,
+    displayName: record.displayName,
+    specialization: record.specialization,
+    registrationReference: record.registrationReference,
+    verificationStatus: record.verificationStatus,
+    createdAt: record.createdAt.toISOString(),
+    updatedAt: record.updatedAt.toISOString(),
+  };
+}
+
+export function toHospitalSummary(
+  hospital: HospitalRecord,
+  extras?: {
+    membershipCounts?: Partial<Record<'DOCTOR' | 'RECEPTIONIST' | 'HOSPITAL_ADMIN', number>>;
+    departmentCount?: number;
+  },
+) {
+  return {
+    id: hospital.id,
+    name: hospital.name,
+    slug: hospital.slug,
+    contactEmail: hospital.contactEmail,
+    contactPhone: hospital.contactPhone,
+    address: hospital.address,
+    timeZone: hospital.timeZone,
+    status: hospital.status,
+    createdAt: hospital.createdAt.toISOString(),
+    updatedAt: hospital.updatedAt.toISOString(),
+    ...(extras?.membershipCounts ? { membershipCounts: extras.membershipCounts } : {}),
+    ...(extras?.departmentCount !== undefined ? { departmentCount: extras.departmentCount } : {}),
+  };
+}
+
+export function toPreferences(record: UserPreferencesRecord) {
+  return {
+    preferredLanguage: record.preferredLanguage,
+    theme: record.theme,
+    emailNotifications: record.emailNotifications,
+    inAppNotifications: record.inAppNotifications,
+    updatedAt: record.updatedAt.toISOString(),
+  };
+}
+
+export function toStaffMember(row: StaffRow) {
+  return {
+    membershipId: row.id,
+    userId: row.userId,
+    email: row.user.email,
+    fullName: row.user.fullName,
+    role: row.role,
+    status: row.status,
+    accountStatus: row.user.accountStatus,
+    joinedAt: row.createdAt.toISOString(),
+  };
+}
+
+export function toDepartment(record: DepartmentRecord) {
+  return {
+    id: record.id,
+    hospitalId: record.hospitalId,
+    name: record.name,
+    description: record.description,
+    status: record.status,
+    createdAt: record.createdAt.toISOString(),
+    updatedAt: record.updatedAt.toISOString(),
+  };
+}
+
+export function toAdminUser(row: AdminUserRow) {
+  return {
+    id: row.id,
+    email: row.email,
+    fullName: row.fullName,
+    accountStatus: row.accountStatus,
+    platformRoles: [...row.platformRoles],
+    membershipCount: row.membershipCount,
+    createdAt: row.createdAt.toISOString(),
+  };
+}
+
+export function toAuditLog(record: AuditLogRecord) {
+  return {
+    id: record.id,
+    actorUserId: record.actorUserId,
+    hospitalId: record.hospitalId,
+    action: record.action,
+    resourceType: record.resourceType,
+    resourceId: record.resourceId,
+    correlationId: record.correlationId,
+    outcome: record.outcome,
+    createdAt: record.createdAt.toISOString(),
+  };
+}

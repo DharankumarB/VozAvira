@@ -1,0 +1,45 @@
+{
+  "name": "vozavira",
+  "version": "0.1.0",
+  "private": true,
+  "description": "VozAvira — Intelligent Healthcare Appointment & Hospital Management Platform by VozLook Studios",
+  "packageManager": "npm@10.9.8",
+  "engines": {
+    "node": ">=20.0.0",
+    "npm": ">=10.0.0"
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "build:shared": "npm run build --workspace=@vozavira/shared",
+    "build:api": "npm run build --workspace=@vozavira/api",
+    "build:web": "npm run build --workspace=@vozavira/web",
+    "build": "npm run build:shared && npm run build:api && npm run build:web",
+    "typecheck": "npm run typecheck --workspace=@vozavira/shared && npm run typecheck --workspace=@vozavira/api && npm run typecheck --workspace=@vozavira/web",
+    "lint": "eslint . --max-warnings=0",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test:shared": "npm run test --workspace=@vozavira/shared",
+    "test:api": "npm run test --workspace=@vozavira/api",
+    "test:web": "npm run test --workspace=@vozavira/web",
+    "test": "npm run build:shared && npm run test:shared && npm run test:api && npm run test:web",
+    "test:e2e": "npm run test:e2e --workspace=@vozavira/web",
+    "dev:api": "npm run build:shared && npm run dev --workspace=@vozavira/api",
+    "dev:web": "npm run build:shared && npm run dev --workspace=@vozavira/web",
+    "db:generate": "npm run db:generate --workspace=@vozavira/api",
+    "db:migrate:dev": "npm run db:migrate:dev --workspace=@vozavira/api",
+    "db:migrate:deploy": "npm run db:migrate:deploy --workspace=@vozavira/api",
+    "db:seed": "npm run db:seed --workspace=@vozavira/api",
+    "bootstrap:admin": "npm run build:shared && npm run bootstrap:admin --workspace=@vozavira/api"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.22.0",
+    "eslint": "^9.22.0",
+    "eslint-config-prettier": "^10.1.1",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.3",
+    "typescript-eslint": "^8.26.0"
+  }
+}
