@@ -1,0 +1,230 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: '22'
+
+jobs:
+  lint-format:
+    name: Lint & formatting
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - run: npm run format:check
+      - run: npm run lint
+
+  typecheck:
+    name: Typecheck
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - run: npm run build:shared
+      # Prisma Client types are generated (not committed); a placeholder URL
+      # suffices because generate never connects to the database.
+      - run: npm run db:generate
+        env:
+          DATABASE_URL: postgresql://ci:ci@localhost:5432/placeholder
+      - run: npm run typecheck
+
+  unit-tests:
+    name: Unit & integration tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - run: npm run build:shared
+      - run: npm run test:shared
+      - run: npm run test:api
+      - run: npm run test:db --workspace=@vozavira/api
+      - run: npm run test:web
+
+  database:
+    name: Database (migrate, drift, seed, Prisma suite)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: vozavira
+          POSTGRES_PASSWORD: vozavira
+          POSTGRES_DB: vozavira
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U vozavira -d vozavira"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      postgres-shadow:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: vozavira
+          POSTGRES_PASSWORD: vozavira
+          POSTGRES_DB: vozavira_shadow
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U vozavira -d vozavira_shadow"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://vozavira:vozavira@localhost:5432/vozavira
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - run: npm run build:shared
+      - name: Generate Prisma Client
+        run: npm run db:generate --workspace=@vozavira/api
+      - name: Apply migrations to an empty database
+        run: npm run db:migrate:deploy --workspace=@vozavira/api
+      - name: Verify migrations match schema.prisma (no drift)
+        working-directory: apps/api
+        run: >-
+          npx prisma migrate diff
+          --from-migrations prisma/migrations
+          --to-schema-datamodel prisma/schema.prisma
+          --shadow-database-url postgresql://vozavira:vozavira@localhost:5433/vozavira_shadow
+          --exit-code
+      - name: Seed smoke test (synthetic dev data, CI only)
+        run: npm run db:seed --workspace=@vozavira/api
+        env:
+          ALLOW_SEED: 'true'
+      - name: Prisma-over-TCP integration suite
+        run: npm run test:db:prisma --workspace=@vozavira/api
+        env:
+          TEST_DATABASE_URL: postgresql://vozavira:vozavira@localhost:5432/vozavira
+
+  build:
+    name: Production builds
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - run: npm run db:generate
+        env:
+          DATABASE_URL: postgresql://ci:ci@localhost:5432/placeholder
+      - run: npm run build
+
+  security:
+    name: Dependency audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      # Fails on high/critical advisories. The tree currently audits clean;
+      # new findings must be fixed or explicitly triaged, never silenced.
+      - run: npm audit --audit-level=high
+
+  e2e:
+    name: E2E (Playwright + emulator + API + PostgreSQL)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: vozavira
+          POSTGRES_PASSWORD: vozavira
+          POSTGRES_DB: vozavira
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U vozavira -d vozavira"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://vozavira:vozavira@localhost:5432/vozavira
+      # Demo-only public Firebase web config: the browser SDK talks to the
+      # local Auth emulator (below), so these values never reach a real
+      # Firebase project. They are placeholders, not secrets.
+      VITE_FIREBASE_API_KEY: demo-api-key-not-a-secret
+      VITE_FIREBASE_AUTH_DOMAIN: vozavira-e2e.firebaseapp.com
+      VITE_FIREBASE_PROJECT_ID: vozavira-e2e
+      VITE_FIREBASE_STORAGE_BUCKET: vozavira-e2e.appspot.com
+      VITE_FIREBASE_MESSAGING_SENDER_ID: '000000000000'
+      VITE_FIREBASE_APP_ID: 1:000000000000:web:demo000000000000000000
+      VITE_FIREBASE_AUTH_EMULATOR_URL: http://127.0.0.1:9099
+      VITE_API_BASE_URL: http://localhost:4000/api/v1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - run: npm run build:shared
+      - run: npm run db:generate --workspace=@vozavira/api
+      - run: npm run db:migrate:deploy --workspace=@vozavira/api
+      - name: Start Firebase Auth emulator
+        run: |
+          npx -y firebase-tools emulators:start --only auth --project vozavira-e2e > emulator.log 2>&1 &
+          for i in $(seq 1 60); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:9099/ || true)
+            if [ "$code" != "000" ]; then echo "emulator up (HTTP $code)"; exit 0; fi
+            sleep 2
+          done
+          echo "emulator did not start"; tail -50 emulator.log; exit 1
+      - name: Build and start API
+        run: |
+          npm run build:api
+          NODE_ENV=development PORT=4000 \
+          FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 \
+          CORS_ALLOWED_ORIGINS=http://localhost:4173 \
+          node apps/api/dist/server.js > api.log 2>&1 &
+          for i in $(seq 1 60); do
+            if curl -sf http://localhost:4000/api/v1/health > /dev/null; then echo "api up"; exit 0; fi
+            sleep 2
+          done
+          echo "api did not start"; tail -50 api.log; exit 1
+      - name: Install Playwright browser
+        working-directory: apps/web
+        run: npx playwright install --with-deps chromium
+      - name: Run e2e suite
+        run: npm run test:e2e
+      - name: Upload Playwright report on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            apps/web/playwright-report/
+            apps/web/test-results/
+          retention-days: 14
