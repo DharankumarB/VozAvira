@@ -62,20 +62,20 @@ describe('Phase 1 migration SQL (real PostgreSQL semantics via PGlite)', () => {
 
   it('inserts a tenant graph and rejects duplicate memberships (unique user+hospital)', async () => {
     const user = await db.query<{ id: string }>(
-      `INSERT INTO "User" ("firebaseUid", email, "fullName", "updatedAt") VALUES ('uid-db-1', 'db1@test.io', 'DB One', now()) RETURNING id`,
+      `INSERT INTO "User" (id, "firebaseUid", email, "fullName", "updatedAt") VALUES (gen_random_uuid(), 'uid-db-1', 'db1@test.io', 'DB One', now()) RETURNING id`,
     );
     const hospital = await db.query<{ id: string }>(
-      `INSERT INTO "Hospital" (name, slug, "contactEmail", "updatedAt") VALUES ('DB Hospital', 'db-hospital', 'h@test.io', now()) RETURNING id`,
+      `INSERT INTO "Hospital" (id, name, slug, "contactEmail", "updatedAt") VALUES (gen_random_uuid(), 'DB Hospital', 'db-hospital', 'h@test.io', now()) RETURNING id`,
     );
     userId = user.rows[0]!.id;
     hospitalId = hospital.rows[0]!.id;
     await db.query(
-      `INSERT INTO "HospitalMembership" ("userId", "hospitalId", role, "updatedAt") VALUES ($1, $2, 'DOCTOR', now())`,
+      `INSERT INTO "HospitalMembership" (id, "userId", "hospitalId", role, "updatedAt") VALUES (gen_random_uuid(), $1, $2, 'DOCTOR', now())`,
       [userId, hospitalId],
     );
     await expect(
       db.query(
-        `INSERT INTO "HospitalMembership" ("userId", "hospitalId", role, "updatedAt") VALUES ($1, $2, 'DOCTOR', now())`,
+        `INSERT INTO "HospitalMembership" (id, "userId", "hospitalId", role, "updatedAt") VALUES (gen_random_uuid(), $1, $2, 'DOCTOR', now())`,
         [userId, hospitalId],
       ),
     ).rejects.toThrow(/duplicate key|unique/i);
@@ -84,17 +84,17 @@ describe('Phase 1 migration SQL (real PostgreSQL semantics via PGlite)', () => {
   it('rejects duplicate Firebase UIDs and department names within a hospital', async () => {
     await expect(
       db.query(
-        `INSERT INTO "User" ("firebaseUid", email, "fullName", "updatedAt") VALUES ('uid-db-1', 'other@test.io', 'X', now())`,
+        `INSERT INTO "User" (id, "firebaseUid", email, "fullName", "updatedAt") VALUES (gen_random_uuid(), 'uid-db-1', 'other@test.io', 'X', now())`,
       ),
     ).rejects.toThrow(/duplicate key|unique/i);
 
     await db.query(
-      `INSERT INTO "Department" ("hospitalId", name, "updatedAt") VALUES ($1, 'Cardiology', now())`,
+      `INSERT INTO "Department" (id, "hospitalId", name, "updatedAt") VALUES (gen_random_uuid(), $1, 'Cardiology', now())`,
       [hospitalId],
     );
     await expect(
       db.query(
-        `INSERT INTO "Department" ("hospitalId", name, "updatedAt") VALUES ($1, 'Cardiology', now())`,
+        `INSERT INTO "Department" (id, "hospitalId", name, "updatedAt") VALUES (gen_random_uuid(), $1, 'Cardiology', now())`,
         [hospitalId],
       ),
     ).rejects.toThrow(/duplicate key|unique/i);
@@ -103,12 +103,12 @@ describe('Phase 1 migration SQL (real PostgreSQL semantics via PGlite)', () => {
   it('enforces foreign keys (no orphaned departments or profiles)', async () => {
     await expect(
       db.query(
-        `INSERT INTO "Department" ("hospitalId", name, "updatedAt") VALUES ('00000000-0000-0000-0000-000000000000', 'Ghost', now())`,
+        `INSERT INTO "Department" (id, "hospitalId", name, "updatedAt") VALUES (gen_random_uuid(), '00000000-0000-0000-0000-000000000000', 'Ghost', now())`,
       ),
     ).rejects.toThrow(/foreign key/i);
     await expect(
       db.query(
-        `INSERT INTO "DoctorProfile" ("userId", "hospitalId", "displayName", "updatedAt") VALUES ($1, $2, 'Dr', now())`,
+        `INSERT INTO "DoctorProfile" (id, "userId", "hospitalId", "displayName", "updatedAt") VALUES (gen_random_uuid(), $1, $2, 'Dr', now())`,
         ['00000000-0000-0000-0000-000000000000', hospitalId],
       ),
     ).rejects.toThrow(/foreign key/i);
@@ -117,12 +117,12 @@ describe('Phase 1 migration SQL (real PostgreSQL semantics via PGlite)', () => {
   it('rejects invalid enum values and defaults doctors to UNVERIFIED', async () => {
     await expect(
       db.query(
-        `INSERT INTO "User" ("firebaseUid", email, "fullName", "accountStatus", "updatedAt") VALUES ('uid-db-2', 'db2@test.io', 'X', 'BOGUS', now())`,
+        `INSERT INTO "User" (id, "firebaseUid", email, "fullName", "accountStatus", "updatedAt") VALUES (gen_random_uuid(), 'uid-db-2', 'db2@test.io', 'X', 'BOGUS', now())`,
       ),
     ).rejects.toThrow(/invalid input value for enum/i);
 
     await db.query(
-      `INSERT INTO "DoctorProfile" ("userId", "hospitalId", "displayName", "updatedAt") VALUES ($1, $2, 'Dr DB', now())`,
+      `INSERT INTO "DoctorProfile" (id, "userId", "hospitalId", "displayName", "updatedAt") VALUES (gen_random_uuid(), $1, $2, 'Dr DB', now())`,
       [userId, hospitalId],
     );
     const profile = await db.query<{ verificationStatus: string }>(
@@ -134,7 +134,7 @@ describe('Phase 1 migration SQL (real PostgreSQL semantics via PGlite)', () => {
 
   it('cascades memberships on user delete but SET NULLs audit actors (payload-free history)', async () => {
     await db.query(
-      `INSERT INTO "AuditLog" ("actorUserId", "hospitalId", action, "resourceType", "correlationId", outcome) VALUES ($1, $2, 'hospital.update', 'hospital', 'corr-db-1', 'SUCCESS')`,
+      `INSERT INTO "AuditLog" (id, "actorUserId", "hospitalId", action, "resourceType", "correlationId", outcome) VALUES (gen_random_uuid(), $1, $2, 'hospital.update', 'hospital', 'corr-db-1', 'SUCCESS')`,
       [userId, hospitalId],
     );
     await db.query(`DELETE FROM "User" WHERE id = $1`, [userId]);

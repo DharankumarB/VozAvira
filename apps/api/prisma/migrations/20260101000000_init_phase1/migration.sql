@@ -33,21 +33,21 @@ CREATE TYPE "AuditOutcome" AS ENUM ('SUCCESS', 'FAILURE', 'DENIED');
 
 -- CreateTable
 CREATE TABLE "User" (
-    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
+    "id" UUID NOT NULL,
     "firebaseUid" TEXT NOT NULL,
     "email" TEXT NOT NULL,
     "fullName" TEXT NOT NULL,
     "profileImageUrl" TEXT,
     "accountStatus" "AccountStatus" NOT NULL DEFAULT 'ACTIVE',
     "createdAt" TIMESTAMP(6) WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    "updatedAt" TIMESTAMP(6) WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(6) WITH TIME ZONE NOT NULL,
 
     CONSTRAINT "User_pkey" PRIMARY KEY ("id")
 );
 
 -- CreateTable
 CREATE TABLE "PlatformRoleAssignment" (
-    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
+    "id" UUID NOT NULL,
     "userId" UUID NOT NULL,
     "role" "PlatformRole" NOT NULL,
     "assignedById" UUID,
@@ -58,32 +58,32 @@ CREATE TABLE "PlatformRoleAssignment" (
 
 -- CreateTable
 CREATE TABLE "PatientProfile" (
-    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
+    "id" UUID NOT NULL,
     "userId" UUID NOT NULL,
     "phone" TEXT,
     "preferredLanguage" TEXT NOT NULL DEFAULT 'en',
     "createdAt" TIMESTAMP(6) WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    "updatedAt" TIMESTAMP(6) WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(6) WITH TIME ZONE NOT NULL,
 
     CONSTRAINT "PatientProfile_pkey" PRIMARY KEY ("id")
 );
 
 -- CreateTable
 CREATE TABLE "UserPreferences" (
-    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
+    "id" UUID NOT NULL,
     "userId" UUID NOT NULL,
     "preferredLanguage" TEXT NOT NULL DEFAULT 'en',
     "theme" "ThemePreference" NOT NULL DEFAULT 'SYSTEM',
     "emailNotifications" BOOLEAN NOT NULL DEFAULT true,
     "inAppNotifications" BOOLEAN NOT NULL DEFAULT true,
-    "updatedAt" TIMESTAMP(6) WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(6) WITH TIME ZONE NOT NULL,
 
     CONSTRAINT "UserPreferences_pkey" PRIMARY KEY ("id")
 );
 
 -- CreateTable
 CREATE TABLE "Hospital" (
-    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
+    "id" UUID NOT NULL,
     "name" TEXT NOT NULL,
     "slug" TEXT NOT NULL,
     "contactEmail" TEXT NOT NULL,
@@ -92,27 +92,27 @@ CREATE TABLE "Hospital" (
     "timeZone" TEXT NOT NULL DEFAULT 'Asia/Kolkata',
     "status" "HospitalStatus" NOT NULL DEFAULT 'ONBOARDING',
     "createdAt" TIMESTAMP(6) WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    "updatedAt" TIMESTAMP(6) WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(6) WITH TIME ZONE NOT NULL,
 
     CONSTRAINT "Hospital_pkey" PRIMARY KEY ("id")
 );
 
 -- CreateTable
 CREATE TABLE "HospitalMembership" (
-    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
+    "id" UUID NOT NULL,
     "userId" UUID NOT NULL,
     "hospitalId" UUID NOT NULL,
     "role" "MembershipRole" NOT NULL,
     "status" "MembershipStatus" NOT NULL DEFAULT 'ACTIVE',
     "createdAt" TIMESTAMP(6) WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    "updatedAt" TIMESTAMP(6) WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(6) WITH TIME ZONE NOT NULL,
 
     CONSTRAINT "HospitalMembership_pkey" PRIMARY KEY ("id")
 );
 
 -- CreateTable
 CREATE TABLE "DoctorProfile" (
-    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
+    "id" UUID NOT NULL,
     "userId" UUID NOT NULL,
     "hospitalId" UUID NOT NULL,
     "displayName" TEXT NOT NULL,
@@ -120,27 +120,27 @@ CREATE TABLE "DoctorProfile" (
     "registrationReference" TEXT,
     "verificationStatus" "DoctorVerificationStatus" NOT NULL DEFAULT 'UNVERIFIED',
     "createdAt" TIMESTAMP(6) WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    "updatedAt" TIMESTAMP(6) WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(6) WITH TIME ZONE NOT NULL,
 
     CONSTRAINT "DoctorProfile_pkey" PRIMARY KEY ("id")
 );
 
 -- CreateTable
 CREATE TABLE "Department" (
-    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
+    "id" UUID NOT NULL,
     "hospitalId" UUID NOT NULL,
     "name" TEXT NOT NULL,
     "description" TEXT,
     "status" "DepartmentStatus" NOT NULL DEFAULT 'ACTIVE',
     "createdAt" TIMESTAMP(6) WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    "updatedAt" TIMESTAMP(6) WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(6) WITH TIME ZONE NOT NULL,
 
     CONSTRAINT "Department_pkey" PRIMARY KEY ("id")
 );
 
 -- CreateTable
 CREATE TABLE "AuditLog" (
-    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
+    "id" UUID NOT NULL,
     "actorUserId" UUID,
     "hospitalId" UUID,
     "action" TEXT NOT NULL,
