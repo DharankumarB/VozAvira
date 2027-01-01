@@ -38,12 +38,17 @@ test.describe('authentication pages (client-side validation)', () => {
 
     await page.getByLabel(/full name/i).fill('E2E Visitor');
     await page.getByPlaceholder('you@example.com').fill('visitor@example.com');
-    await page.getByPlaceholder(/at least 8 characters/i).fill('onlyletters');
-    await page.getByPlaceholder('Repeat your password').fill('different1');
+    const password = page.getByPlaceholder(/at least 8 characters/i);
+    await password.fill('onlyletters');
+    await page.getByPlaceholder('Repeat your password').fill('onlyletters');
     await page.getByRole('button', { name: /create patient account/i }).click();
     await expect(page.getByText(/include at least one letter and one number/i)).toBeVisible();
-    await expect(page.getByText('Passwords do not match')).toBeVisible();
     await expect(page.getByText(/please accept the terms/i)).toBeVisible();
+
+    // With a policy-valid password the cross-field refine runs and reports mismatch.
+    await password.fill('Password1');
+    await page.getByRole('button', { name: /create patient account/i }).click();
+    await expect(page.getByText('Passwords do not match')).toBeVisible();
   });
 
   test('forgot-password page explains the reset flow', async ({ page }) => {
