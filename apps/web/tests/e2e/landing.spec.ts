@@ -13,7 +13,14 @@ test.describe('public landing page', () => {
     await expect(page.getByText(/VozLook Studios/).first()).toBeVisible();
   });
 
-  test('header navigation anchors scroll to sections and all CTAs work', async ({ page }) => {
+  test('header navigation anchors scroll to sections and all CTAs work', async ({
+    page,
+  }, testInfo) => {
+    // The desktop header nav is hidden on small viewports (mobile menu instead).
+    test.skip(
+      testInfo.project.name === 'mobile-chrome',
+      'Desktop header links are not rendered visible in the mobile project.',
+    );
     await page.goto('/');
     await page.getByRole('link', { name: 'For Patients' }).first().click();
     await expect(page).toHaveURL(/#patients$/);

@@ -40,7 +40,7 @@ CREATE TABLE "User" (
     "profileImageUrl" TEXT,
     "accountStatus" "AccountStatus" NOT NULL DEFAULT 'ACTIVE',
     "createdAt" TIMESTAMP(6) WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    "updatedAt" TIMESTAMP(6) WITH TIME ZONE NOT NULL,
+    "updatedAt" TIMESTAMP(6) WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT "User_pkey" PRIMARY KEY ("id")
 );
@@ -63,7 +63,7 @@ CREATE TABLE "PatientProfile" (
     "phone" TEXT,
     "preferredLanguage" TEXT NOT NULL DEFAULT 'en',
     "createdAt" TIMESTAMP(6) WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    "updatedAt" TIMESTAMP(6) WITH TIME ZONE NOT NULL,
+    "updatedAt" TIMESTAMP(6) WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT "PatientProfile_pkey" PRIMARY KEY ("id")
 );
@@ -76,7 +76,7 @@ CREATE TABLE "UserPreferences" (
     "theme" "ThemePreference" NOT NULL DEFAULT 'SYSTEM',
     "emailNotifications" BOOLEAN NOT NULL DEFAULT true,
     "inAppNotifications" BOOLEAN NOT NULL DEFAULT true,
-    "updatedAt" TIMESTAMP(6) WITH TIME ZONE NOT NULL,
+    "updatedAt" TIMESTAMP(6) WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT "UserPreferences_pkey" PRIMARY KEY ("id")
 );
@@ -92,7 +92,7 @@ CREATE TABLE "Hospital" (
     "timeZone" TEXT NOT NULL DEFAULT 'Asia/Kolkata',
     "status" "HospitalStatus" NOT NULL DEFAULT 'ONBOARDING',
     "createdAt" TIMESTAMP(6) WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    "updatedAt" TIMESTAMP(6) WITH TIME ZONE NOT NULL,
+    "updatedAt" TIMESTAMP(6) WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT "Hospital_pkey" PRIMARY KEY ("id")
 );
@@ -105,7 +105,7 @@ CREATE TABLE "HospitalMembership" (
     "role" "MembershipRole" NOT NULL,
     "status" "MembershipStatus" NOT NULL DEFAULT 'ACTIVE',
     "createdAt" TIMESTAMP(6) WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    "updatedAt" TIMESTAMP(6) WITH TIME ZONE NOT NULL,
+    "updatedAt" TIMESTAMP(6) WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT "HospitalMembership_pkey" PRIMARY KEY ("id")
 );
@@ -120,7 +120,7 @@ CREATE TABLE "DoctorProfile" (
     "registrationReference" TEXT,
     "verificationStatus" "DoctorVerificationStatus" NOT NULL DEFAULT 'UNVERIFIED',
     "createdAt" TIMESTAMP(6) WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    "updatedAt" TIMESTAMP(6) WITH TIME ZONE NOT NULL,
+    "updatedAt" TIMESTAMP(6) WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT "DoctorProfile_pkey" PRIMARY KEY ("id")
 );
@@ -133,7 +133,7 @@ CREATE TABLE "Department" (
     "description" TEXT,
     "status" "DepartmentStatus" NOT NULL DEFAULT 'ACTIVE',
     "createdAt" TIMESTAMP(6) WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    "updatedAt" TIMESTAMP(6) WITH TIME ZONE NOT NULL,
+    "updatedAt" TIMESTAMP(6) WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT "Department_pkey" PRIMARY KEY ("id")
 );
