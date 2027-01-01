@@ -8,7 +8,7 @@ import { emailSchema } from '@vozavira/shared';
 import { useAuth } from '@/providers/AuthContext';
 import { Button } from '@/components/ui/Button';
 import { TextField } from '@/components/ui/Field';
-import { friendlyErrorMessage } from '@/utils/authErrors';
+import { errorCode, friendlyErrorMessage } from '@/utils/authErrors';
 import { AuthErrorAlert, AuthLayout, UnconfiguredNotice } from './AuthLayout';
 
 const schema = z.object({ email: emailSchema });
@@ -33,6 +33,13 @@ export function ForgotPasswordPage() {
       // its way) so this page cannot be used to probe registered emails.
       setSent(true);
     } catch (error) {
+      // Firebase reports an unknown email as auth/user-not-found. Treat it
+      // exactly like a successful send so this page cannot be used to probe
+      // which email addresses are registered.
+      if (errorCode(error) === 'auth/user-not-found') {
+        setSent(true);
+        return;
+      }
       setServerError(friendlyErrorMessage(error));
     }
   };

@@ -47,7 +47,7 @@ or insurance logic — and no placeholder presented as working software.
 | Shared tests                      | 13/13 pass                          |
 | API unit + integration (Supertest)| 70/70 pass                          |
 | Migration proof (PGlite)          | 6/6 pass (applies to empty PG; uniques/FKs/cascades enforced) |
-| Web component tests (RTL)         | 28/28 pass                          |
+| Web component tests (RTL)         | 29/29 pass                          |
 | Typecheck (all workspaces, strict)| clean                               |
 | Lint (ESLint, max-warnings=0)     | clean                               |
 | Format check (Prettier)           | clean                               |

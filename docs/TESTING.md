@@ -8,13 +8,13 @@
 | API unit + integration | `apps/api/tests/unit`, `tests/integration` | Vitest + Supertest (in-memory repo, fake token verifier) | 70 | No |
 | Migration proof      | `apps/api/tests/db/migration.test.ts`     | Vitest + PGlite (embedded PostgreSQL) | 6 | No server needed |
 | Prisma-over-TCP      | `apps/api/tests/db/prisma.integration.test.ts` | Vitest + real Prisma Client | — | Yes: `TEST_DATABASE_URL` after `migrate deploy` |
-| Web component        | `apps/web/src/**/*.test.tsx`              | Vitest + React Testing Library  | 28    | No                       |
+| Web component        | `apps/web/src/**/*.test.tsx`              | Vitest + React Testing Library  | 29    | No                       |
 | Web e2e              | `apps/web/tests/e2e/*.spec.ts`            | Playwright (chromium + mobile-chrome projects) | 54 listed | Yes: API + PostgreSQL + Auth emulator |
 
 Run everything that needs no services:
 
 ```bash
-npm run test            # shared + API + web (117 tests)
+npm run test            # shared + API + web (118 tests)
 npm run test:db --workspace=@vozavira/api   # +6 migration proofs
 ```
 
@@ -96,6 +96,6 @@ sync + direct-DB role grants (the operator paths), then writes
   were **not executed during development**. They are fully wired into CI
   (above) and must be green on the PR before merge — treat the first CI run
   as their first execution. Everything listed as “no services needed” was
-  executed locally and passes (117 + 6 tests, typechecks, builds, lint).
+  executed locally and passes (118 + 6 tests, typechecks, builds, lint).
 - No test is skipped in the mandatory suites. E2E workspace specs skip only
   when the staging seed is unavailable, always with a printed reason.

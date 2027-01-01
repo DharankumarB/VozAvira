@@ -45,8 +45,10 @@ test.describe('authentication pages (client-side validation)', () => {
     await expect(page.getByText(/include at least one letter and one number/i)).toBeVisible();
     await expect(page.getByText(/please accept the terms/i)).toBeVisible();
 
-    // With a policy-valid password the cross-field refine runs and reports mismatch.
+    // With a policy-valid password and the required terms accepted, the
+    // cross-field refine runs and reports the mismatch.
     await password.fill('Password1');
+    await page.getByRole('checkbox').check();
     await page.getByRole('button', { name: /create patient account/i }).click();
     await expect(page.getByText('Passwords do not match')).toBeVisible();
   });
