@@ -91,11 +91,11 @@ sync + direct-DB role grants (the operator paths), then writes
 ## Honest limitations
 
 - The authoring sandbox for Phase 1 had no browser binaries, no PostgreSQL
-  server, no Java, and no route to Prisma engine downloads; therefore the
-  Playwright run, the Prisma-over-TCP suite, and live-Firebase verification
-  were **not executed during development**. They are fully wired into CI
-  (above) and must be green on the PR before merge — treat the first CI run
-  as their first execution. Everything listed as “no services needed” was
+  server, no Java, and no route to Prisma engine downloads. The Playwright
+  and Prisma-over-TCP suites are wired into CI (above) and have now executed
+  and passed there (`database` and `e2e` jobs). Live-Firebase verification
+  has **not** been performed and must not be claimed; the emulator path is
+  the verified substitute. Everything listed as “no services needed” was
   executed locally and passes (118 + 6 tests, typechecks, builds, lint).
 - No test is skipped in the mandatory suites. E2E workspace specs skip only
   when the staging seed is unavailable, always with a printed reason.

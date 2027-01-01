@@ -1,13 +1,14 @@
 # VozAvira Phase 1 — Final Report
 
-**Decision: HOLD on merge until CI is green on this commit; READY as a
-pull request for review.** The codebase is complete and locally verified
-(see evidence below). Two CI jobs (`database`, `e2e`) perform first-time
-executions that could not run in the authoring sandbox (no PostgreSQL
-server, no browser, no Java, blocked Prisma-engine CDN). Once all seven
-jobs pass on the PR, this becomes an unconditional READY. Anything that
-fails there must be fixed in-branch — no `continue-on-error` exists to hide
-behind, by design.
+**Decision: READY for a reviewed merge.** The codebase is complete and
+verified locally and in CI (see evidence below). All seven mandatory CI
+jobs pass on the PR, including the `database` and `e2e` jobs that could
+not run in the authoring sandbox (no PostgreSQL server, no browser, no
+Java, blocked Prisma-engine CDN). First CI executions surfaced real issues
+(migration drift and two auth-page e2e failures); all were fixed in-branch
+without weakening any gate — no `continue-on-error` exists to hide behind,
+by design. Merge should still go through normal PR review with all seven
+checks required by branch protection.
 
 ---
 
@@ -55,13 +56,16 @@ or insurance logic — and no placeholder presented as working software.
 | Prisma `validate` + `generate`    | pass (sandbox used dummy engines; CI uses real ones) |
 | `npm audit`                       | **0 vulnerabilities** (after upgrading firebase 13, react-router 7, vitest 5, zod 4, jsdom 31, firebase-admin 14, and overriding two Prisma-CLI transitive deps pinned vulnerable upstream) |
 
-## 3. Verification that is CI-only (first execution on the PR)
+## 3. CI verification (executed on the PR)
 
 - `database` job: real `prisma generate` + `migrate deploy` on empty
   PostgreSQL 16, `migrate diff` drift check against a shadow database,
-  seed smoke test, Prisma-over-TCP integration suite.
+  seed smoke test, Prisma-over-TCP integration suite — **pass**.
 - `e2e` job: Firebase Auth emulator + built API + Playwright (54 listed
-  browser tests; workspace journeys seeded through the real backend).
+  browser tests; workspace journeys seeded through the real backend) —
+  **pass**.
+- All seven jobs (`lint-format`, `typecheck`, `unit-tests`, `database`,
+  `build`, `security`, `e2e`) are green on the PR.
 - Live Firebase projects were never touched from the sandbox (no
   credentials exist there by design); emulator coverage + CI is the
   verification path, and production Firebase setup is an operator
@@ -80,9 +84,10 @@ data until the pen test and legal review are complete.**
 
 ## 5. Risks & follow-ups
 
-1. First CI execution of `database`/`e2e` may surface environment issues
-   (emulator startup, engine downloads, Vite preview proxying). Fix-forward
-   in-branch; do not weaken the gates.
+1. First CI executions of `database`/`e2e` surfaced migration DDL drift
+   and two auth-page e2e issues; all were fixed in-branch with the gates
+   left fully mandatory. Keep requiring all seven checks so regressions
+   cannot slip back in.
 2. Prisma 6.19 pins vulnerable `effect`/`deepmerge-ts` in its CLI config
    loader; npm `overrides` (root `package.json`) pin patched versions.
    Revisit when upgrading Prisma itself (7/8 are major migrations).
@@ -93,6 +98,6 @@ data until the pen test and legal review are complete.**
 
 ## 6. Recommendation
 
-Merge the PR **only** when all seven CI jobs are green on the final commit
-(branch protection should require them). With CI green, Phase 1 is READY;
-without it, HOLD. — VozAvira engineering.
+All seven CI jobs are green, so Phase 1 is **READY** for a reviewed merge.
+Keep all seven checks required in branch protection and do not merge a
+later red commit. — VozAvira engineering.
