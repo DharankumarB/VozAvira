@@ -7,13 +7,32 @@ async function world() {
   const hospitalA = ctx.repo.seedHospital({ name: 'City General', slug: 'city-general' });
   const hospitalB = ctx.repo.seedHospital({ name: 'River Specialty', slug: 'river-specialty' });
 
-  const platform = await ctx.syncUser({ uid: 'uid-platform', email: 'platform@vozavira.example', verified: true, name: 'Platform Op' });
+  const platform = await ctx.syncUser({
+    uid: 'uid-platform',
+    email: 'platform@vozavira.example',
+    verified: true,
+    name: 'Platform Op',
+  });
   await ctx.repo.grantPlatformRole(platform.profile.id as string, 'PLATFORM_ADMIN', null);
 
-  const adminA = await ctx.syncUser({ uid: 'uid-admin-a', email: 'admin-a@city.example', verified: true, name: 'Admin A' });
-  await ctx.repo.createMembership({ userId: adminA.profile.id as string, hospitalId: hospitalA.id, role: 'HOSPITAL_ADMIN' });
+  const adminA = await ctx.syncUser({
+    uid: 'uid-admin-a',
+    email: 'admin-a@city.example',
+    verified: true,
+    name: 'Admin A',
+  });
+  await ctx.repo.createMembership({
+    userId: adminA.profile.id as string,
+    hospitalId: hospitalA.id,
+    role: 'HOSPITAL_ADMIN',
+  });
 
-  const patient = await ctx.syncUser({ uid: 'uid-patient', email: 'patient@example.com', verified: true, name: 'Pat Patient' });
+  const patient = await ctx.syncUser({
+    uid: 'uid-patient',
+    email: 'patient@example.com',
+    verified: true,
+    name: 'Pat Patient',
+  });
 
   // Generate an audited event for the audit-log assertions.
   await request(ctx.app)
@@ -36,9 +55,13 @@ describe('platform administration surface', () => {
   it('rejects patients and hospital admins from every platform endpoint', async () => {
     const w = await world();
     for (const path of ADMIN_PATHS) {
-      const asPatient = await request(w.ctx.app).get(path).set('Authorization', bearer(w.patient.token));
+      const asPatient = await request(w.ctx.app)
+        .get(path)
+        .set('Authorization', bearer(w.patient.token));
       expect(asPatient.status, `patient ${path}`).toBe(403);
-      const asHospitalAdmin = await request(w.ctx.app).get(path).set('Authorization', bearer(w.adminA.token));
+      const asHospitalAdmin = await request(w.ctx.app)
+        .get(path)
+        .set('Authorization', bearer(w.adminA.token));
       expect(asHospitalAdmin.status, `hospital-admin ${path}`).toBe(403);
     }
   });

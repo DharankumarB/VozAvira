@@ -17,12 +17,17 @@ describe('LandingPage', () => {
 
   it('renders the headline, primary CTA and VozLook branding', () => {
     renderWithProviders(<LandingPage />);
-    expect(screen.getByRole('heading', { level: 1, name: /healthcare appointments, made effortless/i })).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { level: 1, name: /healthcare appointments, made effortless/i }),
+    ).toBeInTheDocument();
     const getStarted = screen.getAllByRole('link', { name: /get started/i });
     expect(getStarted.length).toBeGreaterThan(0);
     expect(getStarted[0]).toHaveAttribute('href', '/register');
     expect(screen.getAllByText(/VozLook Studios/).length).toBeGreaterThan(0);
-    expect(screen.getByRole('link', { name: /explore vozavira/i })).toHaveAttribute('href', '#features');
+    expect(screen.getByRole('link', { name: /explore vozavira/i })).toHaveAttribute(
+      'href',
+      '#features',
+    );
   });
 
   it('provides working navigation anchors for each audience', () => {
@@ -43,11 +48,15 @@ describe('LandingPage', () => {
   it('expands FAQ answers accessibly', async () => {
     const user = userEvent.setup();
     renderWithProviders(<LandingPage />);
-    const button = screen.getByRole('button', { name: /can i create a doctor or hospital account myself/i });
+    const button = screen.getByRole('button', {
+      name: /can i create a doctor or hospital account myself/i,
+    });
     expect(button).toHaveAttribute('aria-expanded', 'false');
     await user.click(button);
     expect(button).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.getByText(/public registration creates patient accounts only/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/public registration creates patient accounts only/i),
+    ).toBeInTheDocument();
   });
 
   it('marks future-phase modules as upcoming instead of inventing features', () => {

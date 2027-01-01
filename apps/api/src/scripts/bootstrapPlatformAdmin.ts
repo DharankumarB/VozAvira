@@ -16,11 +16,15 @@ import { PrismaVozAviraRepository } from '../repositories/prismaRepository.js';
  */
 async function main(): Promise<void> {
   if (process.env.CONFIRM_BOOTSTRAP !== 'YES') {
-    throw new Error('Refusing to run without CONFIRM_BOOTSTRAP=YES (guard against accidental execution).');
+    throw new Error(
+      'Refusing to run without CONFIRM_BOOTSTRAP=YES (guard against accidental execution).',
+    );
   }
   const firebaseUid = process.env.BOOTSTRAP_ADMIN_FIREBASE_UID;
   if (!firebaseUid) {
-    throw new Error('BOOTSTRAP_ADMIN_FIREBASE_UID is required. The operator must supply the Firebase UID of an already-registered user.');
+    throw new Error(
+      'BOOTSTRAP_ADMIN_FIREBASE_UID is required. The operator must supply the Firebase UID of an already-registered user.',
+    );
   }
 
   const prisma = new PrismaClient();
@@ -43,7 +47,9 @@ async function main(): Promise<void> {
       outcome: 'SUCCESS',
     });
     // Deliberately prints no secrets — only the outcome.
-    console.log(`PLATFORM_ADMIN granted to user ${user.id} (${user.email}). Idempotent: safe to re-run.`);
+    console.log(
+      `PLATFORM_ADMIN granted to user ${user.id} (${user.email}). Idempotent: safe to re-run.`,
+    );
   } finally {
     await prisma.$disconnect();
   }

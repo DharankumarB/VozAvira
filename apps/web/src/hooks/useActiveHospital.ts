@@ -50,7 +50,11 @@ export function useActiveHospital(workspace: WorkspaceKey) {
     (profile: AuthProfile | null): HospitalMembershipSummary | null => {
       const candidates = membershipsForWorkspace(profile);
       if (candidates.length === 0) return null;
-      return candidates.find((m) => m.id === storedId || m.hospitalId === storedId) ?? candidates[0] ?? null;
+      return (
+        candidates.find((m) => m.id === storedId || m.hospitalId === storedId) ??
+        candidates[0] ??
+        null
+      );
     },
     [membershipsForWorkspace, storedId],
   );

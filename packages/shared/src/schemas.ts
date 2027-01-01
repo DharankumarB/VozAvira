@@ -1,5 +1,10 @@
 import { z } from 'zod';
-import { ACCOUNT_STATUSES, DEPARTMENT_STATUSES, MEMBERSHIP_ROLES, THEME_PREFERENCES } from './roles.js';
+import {
+  ACCOUNT_STATUSES,
+  DEPARTMENT_STATUSES,
+  MEMBERSHIP_ROLES,
+  THEME_PREFERENCES,
+} from './roles.js';
 
 /**
  * Shared Zod schemas. `.strict()` objects reject unknown keys, which is the

@@ -49,7 +49,10 @@ describe('profile & preferences', () => {
   it('rejects empty bodies and malformed values', async () => {
     const ctx = makeTestApp();
     const { token } = await ctx.syncUser(user);
-    const empty = await request(ctx.app).patch('/api/v1/profile').set('Authorization', bearer(token)).send({});
+    const empty = await request(ctx.app)
+      .patch('/api/v1/profile')
+      .set('Authorization', bearer(token))
+      .send({});
     expect(empty.status).toBe(400);
     const badPhone = await request(ctx.app)
       .patch('/api/v1/profile')
@@ -71,9 +74,15 @@ describe('profile & preferences', () => {
       .set('Authorization', bearer(token))
       .send({ theme: 'DARK', emailNotifications: false, preferredLanguage: 'hi' });
     expect(patched.status, JSON.stringify(patched.body)).toBe(200);
-    expect(patched.body.data).toMatchObject({ theme: 'DARK', emailNotifications: false, preferredLanguage: 'hi' });
+    expect(patched.body.data).toMatchObject({
+      theme: 'DARK',
+      emailNotifications: false,
+      preferredLanguage: 'hi',
+    });
 
-    const fetched = await request(ctx.app).get('/api/v1/preferences').set('Authorization', bearer(token));
+    const fetched = await request(ctx.app)
+      .get('/api/v1/preferences')
+      .set('Authorization', bearer(token));
     expect(fetched.body.data.theme).toBe('DARK');
 
     const bad = await request(ctx.app)
@@ -103,7 +112,9 @@ describe('profile & preferences', () => {
     expect(me.status).toBe(200);
     expect(me.body.data.accountStatus).toBe('DISABLED');
 
-    const profileRes = await request(ctx.app).get('/api/v1/profile').set('Authorization', bearer(token));
+    const profileRes = await request(ctx.app)
+      .get('/api/v1/profile')
+      .set('Authorization', bearer(token));
     expect(profileRes.status).toBe(403);
     expect(profileRes.body.error.code).toBe('ACCOUNT_DISABLED');
   });
@@ -119,7 +130,9 @@ describe('profile & preferences', () => {
       .send({ fullName: 'Still Me' });
     expect(patched.status, JSON.stringify(patched.body)).toBe(200);
 
-    const mine = await request(ctx.app).get('/api/v1/hospitals/mine').set('Authorization', bearer(token));
+    const mine = await request(ctx.app)
+      .get('/api/v1/hospitals/mine')
+      .set('Authorization', bearer(token));
     expect(mine.status).toBe(403);
     expect(mine.body.error.code).toBe('ACCOUNT_SUSPENDED');
   });

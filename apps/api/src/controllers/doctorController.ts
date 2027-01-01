@@ -17,7 +17,12 @@ export function createDoctorController(doctorService: DoctorService) {
       const input = validatedBody<UpdateDoctorProfileInput>(req);
       sendSuccess(
         res,
-        await doctorService.updateOwnProfile(requireAuthUser(req), hospitalId, input, req.correlationId ?? 'unknown'),
+        await doctorService.updateOwnProfile(
+          requireAuthUser(req),
+          hospitalId,
+          input,
+          req.correlationId ?? 'unknown',
+        ),
       );
     }),
   };

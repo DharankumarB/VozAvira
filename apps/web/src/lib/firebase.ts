@@ -1,6 +1,7 @@
 import { initializeApp, type FirebaseApp } from 'firebase/app';
 import {
   browserLocalPersistence,
+  connectAuthEmulator,
   createUserWithEmailAndPassword,
   getAuth,
   GoogleAuthProvider,
@@ -52,7 +53,9 @@ const config = {
 };
 
 function isUsable(value: string | undefined): boolean {
-  return Boolean(value) && !value!.toLowerCase().includes('placeholder') && value !== 'your-project-id';
+  return (
+    Boolean(value) && !value!.toLowerCase().includes('placeholder') && value !== 'your-project-id'
+  );
 }
 
 export const isFirebaseConfigured: boolean =
@@ -76,6 +79,16 @@ function getAuthInstance(): Auth {
       ...(config.appId ? { appId: config.appId } : {}),
     });
     auth = getAuth(app);
+    // Local development / e2e only: point the SDK at the Firebase Auth
+    // emulator when explicitly configured. Never set in production builds.
+    const emulatorUrl = import.meta.env.VITE_FIREBASE_AUTH_EMULATOR_URL;
+    if (emulatorUrl) {
+      try {
+        connectAuthEmulator(auth, emulatorUrl, { disableWarnings: true });
+      } catch {
+        // Already connected (HMR re-entry) — keep the existing connection.
+      }
+    }
     // Supported SDK persistence (indexedDB/local) — tokens are never copied
     // into our own insecure storage.
     void setPersistence(auth, browserLocalPersistence).catch(() => undefined);
@@ -112,7 +125,9 @@ export async function registerWithEmail(
 ): Promise<AuthUserLike> {
   const credential = await createUserWithEmailAndPassword(getAuthInstance(), email, password);
   if (fullName.trim()) {
-    await firebaseUpdateProfile(credential.user, { displayName: fullName.trim() }).catch(() => undefined);
+    await firebaseUpdateProfile(credential.user, { displayName: fullName.trim() }).catch(
+      () => undefined,
+    );
   }
   await sendEmailVerification(credential.user).catch(() => undefined);
   return toAuthUserLike(credential.user);

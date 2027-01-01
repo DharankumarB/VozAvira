@@ -13,14 +13,28 @@ export function createProfileController(profileService: ProfileService) {
     }),
     updateProfile: asyncHandler(async (req: Request, res: Response) => {
       const input = validatedBody<UpdateProfileInput>(req);
-      sendSuccess(res, await profileService.updateProfile(requireAuthUser(req), input, req.correlationId ?? 'unknown'));
+      sendSuccess(
+        res,
+        await profileService.updateProfile(
+          requireAuthUser(req),
+          input,
+          req.correlationId ?? 'unknown',
+        ),
+      );
     }),
     getPreferences: asyncHandler(async (req: Request, res: Response) => {
       sendSuccess(res, await profileService.getPreferences(requireAuthUser(req)));
     }),
     updatePreferences: asyncHandler(async (req: Request, res: Response) => {
       const input = validatedBody<UpdatePreferencesInput>(req);
-      sendSuccess(res, await profileService.updatePreferences(requireAuthUser(req), input, req.correlationId ?? 'unknown'));
+      sendSuccess(
+        res,
+        await profileService.updatePreferences(
+          requireAuthUser(req),
+          input,
+          req.correlationId ?? 'unknown',
+        ),
+      );
     }),
   };
 }

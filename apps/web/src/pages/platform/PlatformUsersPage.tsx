@@ -77,20 +77,36 @@ export function PlatformUsersPage() {
       {users.isPending ? (
         <LoadingCards count={2} />
       ) : users.isError ? (
-        <ErrorState message={friendlyErrorMessage(users.error)} onRetry={() => void users.refetch()} />
+        <ErrorState
+          message={friendlyErrorMessage(users.error)}
+          onRetry={() => void users.refetch()}
+        />
       ) : users.data.items.length === 0 ? (
-        <EmptyState title="No users match" message="Try a different search or clear the status filter." />
+        <EmptyState
+          title="No users match"
+          message="Try a different search or clear the status filter."
+        />
       ) : (
         <Card className="overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full min-w-[42rem] text-left text-sm">
               <thead>
                 <tr className="border-b border-line bg-lavender/60 text-xs uppercase tracking-wide text-muted dark:bg-white/5">
-                  <th scope="col" className="px-5 py-3 font-semibold">User</th>
-                  <th scope="col" className="px-5 py-3 font-semibold">Account</th>
-                  <th scope="col" className="px-5 py-3 font-semibold">Roles</th>
-                  <th scope="col" className="px-5 py-3 font-semibold">Memberships</th>
-                  <th scope="col" className="px-5 py-3 font-semibold">Joined</th>
+                  <th scope="col" className="px-5 py-3 font-semibold">
+                    User
+                  </th>
+                  <th scope="col" className="px-5 py-3 font-semibold">
+                    Account
+                  </th>
+                  <th scope="col" className="px-5 py-3 font-semibold">
+                    Roles
+                  </th>
+                  <th scope="col" className="px-5 py-3 font-semibold">
+                    Memberships
+                  </th>
+                  <th scope="col" className="px-5 py-3 font-semibold">
+                    Joined
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -101,14 +117,20 @@ export function PlatformUsersPage() {
                       <span className="block text-xs text-muted">{user.email}</span>
                     </td>
                     <td className="px-5 py-3.5">
-                      <Badge tone={user.accountStatus === 'ACTIVE' ? 'success' : 'danger'}>{user.accountStatus}</Badge>
+                      <Badge tone={user.accountStatus === 'ACTIVE' ? 'success' : 'danger'}>
+                        {user.accountStatus}
+                      </Badge>
                     </td>
                     <td className="px-5 py-3.5 text-muted">
                       {user.platformRoles.length > 0 ? user.platformRoles.join(', ') : '—'}
                     </td>
                     <td className="px-5 py-3.5 text-muted">{user.membershipCount}</td>
                     <td className="px-5 py-3.5 text-muted">
-                      {new Date(user.createdAt).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })}
+                      {new Date(user.createdAt).toLocaleDateString(undefined, {
+                        year: 'numeric',
+                        month: 'short',
+                        day: 'numeric',
+                      })}
                     </td>
                   </tr>
                 ))}

@@ -38,7 +38,9 @@ export function VerifyEmailPage() {
       } else if (fresh?.emailVerified) {
         navigate('/patient/overview', { replace: true });
       } else {
-        setNotice('Your email is not verified yet. Open the link in the email we sent, then try again.');
+        setNotice(
+          'Your email is not verified yet. Open the link in the email we sent, then try again.',
+        );
       }
     } catch (continueError) {
       setError(friendlyErrorMessage(continueError));
@@ -48,11 +50,17 @@ export function VerifyEmailPage() {
   };
 
   return (
-    <AuthLayout heading="Verify your email" subheading="One quick step to unlock your full workspace.">
+    <AuthLayout
+      heading="Verify your email"
+      subheading="One quick step to unlock your full workspace."
+    >
       <div className="space-y-5">
         <AuthErrorAlert message={error} />
         {notice ? (
-          <div role="status" className="rounded-lg border border-care/40 bg-care-soft px-4 py-3 text-sm font-medium text-care-dark dark:text-teal-200">
+          <div
+            role="status"
+            className="rounded-lg border border-care/40 bg-care-soft px-4 py-3 text-sm font-medium text-care-dark dark:text-teal-200"
+          >
             {notice}
           </div>
         ) : null}
@@ -63,8 +71,9 @@ export function VerifyEmailPage() {
           <p className="mt-4 text-sm leading-relaxed text-muted">
             {user?.email ? (
               <>
-                We sent a verification link to <span className="font-semibold text-ink">{user.email}</span>. Hospital
-                and doctor workspaces require a verified email; your patient profile stays available meanwhile.
+                We sent a verification link to{' '}
+                <span className="font-semibold text-ink">{user.email}</span>. Hospital and doctor
+                workspaces require a verified email; your patient profile stays available meanwhile.
               </>
             ) : (
               <>Sign in first, then verify the email address on your account.</>
@@ -76,7 +85,13 @@ export function VerifyEmailPage() {
             <Button type="button" className="w-full" onClick={onContinue} loading={busy} size="lg">
               <MailCheck className="h-5 w-5" aria-hidden="true" /> I have verified — continue
             </Button>
-            <Button type="button" variant="secondary" className="w-full" onClick={onResend} disabled={busy}>
+            <Button
+              type="button"
+              variant="secondary"
+              className="w-full"
+              onClick={onResend}
+              disabled={busy}
+            >
               Resend verification email
             </Button>
           </div>

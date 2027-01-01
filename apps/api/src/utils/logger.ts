@@ -1,6 +1,7 @@
 import pino from 'pino';
 
-const SENSITIVE_KEY = /password|passwd|secret|token|authorization|cookie|private[-_]?key|api[-_]?key|service[-_]?account/i;
+const SENSITIVE_KEY =
+  /password|passwd|secret|token|authorization|cookie|private[-_]?key|api[-_]?key|service[-_]?account/i;
 
 /**
  * Deep-redacts well-known sensitive keys. Exported for unit tests and reused

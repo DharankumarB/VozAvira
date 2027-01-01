@@ -3,7 +3,12 @@ import { cert, initializeApp, getApps, type App } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import type { AppConfig } from './env.js';
 import type { Logger } from '../utils/logger.js';
-import { AuthTokenError, UnconfiguredAuthVerifier, type AuthVerifier, type VerifiedIdentity } from '../services/authVerifier.js';
+import {
+  AuthTokenError,
+  UnconfiguredAuthVerifier,
+  type AuthVerifier,
+  type VerifiedIdentity,
+} from '../services/authVerifier.js';
 
 /**
  * Builds the production Firebase Admin verifier.
@@ -28,13 +33,17 @@ export function createFirebaseAuthVerifier(config: AppConfig, logger: Logger): A
     if (getApps().length === 0) {
       if (firebase.serviceAccountPath) {
         const raw = readFileSync(firebase.serviceAccountPath, 'utf8');
-        const serviceAccount = JSON.parse(raw) as { project_id?: string; client_email?: string; private_key?: string };
+        const serviceAccount = JSON.parse(raw) as {
+          project_id?: string;
+          client_email?: string;
+          private_key?: string;
+        };
         app = initializeApp({
           credential: cert({
-            ...(serviceAccount.project_id ?? firebase.projectId
+            ...((serviceAccount.project_id ?? firebase.projectId)
               ? { projectId: serviceAccount.project_id ?? firebase.projectId }
               : {}),
-            ...(serviceAccount.client_email ?? firebase.clientEmail
+            ...((serviceAccount.client_email ?? firebase.clientEmail)
               ? { clientEmail: serviceAccount.client_email ?? firebase.clientEmail }
               : {}),
             ...(serviceAccount.private_key ? { privateKey: serviceAccount.private_key } : {}),
@@ -64,7 +73,9 @@ export function createFirebaseAuthVerifier(config: AppConfig, logger: Logger): A
   }
 
   if (!app) {
-    logger.warn('Firebase Admin credentials are not configured; authentication will fail closed (503). See docs/AUTHENTICATION.md');
+    logger.warn(
+      'Firebase Admin credentials are not configured; authentication will fail closed (503). See docs/AUTHENTICATION.md',
+    );
     return new UnconfiguredAuthVerifier();
   }
 
@@ -84,16 +95,22 @@ export function createFirebaseAuthVerifier(config: AppConfig, logger: Logger): A
           firebaseUid: decoded.uid,
           email,
           emailVerified: decoded.email_verified === true,
-          fullName: typeof decoded.name === 'string' && decoded.name.trim() ? decoded.name.trim() : email.split('@')[0] ?? email,
+          fullName:
+            typeof decoded.name === 'string' && decoded.name.trim()
+              ? decoded.name.trim()
+              : (email.split('@')[0] ?? email),
           profileImageUrl: typeof decoded.picture === 'string' ? decoded.picture : null,
           preferredLanguage: locale && /^[a-z]{2}(-[A-Z]{2})?$/.test(locale) ? locale : null,
         };
       } catch (error) {
         if (error instanceof AuthTokenError) throw error;
         const code = (error as { code?: string }).code ?? '';
-        if (code === 'auth/id-token-expired') throw new AuthTokenError('expired', 'ID token expired.');
-        if (code === 'auth/id-token-revoked') throw new AuthTokenError('revoked', 'ID token revoked.');
-        if (code === 'auth/user-disabled') throw new AuthTokenError('disabled', 'Firebase user is disabled.');
+        if (code === 'auth/id-token-expired')
+          throw new AuthTokenError('expired', 'ID token expired.');
+        if (code === 'auth/id-token-revoked')
+          throw new AuthTokenError('revoked', 'ID token revoked.');
+        if (code === 'auth/user-disabled')
+          throw new AuthTokenError('disabled', 'Firebase user is disabled.');
         if (code === 'auth/argument-error' || code === 'auth/invalid-id-token') {
           throw new AuthTokenError('invalid', 'ID token is malformed.');
         }

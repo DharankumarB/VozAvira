@@ -25,8 +25,15 @@ async function main(): Promise<void> {
   const email = argValue('--email')?.toLowerCase();
   const hospitalSlug = argValue('--hospital-slug');
   const role = argValue('--role');
-  if (!email || !hospitalSlug || !role || !MEMBERSHIP_ROLES.includes(role as (typeof MEMBERSHIP_ROLES)[number])) {
-    throw new Error('Required: --email <registered user email> --hospital-slug <slug> --role <DOCTOR|RECEPTIONIST|HOSPITAL_ADMIN>');
+  if (
+    !email ||
+    !hospitalSlug ||
+    !role ||
+    !MEMBERSHIP_ROLES.includes(role as (typeof MEMBERSHIP_ROLES)[number])
+  ) {
+    throw new Error(
+      'Required: --email <registered user email> --hospital-slug <slug> --role <DOCTOR|RECEPTIONIST|HOSPITAL_ADMIN>',
+    );
   }
 
   const prisma = new PrismaClient();
@@ -36,7 +43,9 @@ async function main(): Promise<void> {
     if (!hospital) throw new Error(`No hospital with slug "${hospitalSlug}".`);
     const user = await repo.findUserByEmail(email);
     if (!user) {
-      throw new Error('No registered user with that email. The person must register first; provisioning never creates identities.');
+      throw new Error(
+        'No registered user with that email. The person must register first; provisioning never creates identities.',
+      );
     }
     const membership = await repo.createMembership({
       userId: user.id,
@@ -52,7 +61,9 @@ async function main(): Promise<void> {
       correlationId: `provision-${randomUUID()}`,
       outcome: 'SUCCESS',
     });
-    console.log(`Provisioned ${role} membership ${membership.id} for ${user.email} in ${hospital.slug}.`);
+    console.log(
+      `Provisioned ${role} membership ${membership.id} for ${user.email} in ${hospital.slug}.`,
+    );
   } finally {
     await prisma.$disconnect();
   }

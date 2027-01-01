@@ -22,7 +22,10 @@ export function createAuthController(authService: AuthService) {
     /** GET /auth/me — accessible to disabled/suspended/unverified accounts so the client can explain their state. */
     me: asyncHandler(async (req: Request, res: Response) => {
       const actor = requireAuthUser(req);
-      const profile = await authService.getProfileByUserId(actor.userId, actor.identity.emailVerified);
+      const profile = await authService.getProfileByUserId(
+        actor.userId,
+        actor.identity.emailVerified,
+      );
       sendSuccess(res, profile);
     }),
   };

@@ -32,7 +32,11 @@ export function HospitalOverviewPage() {
     <div className="space-y-6">
       <PageHeader
         title="Hospital Overview"
-        description={membership ? `Administration for ${membership.hospitalName}. Counts below are live membership records for this hospital only.` : 'Hospital administration'}
+        description={
+          membership
+            ? `Administration for ${membership.hospitalName}. Counts below are live membership records for this hospital only.`
+            : 'Hospital administration'
+        }
       />
 
       {!membership ? (
@@ -43,14 +47,33 @@ export function HospitalOverviewPage() {
       ) : hospital.isPending ? (
         <LoadingCards count={4} />
       ) : hospital.isError ? (
-        <ErrorState message={friendlyErrorMessage(hospital.error)} onRetry={() => void hospital.refetch()} />
+        <ErrorState
+          message={friendlyErrorMessage(hospital.error)}
+          onRetry={() => void hospital.refetch()}
+        />
       ) : (
         <>
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <StatCard label="Doctors" value={String(hospital.data.membershipCounts?.DOCTOR ?? 0)} icon={<Stethoscope className="h-5 w-5" aria-hidden="true" />} />
-            <StatCard label="Receptionists" value={String(hospital.data.membershipCounts?.RECEPTIONIST ?? 0)} icon={<Users className="h-5 w-5" aria-hidden="true" />} />
-            <StatCard label="Hospital admins" value={String(hospital.data.membershipCounts?.HOSPITAL_ADMIN ?? 0)} icon={<UserCog className="h-5 w-5" aria-hidden="true" />} />
-            <StatCard label="Active departments" value={String(hospital.data.departmentCount ?? 0)} icon={<FolderTree className="h-5 w-5" aria-hidden="true" />} />
+            <StatCard
+              label="Doctors"
+              value={String(hospital.data.membershipCounts?.DOCTOR ?? 0)}
+              icon={<Stethoscope className="h-5 w-5" aria-hidden="true" />}
+            />
+            <StatCard
+              label="Receptionists"
+              value={String(hospital.data.membershipCounts?.RECEPTIONIST ?? 0)}
+              icon={<Users className="h-5 w-5" aria-hidden="true" />}
+            />
+            <StatCard
+              label="Hospital admins"
+              value={String(hospital.data.membershipCounts?.HOSPITAL_ADMIN ?? 0)}
+              icon={<UserCog className="h-5 w-5" aria-hidden="true" />}
+            />
+            <StatCard
+              label="Active departments"
+              value={String(hospital.data.departmentCount ?? 0)}
+              icon={<FolderTree className="h-5 w-5" aria-hidden="true" />}
+            />
           </div>
 
           <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
@@ -58,7 +81,10 @@ export function HospitalOverviewPage() {
               <CardHeader
                 title="Hospital information"
                 action={
-                  <Link to="/hospital/profile" className="inline-flex items-center gap-1 text-sm font-semibold text-brand-dark hover:underline dark:text-brand-light">
+                  <Link
+                    to="/hospital/profile"
+                    className="inline-flex items-center gap-1 text-sm font-semibold text-brand-dark hover:underline dark:text-brand-light"
+                  >
                     Edit <ArrowRight className="h-4 w-4" aria-hidden="true" />
                   </Link>
                 }
@@ -69,7 +95,9 @@ export function HospitalOverviewPage() {
                     <Building2 className="h-4 w-4" aria-hidden="true" /> Status
                   </dt>
                   <dd>
-                    <Badge tone={hospital.data.status === 'ACTIVE' ? 'success' : 'warning'}>{hospital.data.status}</Badge>
+                    <Badge tone={hospital.data.status === 'ACTIVE' ? 'success' : 'warning'}>
+                      {hospital.data.status}
+                    </Badge>
                   </dd>
                 </div>
                 <div className="flex justify-between gap-3">
@@ -78,7 +106,9 @@ export function HospitalOverviewPage() {
                 </div>
                 <div className="flex justify-between gap-3">
                   <dt className="text-muted">Phone</dt>
-                  <dd className="font-medium text-ink">{hospital.data.contactPhone ?? 'Not set'}</dd>
+                  <dd className="font-medium text-ink">
+                    {hospital.data.contactPhone ?? 'Not set'}
+                  </dd>
                 </div>
                 <div className="flex justify-between gap-3">
                   <dt className="text-muted">Time zone</dt>
@@ -111,8 +141,8 @@ export function HospitalOverviewPage() {
                 ))}
               </ul>
               <p className="border-t border-line px-5 py-4 text-xs leading-relaxed text-muted sm:px-6">
-                Appointments, queue management and analytics are upcoming phases — they are labelled as such and never
-                show simulated operational data.
+                Appointments, queue management and analytics are upcoming phases — they are labelled
+                as such and never show simulated operational data.
               </p>
             </Card>
           </div>

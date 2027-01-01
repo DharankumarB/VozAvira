@@ -21,7 +21,13 @@ export const MEMBERSHIP_ROLES = ['DOCTOR', 'RECEPTIONIST', 'HOSPITAL_ADMIN'] as 
 export type MembershipRole = (typeof MEMBERSHIP_ROLES)[number];
 
 /** Effective role vocabulary used by permissions and route guards. */
-export const APP_ROLES = ['PATIENT', 'DOCTOR', 'RECEPTIONIST', 'HOSPITAL_ADMIN', 'PLATFORM_ADMIN'] as const;
+export const APP_ROLES = [
+  'PATIENT',
+  'DOCTOR',
+  'RECEPTIONIST',
+  'HOSPITAL_ADMIN',
+  'PLATFORM_ADMIN',
+] as const;
 export type AppRole = (typeof APP_ROLES)[number];
 
 export const ACCOUNT_STATUSES = ['ACTIVE', 'SUSPENDED', 'DISABLED'] as const;
@@ -33,7 +39,12 @@ export type MembershipStatus = (typeof MEMBERSHIP_STATUSES)[number];
 export const HOSPITAL_STATUSES = ['ONBOARDING', 'ACTIVE', 'SUSPENDED', 'DISABLED'] as const;
 export type HospitalStatus = (typeof HOSPITAL_STATUSES)[number];
 
-export const DOCTOR_VERIFICATION_STATUSES = ['UNVERIFIED', 'PENDING', 'VERIFIED', 'REJECTED'] as const;
+export const DOCTOR_VERIFICATION_STATUSES = [
+  'UNVERIFIED',
+  'PENDING',
+  'VERIFIED',
+  'REJECTED',
+] as const;
 export type DoctorVerificationStatus = (typeof DOCTOR_VERIFICATION_STATUSES)[number];
 
 export const DEPARTMENT_STATUSES = ['ACTIVE', 'INACTIVE'] as const;

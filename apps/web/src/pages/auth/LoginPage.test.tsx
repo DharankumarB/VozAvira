@@ -2,7 +2,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Routes, Route } from 'react-router-dom';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { fakeAuthUser, makeProfile, mockApi, mockAuthState, mockApiModule, mockFirebaseModule, resetApiMocks } from '@/test/mockAuth';
+import {
+  fakeAuthUser,
+  makeProfile,
+  mockApi,
+  mockAuthState,
+  mockApiModule,
+  mockFirebaseModule,
+  resetApiMocks,
+} from '@/test/mockAuth';
 import { renderWithProviders } from '@/test/renderWithProviders';
 import { LoginPage } from './LoginPage';
 
@@ -71,7 +79,9 @@ describe('LoginPage', () => {
   it('shows a friendly message for wrong credentials (no raw provider details)', async () => {
     const user = userEvent.setup();
     mockAuthState.signInWithEmail.mockRejectedValue(
-      Object.assign(new Error('Firebase: Error (auth/invalid-credential).'), { code: 'auth/invalid-credential' }),
+      Object.assign(new Error('Firebase: Error (auth/invalid-credential).'), {
+        code: 'auth/invalid-credential',
+      }),
     );
     renderLogin();
     await user.type(screen.getByLabelText(/email address/i), 'pat@test.io');

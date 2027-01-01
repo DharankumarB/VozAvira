@@ -93,11 +93,13 @@ const NAV_BY_WORKSPACE: Record<WorkspaceKey, NavItem[]> = {
 const SIDEBAR_KEY = 'vozavira.sidebarCollapsed';
 
 function initialsOf(name: string): string {
-  return name
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() ?? '')
-    .join('') || 'V';
+  return (
+    name
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((part) => part[0]?.toUpperCase() ?? '')
+      .join('') || 'V'
+  );
 }
 
 /** Applies the saved theme preference (LIGHT/DARK/SYSTEM) to <html data-theme>. */
@@ -117,7 +119,13 @@ function useApplyTheme(enabled: boolean) {
   }, [data?.theme]);
 }
 
-export function WorkspaceLayout({ workspace, children }: { workspace: WorkspaceKey; children: ReactNode }) {
+export function WorkspaceLayout({
+  workspace,
+  children,
+}: {
+  workspace: WorkspaceKey;
+  children: ReactNode;
+}) {
   const { profile, signOut } = useAuth();
   const navigate = useNavigate();
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -130,8 +138,12 @@ export function WorkspaceLayout({ workspace, children }: { workspace: WorkspaceK
   });
   useApplyTheme(Boolean(profile));
 
-  const { membershipsForWorkspace, resolveMembership, setActiveHospitalId } = useActiveHospital(workspace);
-  const myMemberships = useMemo(() => membershipsForWorkspace(profile), [membershipsForWorkspace, profile]);
+  const { membershipsForWorkspace, resolveMembership, setActiveHospitalId } =
+    useActiveHospital(workspace);
+  const myMemberships = useMemo(
+    () => membershipsForWorkspace(profile),
+    [membershipsForWorkspace, profile],
+  );
   const activeMembership = useMemo(() => resolveMembership(profile), [resolveMembership, profile]);
   const workspaces = useMemo(() => (profile ? accessibleWorkspaces(profile) : []), [profile]);
   const navItems = NAV_BY_WORKSPACE[workspace];
@@ -166,7 +178,10 @@ export function WorkspaceLayout({ workspace, children }: { workspace: WorkspaceK
           </button>
         ) : null}
       </div>
-      <nav aria-label={`${workspace} workspace`} className="flex-1 space-y-1 overflow-y-auto px-3 pb-4">
+      <nav
+        aria-label={`${workspace} workspace`}
+        className="flex-1 space-y-1 overflow-y-auto px-3 pb-4"
+      >
         {navItems.map((item) => (
           <NavLink
             key={item.to}
@@ -182,7 +197,11 @@ export function WorkspaceLayout({ workspace, children }: { workspace: WorkspaceK
             }
           >
             <item.icon className="h-5 w-5 shrink-0" aria-hidden="true" />
-            {collapsed && !isMobile ? <span className="sr-only">{item.label}</span> : <span>{item.label}</span>}
+            {collapsed && !isMobile ? (
+              <span className="sr-only">{item.label}</span>
+            ) : (
+              <span>{item.label}</span>
+            )}
           </NavLink>
         ))}
       </nav>
@@ -220,7 +239,12 @@ export function WorkspaceLayout({ workspace, children }: { workspace: WorkspaceK
 
       {/* Mobile drawer */}
       {mobileOpen ? (
-        <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Workspace navigation">
+        <div
+          className="fixed inset-0 z-50 lg:hidden"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Workspace navigation"
+        >
           <button
             type="button"
             aria-label="Close navigation"
@@ -309,7 +333,11 @@ export function WorkspaceLayout({ workspace, children }: { workspace: WorkspaceK
                   aria-label="Account menu"
                 >
                   {profile.profileImageUrl ? (
-                    <img src={profile.profileImageUrl} alt="" className="h-9 w-9 rounded-full object-cover" />
+                    <img
+                      src={profile.profileImageUrl}
+                      alt=""
+                      className="h-9 w-9 rounded-full object-cover"
+                    />
                   ) : (
                     <span
                       aria-hidden="true"
@@ -319,8 +347,12 @@ export function WorkspaceLayout({ workspace, children }: { workspace: WorkspaceK
                     </span>
                   )}
                   <span className="hidden text-left leading-tight sm:block">
-                    <span className="block max-w-[9rem] truncate text-sm font-semibold text-ink">{profile.fullName}</span>
-                    <span className="block max-w-[9rem] truncate text-xs text-muted">{profile.email}</span>
+                    <span className="block max-w-[9rem] truncate text-sm font-semibold text-ink">
+                      {profile.fullName}
+                    </span>
+                    <span className="block max-w-[9rem] truncate text-xs text-muted">
+                      {profile.email}
+                    </span>
                   </span>
                 </summary>
                 <div className="absolute right-0 top-full z-40 mt-2 w-56 rounded-xl border border-line bg-surface p-2 shadow-raised">
@@ -342,12 +374,15 @@ export function WorkspaceLayout({ workspace, children }: { workspace: WorkspaceK
         </header>
 
         {profile && !profile.emailVerified ? (
-          <div className="border-b border-warning/30 bg-warning-soft px-4 py-2.5 sm:px-6" role="status">
+          <div
+            className="border-b border-warning/30 bg-warning-soft px-4 py-2.5 sm:px-6"
+            role="status"
+          >
             <p className="mx-auto flex max-w-shell flex-wrap items-center gap-x-3 gap-y-1 text-sm text-warning dark:text-amber-200">
               <MailWarning className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>
-                <span className="font-semibold">Verify your email</span> — hospital and doctor features unlock once
-                your address is verified.
+                <span className="font-semibold">Verify your email</span> — hospital and doctor
+                features unlock once your address is verified.
               </span>
               <Link to="/verify-email" className="font-semibold underline underline-offset-2">
                 Verify now
@@ -356,13 +391,17 @@ export function WorkspaceLayout({ workspace, children }: { workspace: WorkspaceK
           </div>
         ) : null}
 
-        <main id="workspace-main" className="mx-auto w-full max-w-shell flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+        <main
+          id="workspace-main"
+          className="mx-auto w-full max-w-shell flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8"
+        >
           {children}
         </main>
 
         <footer className="border-t border-line px-4 py-4 sm:px-6 lg:px-8">
           <p className="text-xs text-muted">
-            VozAvira by <span className="font-semibold">VozLook Studios</span> · Care, without the wait.
+            VozAvira by <span className="font-semibold">VozLook Studios</span> · Care, without the
+            wait.
           </p>
         </footer>
       </div>

@@ -29,7 +29,9 @@ describe('health & readiness', () => {
 
   it('echoes a well-formed client correlation id and mints one otherwise', async () => {
     const { app } = makeTestApp();
-    const echoed = await request(app).get('/api/v1/health').set('x-correlation-id', 'corr-12345678');
+    const echoed = await request(app)
+      .get('/api/v1/health')
+      .set('x-correlation-id', 'corr-12345678');
     expect(echoed.headers['x-correlation-id']).toBe('corr-12345678');
     const minted = await request(app).get('/api/v1/health').set('x-correlation-id', '../not valid');
     expect(minted.headers['x-correlation-id']).toMatch(/^[0-9a-f-]{36}$/);
@@ -53,11 +55,23 @@ describe('health & readiness', () => {
     expect(res.status).toBe(200);
     const paths = Object.keys(res.body.paths ?? {});
     for (const expected of [
-      '/health', '/ready', '/auth/sync', '/auth/me', '/profile', '/preferences',
-      '/hospitals/mine', '/hospitals/{hospitalId}', '/hospitals/{hospitalId}/staff',
-      '/hospitals/{hospitalId}/departments', '/hospitals/{hospitalId}/memberships',
+      '/health',
+      '/ready',
+      '/auth/sync',
+      '/auth/me',
+      '/profile',
+      '/preferences',
+      '/hospitals/mine',
+      '/hospitals/{hospitalId}',
+      '/hospitals/{hospitalId}/staff',
+      '/hospitals/{hospitalId}/departments',
+      '/hospitals/{hospitalId}/memberships',
       '/doctor/hospitals/{hospitalId}/profile',
-      '/admin/overview', '/admin/hospitals', '/admin/users', '/admin/audit-logs', '/admin/system-health',
+      '/admin/overview',
+      '/admin/hospitals',
+      '/admin/users',
+      '/admin/audit-logs',
+      '/admin/system-health',
     ]) {
       expect(paths, `missing documented path ${expected}`).toContain(expected);
     }

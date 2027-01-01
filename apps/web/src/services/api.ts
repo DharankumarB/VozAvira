@@ -55,13 +55,20 @@ export function fetchHospital(hospitalId: string): Promise<HospitalSummary> {
   return apiGet<HospitalSummary>(`/hospitals/${hospitalId}`);
 }
 
-export function updateHospital(hospitalId: string, input: UpdateHospitalInput): Promise<HospitalSummary> {
+export function updateHospital(
+  hospitalId: string,
+  input: UpdateHospitalInput,
+): Promise<HospitalSummary> {
   return apiPatch<HospitalSummary>(`/hospitals/${hospitalId}`, input);
 }
 
 export function fetchStaff(
   hospitalId: string,
-  params: { page?: number; pageSize?: number; role?: 'DOCTOR' | 'RECEPTIONIST' | 'HOSPITAL_ADMIN' } = {},
+  params: {
+    page?: number;
+    pageSize?: number;
+    role?: 'DOCTOR' | 'RECEPTIONIST' | 'HOSPITAL_ADMIN';
+  } = {},
 ) {
   return apiGetList<StaffMemberSummary>(`/hospitals/${hospitalId}/staff`, { query: params });
 }
@@ -107,12 +114,19 @@ export function fetchAdminOverview(): Promise<PlatformOverview> {
   return apiGet<PlatformOverview>('/admin/overview');
 }
 
-export function fetchAdminHospitals(params: { page?: number; pageSize?: number; search?: string } = {}) {
+export function fetchAdminHospitals(
+  params: { page?: number; pageSize?: number; search?: string } = {},
+) {
   return apiGetList<HospitalSummary>('/admin/hospitals', { query: params });
 }
 
 export function fetchAdminUsers(
-  params: { page?: number; pageSize?: number; search?: string; status?: 'ACTIVE' | 'SUSPENDED' | 'DISABLED' } = {},
+  params: {
+    page?: number;
+    pageSize?: number;
+    search?: string;
+    status?: 'ACTIVE' | 'SUSPENDED' | 'DISABLED';
+  } = {},
 ) {
   return apiGetList<AdminUserSummary>('/admin/users', { query: params });
 }

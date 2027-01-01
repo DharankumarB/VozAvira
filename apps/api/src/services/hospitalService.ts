@@ -68,12 +68,18 @@ export class HospitalService {
       });
       return toHospitalSummary(updated);
     } catch (error) {
-      if (isUniqueViolation(error)) throw conflict('A hospital with the same unique value already exists.');
+      if (isUniqueViolation(error))
+        throw conflict('A hospital with the same unique value already exists.');
       throw error;
     }
   }
 
-  async listStaff(actor: AuthenticatedUser, hospitalId: string, page: PaginationQuery, role?: 'DOCTOR' | 'RECEPTIONIST' | 'HOSPITAL_ADMIN') {
+  async listStaff(
+    actor: AuthenticatedUser,
+    hospitalId: string,
+    page: PaginationQuery,
+    role?: 'DOCTOR' | 'RECEPTIONIST' | 'HOSPITAL_ADMIN',
+  ) {
     const result = await this.repo.listStaff(hospitalId, {
       ...(role ? { role } : {}),
       skip: offsetFor(page.page, page.pageSize),
@@ -169,7 +175,9 @@ export class HospitalService {
 
     const target = await this.repo.findUserByEmail(input.email);
     if (!target) {
-      throw notFound('No registered VozAvira user exists with that email. Ask the person to register as a patient first, then provision the role.');
+      throw notFound(
+        'No registered VozAvira user exists with that email. Ask the person to register as a patient first, then provision the role.',
+      );
     }
     if (target.accountStatus !== 'ACTIVE') {
       throw conflict('That user account is not active and cannot be provisioned.');

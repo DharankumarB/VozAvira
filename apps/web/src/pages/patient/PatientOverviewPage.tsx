@@ -16,13 +16,55 @@ import { PageHeader } from '@/components/ui/States';
 import { profileCompletion } from '@/utils/workspace';
 
 const SHORTCUTS = [
-  { to: '/patient/doctors', label: 'Find Doctors', text: 'Discovery opens with the appointments phase.', icon: Search, upcoming: true },
-  { to: '/patient/appointments', label: 'Appointments', text: 'Booking engine arrives in a later phase.', icon: CalendarDays, upcoming: true },
-  { to: '/patient/queue', label: 'Live Queue', text: 'Real-time queues arrive in a later phase.', icon: Activity, upcoming: true },
-  { to: '/patient/notifications', label: 'Notifications', text: 'Alerts arrive with the notifications phase.', icon: Bell, upcoming: true },
-  { to: '/patient/profile', label: 'My Profile', text: 'Update your details and language.', icon: UserRound, upcoming: false },
-  { to: '/patient/settings', label: 'Settings', text: 'Theme, language and security.', icon: SettingsIcon, upcoming: false },
-  { to: '/patient/help', label: 'Help', text: 'Guides for verification and accounts.', icon: LifeBuoy, upcoming: false },
+  {
+    to: '/patient/doctors',
+    label: 'Find Doctors',
+    text: 'Discovery opens with the appointments phase.',
+    icon: Search,
+    upcoming: true,
+  },
+  {
+    to: '/patient/appointments',
+    label: 'Appointments',
+    text: 'Booking engine arrives in a later phase.',
+    icon: CalendarDays,
+    upcoming: true,
+  },
+  {
+    to: '/patient/queue',
+    label: 'Live Queue',
+    text: 'Real-time queues arrive in a later phase.',
+    icon: Activity,
+    upcoming: true,
+  },
+  {
+    to: '/patient/notifications',
+    label: 'Notifications',
+    text: 'Alerts arrive with the notifications phase.',
+    icon: Bell,
+    upcoming: true,
+  },
+  {
+    to: '/patient/profile',
+    label: 'My Profile',
+    text: 'Update your details and language.',
+    icon: UserRound,
+    upcoming: false,
+  },
+  {
+    to: '/patient/settings',
+    label: 'Settings',
+    text: 'Theme, language and security.',
+    icon: SettingsIcon,
+    upcoming: false,
+  },
+  {
+    to: '/patient/help',
+    label: 'Help',
+    text: 'Guides for verification and accounts.',
+    icon: LifeBuoy,
+    upcoming: false,
+  },
 ];
 
 export function PatientOverviewPage() {
@@ -76,7 +118,10 @@ export function PatientOverviewPage() {
               aria-label={`Profile ${completion.percent}% complete`}
               className="h-2.5 flex-1 overflow-hidden rounded-full bg-lavender dark:bg-white/10"
             >
-              <div className="h-full rounded-full bg-care" style={{ width: `${completion.percent}%` }} />
+              <div
+                className="h-full rounded-full bg-care"
+                style={{ width: `${completion.percent}%` }}
+              />
             </div>
             <span className="text-sm font-bold text-ink">{completion.percent}%</span>
           </div>
@@ -106,7 +151,10 @@ export function PatientOverviewPage() {
       </div>
 
       <Card>
-        <CardHeader title="Healthcare shortcuts" description="Real features work now; future modules are honestly labelled." />
+        <CardHeader
+          title="Healthcare shortcuts"
+          description="Real features work now; future modules are honestly labelled."
+        />
         <ul className="grid gap-3 px-5 pb-6 pt-4 sm:grid-cols-2 sm:px-6 lg:grid-cols-3 xl:grid-cols-4">
           {SHORTCUTS.map((item) => (
             <li key={item.to}>
@@ -116,7 +164,11 @@ export function PatientOverviewPage() {
               >
                 <span className="flex items-center justify-between">
                   <item.icon className="h-6 w-6 text-brand" aria-hidden="true" />
-                  {item.upcoming ? <Badge tone="info">Upcoming</Badge> : <Badge tone="success">Available</Badge>}
+                  {item.upcoming ? (
+                    <Badge tone="info">Upcoming</Badge>
+                  ) : (
+                    <Badge tone="success">Available</Badge>
+                  )}
                 </span>
                 <span className="mt-3 font-display text-base font-bold text-ink">{item.label}</span>
                 <span className="mt-1 text-sm text-muted">{item.text}</span>
@@ -128,20 +180,26 @@ export function PatientOverviewPage() {
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
-          <CardHeader title="Appointments" description="Your upcoming visits will appear here once booking ships." />
+          <CardHeader
+            title="Appointments"
+            description="Your upcoming visits will appear here once booking ships."
+          />
           <div className="px-5 pb-6 pt-4 sm:px-6">
             <p className="rounded-xl border border-dashed border-line px-4 py-6 text-center text-sm text-muted">
-              No appointments yet — the booking engine is a future phase, so we never show placeholder visits that
-              look real.
+              No appointments yet — the booking engine is a future phase, so we never show
+              placeholder visits that look real.
             </p>
           </div>
         </Card>
         <Card>
-          <CardHeader title="Notifications" description="Appointment and queue alerts will land here in a later phase." />
+          <CardHeader
+            title="Notifications"
+            description="Appointment and queue alerts will land here in a later phase."
+          />
           <div className="px-5 pb-6 pt-4 sm:px-6">
             <p className="rounded-xl border border-dashed border-line px-4 py-6 text-center text-sm text-muted">
-              No notifications yet. Email-verification and security messages are handled by your sign-in provider
-              today.
+              No notifications yet. Email-verification and security messages are handled by your
+              sign-in provider today.
             </p>
           </div>
         </Card>

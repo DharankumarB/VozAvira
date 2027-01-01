@@ -2,7 +2,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Routes, Route } from 'react-router-dom';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { fakeAuthUser, makeProfile, mockApi, mockAuthState, mockApiModule, mockFirebaseModule, resetApiMocks } from '@/test/mockAuth';
+import {
+  fakeAuthUser,
+  makeProfile,
+  mockApi,
+  mockAuthState,
+  mockApiModule,
+  mockFirebaseModule,
+  resetApiMocks,
+} from '@/test/mockAuth';
 import { renderWithProviders } from '@/test/renderWithProviders';
 import { RequireAuth } from './guards';
 import { WorkspaceLayout } from '@/components/layout/WorkspaceLayout';
@@ -10,7 +18,10 @@ import { WorkspaceLayout } from '@/components/layout/WorkspaceLayout';
 vi.mock('@/lib/firebase', () => mockFirebaseModule());
 vi.mock('@/services/api', () => mockApiModule());
 
-function renderGuarded(profileOverrides: Parameters<typeof makeProfile>[0], opts: { requireVerified?: boolean } = {}) {
+function renderGuarded(
+  profileOverrides: Parameters<typeof makeProfile>[0],
+  opts: { requireVerified?: boolean } = {},
+) {
   mockAuthState.currentUser = fakeAuthUser();
   mockApi.syncProfile.mockResolvedValue(makeProfile(profileOverrides));
   return renderWithProviders(
@@ -37,7 +48,10 @@ describe('RequireAuth route guards (session restoration + role checks)', () => {
     vi.clearAllMocks();
     resetApiMocks();
     mockApi.fetchPreferences.mockResolvedValue({
-      preferredLanguage: 'en', theme: 'SYSTEM', emailNotifications: true, inAppNotifications: true,
+      preferredLanguage: 'en',
+      theme: 'SYSTEM',
+      emailNotifications: true,
+      inAppNotifications: true,
       updatedAt: '2027-01-01T00:00:00.000Z',
     });
   });
@@ -45,10 +59,18 @@ describe('RequireAuth route guards (session restoration + role checks)', () => {
   it('restores the session on load and renders the workspace for an authorised doctor', async () => {
     renderGuarded({
       effectiveRoles: ['PATIENT', 'DOCTOR'],
-      memberships: [{
-        id: 'm1', hospitalId: 'h1', hospitalName: 'City General', hospitalSlug: 'city-general',
-        hospitalStatus: 'ACTIVE', role: 'DOCTOR', status: 'ACTIVE', createdAt: '2027-01-01T00:00:00.000Z',
-      }],
+      memberships: [
+        {
+          id: 'm1',
+          hospitalId: 'h1',
+          hospitalName: 'City General',
+          hospitalSlug: 'city-general',
+          hospitalStatus: 'ACTIVE',
+          role: 'DOCTOR',
+          status: 'ACTIVE',
+          createdAt: '2027-01-01T00:00:00.000Z',
+        },
+      ],
     });
     expect(await screen.findByText('DOCTOR HOME')).toBeInTheDocument();
   });
@@ -93,7 +115,10 @@ describe('WorkspaceLayout navigation', () => {
     vi.clearAllMocks();
     resetApiMocks();
     mockApi.fetchPreferences.mockResolvedValue({
-      preferredLanguage: 'en', theme: 'SYSTEM', emailNotifications: true, inAppNotifications: true,
+      preferredLanguage: 'en',
+      theme: 'SYSTEM',
+      emailNotifications: true,
+      inAppNotifications: true,
       updatedAt: '2027-01-01T00:00:00.000Z',
     });
   });
@@ -104,10 +129,18 @@ describe('WorkspaceLayout navigation', () => {
     mockApi.syncProfile.mockResolvedValue(
       makeProfile({
         effectiveRoles: ['PATIENT', 'DOCTOR'],
-        memberships: [{
-          id: 'm1', hospitalId: 'h1', hospitalName: 'City General', hospitalSlug: 'city-general',
-          hospitalStatus: 'ACTIVE', role: 'DOCTOR', status: 'ACTIVE', createdAt: '2027-01-01T00:00:00.000Z',
-        }],
+        memberships: [
+          {
+            id: 'm1',
+            hospitalId: 'h1',
+            hospitalName: 'City General',
+            hospitalSlug: 'city-general',
+            hospitalStatus: 'ACTIVE',
+            role: 'DOCTOR',
+            status: 'ACTIVE',
+            createdAt: '2027-01-01T00:00:00.000Z',
+          },
+        ],
       }),
     );
     renderWithProviders(
@@ -124,6 +157,8 @@ describe('WorkspaceLayout navigation', () => {
     expect(openButton).toHaveAttribute('aria-expanded', 'true');
     // Desktop sidebar link + mobile drawer link are both in the DOM.
     expect(screen.getAllByRole('link', { name: /my schedule/i }).length).toBeGreaterThanOrEqual(2);
-    expect(screen.getAllByRole('link', { name: /professional profile/i }).length).toBeGreaterThanOrEqual(2);
+    expect(
+      screen.getAllByRole('link', { name: /professional profile/i }).length,
+    ).toBeGreaterThanOrEqual(2);
   });
 });

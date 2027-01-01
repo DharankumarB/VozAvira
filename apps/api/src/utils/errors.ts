@@ -18,10 +18,16 @@ export class AppError extends Error {
 
 export const unauthorized = (message = 'Authentication required.') =>
   new AppError(401, ERROR_CODES.UNAUTHENTICATED, message);
-export const tokenExpired = () => new AppError(401, ERROR_CODES.TOKEN_EXPIRED, 'Your session has expired. Please sign in again.');
-export const tokenInvalid = () => new AppError(401, ERROR_CODES.TOKEN_INVALID, 'Your session is invalid. Please sign in again.');
+export const tokenExpired = () =>
+  new AppError(401, ERROR_CODES.TOKEN_EXPIRED, 'Your session has expired. Please sign in again.');
+export const tokenInvalid = () =>
+  new AppError(401, ERROR_CODES.TOKEN_INVALID, 'Your session is invalid. Please sign in again.');
 export const tokenRevoked = () =>
-  new AppError(401, ERROR_CODES.TOKEN_REVOKED, 'Your session has been revoked. Please sign in again.');
+  new AppError(
+    401,
+    ERROR_CODES.TOKEN_REVOKED,
+    'Your session has been revoked. Please sign in again.',
+  );
 export const forbidden = (message = 'You do not have permission to perform this action.') =>
   new AppError(403, ERROR_CODES.FORBIDDEN, message);
 export const notFound = (message = 'The requested resource was not found.') =>
@@ -59,17 +65,21 @@ export function normalizeError(error: unknown): AppError {
   const candidate = error as { code?: unknown; name?: unknown } | null;
   if (candidate && typeof candidate === 'object') {
     // Prisma known request errors (matched by code, no client dependency here).
-    if (candidate.code === 'P2002') return conflict('A record with the same unique value already exists.');
+    if (candidate.code === 'P2002')
+      return conflict('A record with the same unique value already exists.');
     if (candidate.code === 'P2025') return notFound();
-    if (candidate.code === 'P2003') return conflict('The referenced record does not exist or is still in use.');
+    if (candidate.code === 'P2003')
+      return conflict('The referenced record does not exist or is still in use.');
   }
-  return new AppError(500, ERROR_CODES.INTERNAL_ERROR, 'An unexpected error occurred. Please try again.');
+  return new AppError(
+    500,
+    ERROR_CODES.INTERNAL_ERROR,
+    'An unexpected error occurred. Please try again.',
+  );
 }
 
 export function isUniqueViolation(error: unknown): boolean {
   return (
-    error !== null &&
-    typeof error === 'object' &&
-    (error as { code?: unknown }).code === 'P2002'
+    error !== null && typeof error === 'object' && (error as { code?: unknown }).code === 'P2002'
   );
 }

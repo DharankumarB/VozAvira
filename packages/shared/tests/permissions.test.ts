@@ -37,16 +37,19 @@ describe('RBAC permission matrix (Phase 1)', () => {
   });
 
   it('treats every privileged role as never self-assignable', () => {
-    expect(PRIVILEGED_ROLES).toEqual(['DOCTOR', 'RECEPTIONIST', 'HOSPITAL_ADMIN', 'PLATFORM_ADMIN']);
+    expect(PRIVILEGED_ROLES).toEqual([
+      'DOCTOR',
+      'RECEPTIONIST',
+      'HOSPITAL_ADMIN',
+      'PLATFORM_ADMIN',
+    ]);
   });
 
   it('derives effective roles from platform roles + memberships, always including PATIENT baseline', () => {
     expect(effectiveRoles({ platformRoles: [], membershipRoles: [] })).toEqual(['PATIENT']);
-    expect(effectiveRoles({ platformRoles: ['PLATFORM_ADMIN'], membershipRoles: ['DOCTOR'] })).toEqual([
-      'PATIENT',
-      'PLATFORM_ADMIN',
-      'DOCTOR',
-    ]);
+    expect(
+      effectiveRoles({ platformRoles: ['PLATFORM_ADMIN'], membershipRoles: ['DOCTOR'] }),
+    ).toEqual(['PATIENT', 'PLATFORM_ADMIN', 'DOCTOR']);
   });
 
   it('evaluates bearer permissions across all held roles', () => {
@@ -58,15 +61,20 @@ describe('RBAC permission matrix (Phase 1)', () => {
 
 describe('mass-assignment guards (strict schemas)', () => {
   it('rejects role/status/firebaseUid escalation fields on profile update', () => {
-    expect(updateProfileSchema.safeParse({ fullName: 'New Name', role: 'PLATFORM_ADMIN' }).success).toBe(false);
+    expect(
+      updateProfileSchema.safeParse({ fullName: 'New Name', role: 'PLATFORM_ADMIN' }).success,
+    ).toBe(false);
     expect(updateProfileSchema.safeParse({ status: 'ACTIVE' }).success).toBe(false);
     expect(updateProfileSchema.safeParse({ firebaseUid: 'x' }).success).toBe(false);
-    expect(updateProfileSchema.safeParse({ platformRoles: ['PLATFORM_ADMIN'] }).success).toBe(false);
+    expect(updateProfileSchema.safeParse({ platformRoles: ['PLATFORM_ADMIN'] }).success).toBe(
+      false,
+    );
   });
 
   it('rejects verificationStatus on doctor profile update (no self-verification)', () => {
     expect(
-      updateDoctorProfileSchema.safeParse({ displayName: 'Dr X', verificationStatus: 'VERIFIED' }).success,
+      updateDoctorProfileSchema.safeParse({ displayName: 'Dr X', verificationStatus: 'VERIFIED' })
+        .success,
     ).toBe(false);
   });
 
@@ -76,10 +84,14 @@ describe('mass-assignment guards (strict schemas)', () => {
   });
 
   it('accepts well-formed permitted updates', () => {
-    expect(updateProfileSchema.parse({ fullName: '  Asha Rao ', phone: '+91 90000 12345' })).toMatchObject({
+    expect(
+      updateProfileSchema.parse({ fullName: '  Asha Rao ', phone: '+91 90000 12345' }),
+    ).toMatchObject({
       fullName: 'Asha Rao',
     });
-    expect(updatePreferencesSchema.parse({ theme: 'DARK', emailNotifications: false })).toMatchObject({
+    expect(
+      updatePreferencesSchema.parse({ theme: 'DARK', emailNotifications: false }),
+    ).toMatchObject({
       theme: 'DARK',
     });
   });
@@ -93,7 +105,10 @@ describe('mass-assignment guards (strict schemas)', () => {
 describe('pagination validation', () => {
   it('applies defaults, coerces query strings and bounds pageSize', () => {
     expect(paginationQuerySchema.parse({})).toEqual({ page: 1, pageSize: 20 });
-    expect(paginationQuerySchema.parse({ page: '2', pageSize: '50' })).toEqual({ page: 2, pageSize: 50 });
+    expect(paginationQuerySchema.parse({ page: '2', pageSize: '50' })).toEqual({
+      page: 2,
+      pageSize: 50,
+    });
     expect(paginationQuerySchema.safeParse({ pageSize: 101 }).success).toBe(false);
     expect(paginationQuerySchema.safeParse({ page: 0 }).success).toBe(false);
   });
@@ -101,8 +116,14 @@ describe('pagination validation', () => {
 
 describe('staff provisioning schema', () => {
   it('only allows hospital membership roles (never PLATFORM_ADMIN via provisioning)', () => {
-    expect(provisionMembershipSchema.parse({ email: 'A@Hospital.test', role: 'DOCTOR' }).role).toBe('DOCTOR');
-    expect(provisionMembershipSchema.safeParse({ email: 'a@b.test', role: 'PLATFORM_ADMIN' }).success).toBe(false);
-    expect(provisionMembershipSchema.safeParse({ email: 'a@b.test', role: 'PATIENT' }).success).toBe(false);
+    expect(provisionMembershipSchema.parse({ email: 'A@Hospital.test', role: 'DOCTOR' }).role).toBe(
+      'DOCTOR',
+    );
+    expect(
+      provisionMembershipSchema.safeParse({ email: 'a@b.test', role: 'PLATFORM_ADMIN' }).success,
+    ).toBe(false);
+    expect(
+      provisionMembershipSchema.safeParse({ email: 'a@b.test', role: 'PATIENT' }).success,
+    ).toBe(false);
   });
 });

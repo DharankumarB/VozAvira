@@ -9,19 +9,33 @@ import type { AppRole } from '@vozavira/shared';
 
 // Code-split pages: role workspaces load on demand instead of bloating the
 // public landing bundle (route-level splitting with manual vendor chunks).
-const LandingPage = lazy(() => import('@/pages/public/LandingPage').then((m) => ({ default: m.LandingPage })));
-const LoginPage = lazy(() => import('@/pages/auth/LoginPage').then((m) => ({ default: m.LoginPage })));
-const RegisterPage = lazy(() => import('@/pages/auth/RegisterPage').then((m) => ({ default: m.RegisterPage })));
+const LandingPage = lazy(() =>
+  import('@/pages/public/LandingPage').then((m) => ({ default: m.LandingPage })),
+);
+const LoginPage = lazy(() =>
+  import('@/pages/auth/LoginPage').then((m) => ({ default: m.LoginPage })),
+);
+const RegisterPage = lazy(() =>
+  import('@/pages/auth/RegisterPage').then((m) => ({ default: m.RegisterPage })),
+);
 const ForgotPasswordPage = lazy(() =>
   import('@/pages/auth/ForgotPasswordPage').then((m) => ({ default: m.ForgotPasswordPage })),
 );
 const VerifyEmailPage = lazy(() =>
   import('@/pages/auth/VerifyEmailPage').then((m) => ({ default: m.VerifyEmailPage })),
 );
-const PrivacyPage = lazy(() => import('@/pages/public/LegalPages').then((m) => ({ default: m.PrivacyPage })));
-const TermsPage = lazy(() => import('@/pages/public/LegalPages').then((m) => ({ default: m.TermsPage })));
-const NotFoundPage = lazy(() => import('@/pages/system/SystemPages').then((m) => ({ default: m.NotFoundPage })));
-const ForbiddenPage = lazy(() => import('@/pages/system/SystemPages').then((m) => ({ default: m.ForbiddenPage })));
+const PrivacyPage = lazy(() =>
+  import('@/pages/public/LegalPages').then((m) => ({ default: m.PrivacyPage })),
+);
+const TermsPage = lazy(() =>
+  import('@/pages/public/LegalPages').then((m) => ({ default: m.TermsPage })),
+);
+const NotFoundPage = lazy(() =>
+  import('@/pages/system/SystemPages').then((m) => ({ default: m.NotFoundPage })),
+);
+const ForbiddenPage = lazy(() =>
+  import('@/pages/system/SystemPages').then((m) => ({ default: m.ForbiddenPage })),
+);
 const AccountDisabledPage = lazy(() =>
   import('@/pages/system/SystemPages').then((m) => ({ default: m.AccountDisabledPage })),
 );
@@ -30,7 +44,9 @@ const PatientOverviewPage = lazy(() =>
   import('@/pages/patient/PatientOverviewPage').then((m) => ({ default: m.PatientOverviewPage })),
 );
 const PatientUpcoming = lazy(() =>
-  import('@/pages/patient/PatientUpcomingPages').then((m) => ({ default: m.PatientAppointmentsPage })),
+  import('@/pages/patient/PatientUpcomingPages').then((m) => ({
+    default: m.PatientAppointmentsPage,
+  })),
 );
 const FindDoctorsPage = lazy(() =>
   import('@/pages/patient/PatientUpcomingPages').then((m) => ({ default: m.FindDoctorsPage })),
@@ -39,7 +55,9 @@ const PatientLiveQueuePage = lazy(() =>
   import('@/pages/patient/PatientUpcomingPages').then((m) => ({ default: m.PatientLiveQueuePage })),
 );
 const PatientNotificationsPage = lazy(() =>
-  import('@/pages/patient/PatientUpcomingPages').then((m) => ({ default: m.PatientNotificationsPage })),
+  import('@/pages/patient/PatientUpcomingPages').then((m) => ({
+    default: m.PatientNotificationsPage,
+  })),
 );
 const DoctorOverviewPage = lazy(() =>
   import('@/pages/doctor/DoctorOverviewPage').then((m) => ({ default: m.DoctorOverviewPage })),
@@ -57,28 +75,44 @@ const DoctorPatientQueuePage = lazy(() =>
   import('@/pages/doctor/DoctorUpcomingPages').then((m) => ({ default: m.DoctorPatientQueuePage })),
 );
 const DoctorNotificationsPage = lazy(() =>
-  import('@/pages/doctor/DoctorUpcomingPages').then((m) => ({ default: m.DoctorNotificationsPage })),
+  import('@/pages/doctor/DoctorUpcomingPages').then((m) => ({
+    default: m.DoctorNotificationsPage,
+  })),
 );
 const ReceptionistOverviewPage = lazy(() =>
-  import('@/pages/receptionist/ReceptionistOverviewPage').then((m) => ({ default: m.ReceptionistOverviewPage })),
+  import('@/pages/receptionist/ReceptionistOverviewPage').then((m) => ({
+    default: m.ReceptionistOverviewPage,
+  })),
 );
 const ReceptionistAppointmentsPage = lazy(() =>
-  import('@/pages/receptionist/ReceptionistUpcomingPages').then((m) => ({ default: m.ReceptionistAppointmentsPage })),
+  import('@/pages/receptionist/ReceptionistUpcomingPages').then((m) => ({
+    default: m.ReceptionistAppointmentsPage,
+  })),
 );
 const WalkInRegistrationPage = lazy(() =>
-  import('@/pages/receptionist/ReceptionistUpcomingPages').then((m) => ({ default: m.WalkInRegistrationPage })),
+  import('@/pages/receptionist/ReceptionistUpcomingPages').then((m) => ({
+    default: m.WalkInRegistrationPage,
+  })),
 );
 const ReceptionistQueuePage = lazy(() =>
-  import('@/pages/receptionist/ReceptionistUpcomingPages').then((m) => ({ default: m.ReceptionistQueuePage })),
+  import('@/pages/receptionist/ReceptionistUpcomingPages').then((m) => ({
+    default: m.ReceptionistQueuePage,
+  })),
 );
 const ReceptionistCheckInPage = lazy(() =>
-  import('@/pages/receptionist/ReceptionistUpcomingPages').then((m) => ({ default: m.ReceptionistCheckInPage })),
+  import('@/pages/receptionist/ReceptionistUpcomingPages').then((m) => ({
+    default: m.ReceptionistCheckInPage,
+  })),
 );
 const ReceptionistNotificationsPage = lazy(() =>
-  import('@/pages/receptionist/ReceptionistUpcomingPages').then((m) => ({ default: m.ReceptionistNotificationsPage })),
+  import('@/pages/receptionist/ReceptionistUpcomingPages').then((m) => ({
+    default: m.ReceptionistNotificationsPage,
+  })),
 );
 const HospitalOverviewPage = lazy(() =>
-  import('@/pages/hospital/HospitalOverviewPage').then((m) => ({ default: m.HospitalOverviewPage })),
+  import('@/pages/hospital/HospitalOverviewPage').then((m) => ({
+    default: m.HospitalOverviewPage,
+  })),
 );
 const HospitalProfilePage = lazy(() =>
   import('@/pages/hospital/HospitalProfilePage').then((m) => ({ default: m.HospitalProfilePage })),
@@ -90,35 +124,55 @@ const HospitalReceptionistsPage = lazy(() =>
   import('@/pages/hospital/StaffListPage').then((m) => ({ default: m.HospitalReceptionistsPage })),
 );
 const HospitalDepartmentsPage = lazy(() =>
-  import('@/pages/hospital/HospitalDepartmentsPage').then((m) => ({ default: m.HospitalDepartmentsPage })),
+  import('@/pages/hospital/HospitalDepartmentsPage').then((m) => ({
+    default: m.HospitalDepartmentsPage,
+  })),
 );
 const HospitalAppointmentsPage = lazy(() =>
-  import('@/pages/hospital/HospitalUpcomingPages').then((m) => ({ default: m.HospitalAppointmentsPage })),
+  import('@/pages/hospital/HospitalUpcomingPages').then((m) => ({
+    default: m.HospitalAppointmentsPage,
+  })),
 );
 const HospitalQueuePage = lazy(() =>
   import('@/pages/hospital/HospitalUpcomingPages').then((m) => ({ default: m.HospitalQueuePage })),
 );
 const HospitalAnalyticsPage = lazy(() =>
-  import('@/pages/hospital/HospitalUpcomingPages').then((m) => ({ default: m.HospitalAnalyticsPage })),
+  import('@/pages/hospital/HospitalUpcomingPages').then((m) => ({
+    default: m.HospitalAnalyticsPage,
+  })),
 );
 const PlatformOverviewPage = lazy(() =>
-  import('@/pages/platform/PlatformOverviewPage').then((m) => ({ default: m.PlatformOverviewPage })),
+  import('@/pages/platform/PlatformOverviewPage').then((m) => ({
+    default: m.PlatformOverviewPage,
+  })),
 );
 const PlatformHospitalsPage = lazy(() =>
-  import('@/pages/platform/PlatformHospitalsPage').then((m) => ({ default: m.PlatformHospitalsPage })),
+  import('@/pages/platform/PlatformHospitalsPage').then((m) => ({
+    default: m.PlatformHospitalsPage,
+  })),
 );
 const PlatformUsersPage = lazy(() =>
   import('@/pages/platform/PlatformUsersPage').then((m) => ({ default: m.PlatformUsersPage })),
 );
 const PlatformSystemHealthPage = lazy(() =>
-  import('@/pages/platform/PlatformSystemHealthPage').then((m) => ({ default: m.PlatformSystemHealthPage })),
+  import('@/pages/platform/PlatformSystemHealthPage').then((m) => ({
+    default: m.PlatformSystemHealthPage,
+  })),
 );
 const PlatformAuditLogsPage = lazy(() =>
-  import('@/pages/platform/PlatformAuditLogsPage').then((m) => ({ default: m.PlatformAuditLogsPage })),
+  import('@/pages/platform/PlatformAuditLogsPage').then((m) => ({
+    default: m.PlatformAuditLogsPage,
+  })),
 );
-const ProfilePage = lazy(() => import('@/pages/shared/ProfilePage').then((m) => ({ default: m.ProfilePage })));
-const SettingsPage = lazy(() => import('@/pages/shared/SettingsPage').then((m) => ({ default: m.SettingsPage })));
-const HelpPage = lazy(() => import('@/pages/shared/HelpPage').then((m) => ({ default: m.HelpPage })));
+const ProfilePage = lazy(() =>
+  import('@/pages/shared/ProfilePage').then((m) => ({ default: m.ProfilePage })),
+);
+const SettingsPage = lazy(() =>
+  import('@/pages/shared/SettingsPage').then((m) => ({ default: m.SettingsPage })),
+);
+const HelpPage = lazy(() =>
+  import('@/pages/shared/HelpPage').then((m) => ({ default: m.HelpPage })),
+);
 
 function Workspace({
   workspace,
@@ -185,55 +239,314 @@ export function AppRouter() {
 
         {/* Patient workspace (all signed-in users; unverified allowed with banner) */}
         <Route path="/patient" element={<Navigate to="/patient/overview" replace />} />
-        <Route path="/patient/overview" element={<Workspace workspace="patient" roles={['PATIENT']}><PatientOverviewPage /></Workspace>} />
-        <Route path="/patient/doctors" element={<Workspace workspace="patient" roles={['PATIENT']}><FindDoctorsPage /></Workspace>} />
-        <Route path="/patient/appointments" element={<Workspace workspace="patient" roles={['PATIENT']}><PatientUpcoming /></Workspace>} />
-        <Route path="/patient/queue" element={<Workspace workspace="patient" roles={['PATIENT']}><PatientLiveQueuePage /></Workspace>} />
-        <Route path="/patient/notifications" element={<Workspace workspace="patient" roles={['PATIENT']}><PatientNotificationsPage /></Workspace>} />
-        <Route path="/patient/profile" element={<Workspace workspace="patient" roles={['PATIENT']}><ProfilePage /></Workspace>} />
-        <Route path="/patient/settings" element={<Workspace workspace="patient" roles={['PATIENT']}><SettingsPage /></Workspace>} />
-        <Route path="/patient/help" element={<Workspace workspace="patient" roles={['PATIENT']}><HelpPage /></Workspace>} />
+        <Route
+          path="/patient/overview"
+          element={
+            <Workspace workspace="patient" roles={['PATIENT']}>
+              <PatientOverviewPage />
+            </Workspace>
+          }
+        />
+        <Route
+          path="/patient/doctors"
+          element={
+            <Workspace workspace="patient" roles={['PATIENT']}>
+              <FindDoctorsPage />
+            </Workspace>
+          }
+        />
+        <Route
+          path="/patient/appointments"
+          element={
+            <Workspace workspace="patient" roles={['PATIENT']}>
+              <PatientUpcoming />
+            </Workspace>
+          }
+        />
+        <Route
+          path="/patient/queue"
+          element={
+            <Workspace workspace="patient" roles={['PATIENT']}>
+              <PatientLiveQueuePage />
+            </Workspace>
+          }
+        />
+        <Route
+          path="/patient/notifications"
+          element={
+            <Workspace workspace="patient" roles={['PATIENT']}>
+              <PatientNotificationsPage />
+            </Workspace>
+          }
+        />
+        <Route
+          path="/patient/profile"
+          element={
+            <Workspace workspace="patient" roles={['PATIENT']}>
+              <ProfilePage />
+            </Workspace>
+          }
+        />
+        <Route
+          path="/patient/settings"
+          element={
+            <Workspace workspace="patient" roles={['PATIENT']}>
+              <SettingsPage />
+            </Workspace>
+          }
+        />
+        <Route
+          path="/patient/help"
+          element={
+            <Workspace workspace="patient" roles={['PATIENT']}>
+              <HelpPage />
+            </Workspace>
+          }
+        />
 
         {/* Doctor workspace (DOCTOR membership + verified email) */}
         <Route path="/doctor" element={<Navigate to="/doctor/overview" replace />} />
-        <Route path="/doctor/overview" element={<Workspace workspace="doctor" roles={['DOCTOR']} requireVerified><DoctorOverviewPage /></Workspace>} />
-        <Route path="/doctor/schedule" element={<Workspace workspace="doctor" roles={['DOCTOR']} requireVerified><DoctorSchedulePage /></Workspace>} />
-        <Route path="/doctor/appointments" element={<Workspace workspace="doctor" roles={['DOCTOR']} requireVerified><DoctorAppointmentsPage /></Workspace>} />
-        <Route path="/doctor/queue" element={<Workspace workspace="doctor" roles={['DOCTOR']} requireVerified><DoctorPatientQueuePage /></Workspace>} />
-        <Route path="/doctor/profile" element={<Workspace workspace="doctor" roles={['DOCTOR']} requireVerified><DoctorProfilePage /></Workspace>} />
-        <Route path="/doctor/notifications" element={<Workspace workspace="doctor" roles={['DOCTOR']} requireVerified><DoctorNotificationsPage /></Workspace>} />
-        <Route path="/doctor/settings" element={<Workspace workspace="doctor" roles={['DOCTOR']} requireVerified><SettingsPage /></Workspace>} />
+        <Route
+          path="/doctor/overview"
+          element={
+            <Workspace workspace="doctor" roles={['DOCTOR']} requireVerified>
+              <DoctorOverviewPage />
+            </Workspace>
+          }
+        />
+        <Route
+          path="/doctor/schedule"
+          element={
+            <Workspace workspace="doctor" roles={['DOCTOR']} requireVerified>
+              <DoctorSchedulePage />
+            </Workspace>
+          }
+        />
+        <Route
+          path="/doctor/appointments"
+          element={
+            <Workspace workspace="doctor" roles={['DOCTOR']} requireVerified>
+              <DoctorAppointmentsPage />
+            </Workspace>
+          }
+        />
+        <Route
+          path="/doctor/queue"
+          element={
+            <Workspace workspace="doctor" roles={['DOCTOR']} requireVerified>
+              <DoctorPatientQueuePage />
+            </Workspace>
+          }
+        />
+        <Route
+          path="/doctor/profile"
+          element={
+            <Workspace workspace="doctor" roles={['DOCTOR']} requireVerified>
+              <DoctorProfilePage />
+            </Workspace>
+          }
+        />
+        <Route
+          path="/doctor/notifications"
+          element={
+            <Workspace workspace="doctor" roles={['DOCTOR']} requireVerified>
+              <DoctorNotificationsPage />
+            </Workspace>
+          }
+        />
+        <Route
+          path="/doctor/settings"
+          element={
+            <Workspace workspace="doctor" roles={['DOCTOR']} requireVerified>
+              <SettingsPage />
+            </Workspace>
+          }
+        />
 
         {/* Receptionist workspace */}
         <Route path="/receptionist" element={<Navigate to="/receptionist/overview" replace />} />
-        <Route path="/receptionist/overview" element={<Workspace workspace="receptionist" roles={['RECEPTIONIST']} requireVerified><ReceptionistOverviewPage /></Workspace>} />
-        <Route path="/receptionist/appointments" element={<Workspace workspace="receptionist" roles={['RECEPTIONIST']} requireVerified><ReceptionistAppointmentsPage /></Workspace>} />
-        <Route path="/receptionist/walk-in" element={<Workspace workspace="receptionist" roles={['RECEPTIONIST']} requireVerified><WalkInRegistrationPage /></Workspace>} />
-        <Route path="/receptionist/queue" element={<Workspace workspace="receptionist" roles={['RECEPTIONIST']} requireVerified><ReceptionistQueuePage /></Workspace>} />
-        <Route path="/receptionist/check-in" element={<Workspace workspace="receptionist" roles={['RECEPTIONIST']} requireVerified><ReceptionistCheckInPage /></Workspace>} />
-        <Route path="/receptionist/notifications" element={<Workspace workspace="receptionist" roles={['RECEPTIONIST']} requireVerified><ReceptionistNotificationsPage /></Workspace>} />
-        <Route path="/receptionist/settings" element={<Workspace workspace="receptionist" roles={['RECEPTIONIST']} requireVerified><SettingsPage /></Workspace>} />
+        <Route
+          path="/receptionist/overview"
+          element={
+            <Workspace workspace="receptionist" roles={['RECEPTIONIST']} requireVerified>
+              <ReceptionistOverviewPage />
+            </Workspace>
+          }
+        />
+        <Route
+          path="/receptionist/appointments"
+          element={
+            <Workspace workspace="receptionist" roles={['RECEPTIONIST']} requireVerified>
+              <ReceptionistAppointmentsPage />
+            </Workspace>
+          }
+        />
+        <Route
+          path="/receptionist/walk-in"
+          element={
+            <Workspace workspace="receptionist" roles={['RECEPTIONIST']} requireVerified>
+              <WalkInRegistrationPage />
+            </Workspace>
+          }
+        />
+        <Route
+          path="/receptionist/queue"
+          element={
+            <Workspace workspace="receptionist" roles={['RECEPTIONIST']} requireVerified>
+              <ReceptionistQueuePage />
+            </Workspace>
+          }
+        />
+        <Route
+          path="/receptionist/check-in"
+          element={
+            <Workspace workspace="receptionist" roles={['RECEPTIONIST']} requireVerified>
+              <ReceptionistCheckInPage />
+            </Workspace>
+          }
+        />
+        <Route
+          path="/receptionist/notifications"
+          element={
+            <Workspace workspace="receptionist" roles={['RECEPTIONIST']} requireVerified>
+              <ReceptionistNotificationsPage />
+            </Workspace>
+          }
+        />
+        <Route
+          path="/receptionist/settings"
+          element={
+            <Workspace workspace="receptionist" roles={['RECEPTIONIST']} requireVerified>
+              <SettingsPage />
+            </Workspace>
+          }
+        />
 
         {/* Hospital administrator workspace */}
         <Route path="/hospital" element={<Navigate to="/hospital/overview" replace />} />
-        <Route path="/hospital/overview" element={<Workspace workspace="hospital" roles={['HOSPITAL_ADMIN']} requireVerified><HospitalOverviewPage /></Workspace>} />
-        <Route path="/hospital/profile" element={<Workspace workspace="hospital" roles={['HOSPITAL_ADMIN']} requireVerified><HospitalProfilePage /></Workspace>} />
-        <Route path="/hospital/doctors" element={<Workspace workspace="hospital" roles={['HOSPITAL_ADMIN']} requireVerified><HospitalDoctorsPage /></Workspace>} />
-        <Route path="/hospital/departments" element={<Workspace workspace="hospital" roles={['HOSPITAL_ADMIN']} requireVerified><HospitalDepartmentsPage /></Workspace>} />
-        <Route path="/hospital/receptionists" element={<Workspace workspace="hospital" roles={['HOSPITAL_ADMIN']} requireVerified><HospitalReceptionistsPage /></Workspace>} />
-        <Route path="/hospital/appointments" element={<Workspace workspace="hospital" roles={['HOSPITAL_ADMIN']} requireVerified><HospitalAppointmentsPage /></Workspace>} />
-        <Route path="/hospital/queue" element={<Workspace workspace="hospital" roles={['HOSPITAL_ADMIN']} requireVerified><HospitalQueuePage /></Workspace>} />
-        <Route path="/hospital/analytics" element={<Workspace workspace="hospital" roles={['HOSPITAL_ADMIN']} requireVerified><HospitalAnalyticsPage /></Workspace>} />
-        <Route path="/hospital/settings" element={<Workspace workspace="hospital" roles={['HOSPITAL_ADMIN']} requireVerified><SettingsPage /></Workspace>} />
+        <Route
+          path="/hospital/overview"
+          element={
+            <Workspace workspace="hospital" roles={['HOSPITAL_ADMIN']} requireVerified>
+              <HospitalOverviewPage />
+            </Workspace>
+          }
+        />
+        <Route
+          path="/hospital/profile"
+          element={
+            <Workspace workspace="hospital" roles={['HOSPITAL_ADMIN']} requireVerified>
+              <HospitalProfilePage />
+            </Workspace>
+          }
+        />
+        <Route
+          path="/hospital/doctors"
+          element={
+            <Workspace workspace="hospital" roles={['HOSPITAL_ADMIN']} requireVerified>
+              <HospitalDoctorsPage />
+            </Workspace>
+          }
+        />
+        <Route
+          path="/hospital/departments"
+          element={
+            <Workspace workspace="hospital" roles={['HOSPITAL_ADMIN']} requireVerified>
+              <HospitalDepartmentsPage />
+            </Workspace>
+          }
+        />
+        <Route
+          path="/hospital/receptionists"
+          element={
+            <Workspace workspace="hospital" roles={['HOSPITAL_ADMIN']} requireVerified>
+              <HospitalReceptionistsPage />
+            </Workspace>
+          }
+        />
+        <Route
+          path="/hospital/appointments"
+          element={
+            <Workspace workspace="hospital" roles={['HOSPITAL_ADMIN']} requireVerified>
+              <HospitalAppointmentsPage />
+            </Workspace>
+          }
+        />
+        <Route
+          path="/hospital/queue"
+          element={
+            <Workspace workspace="hospital" roles={['HOSPITAL_ADMIN']} requireVerified>
+              <HospitalQueuePage />
+            </Workspace>
+          }
+        />
+        <Route
+          path="/hospital/analytics"
+          element={
+            <Workspace workspace="hospital" roles={['HOSPITAL_ADMIN']} requireVerified>
+              <HospitalAnalyticsPage />
+            </Workspace>
+          }
+        />
+        <Route
+          path="/hospital/settings"
+          element={
+            <Workspace workspace="hospital" roles={['HOSPITAL_ADMIN']} requireVerified>
+              <SettingsPage />
+            </Workspace>
+          }
+        />
 
         {/* Platform administrator workspace */}
         <Route path="/platform" element={<Navigate to="/platform/overview" replace />} />
-        <Route path="/platform/overview" element={<Workspace workspace="platform" roles={['PLATFORM_ADMIN']} requireVerified><PlatformOverviewPage /></Workspace>} />
-        <Route path="/platform/hospitals" element={<Workspace workspace="platform" roles={['PLATFORM_ADMIN']} requireVerified><PlatformHospitalsPage /></Workspace>} />
-        <Route path="/platform/users" element={<Workspace workspace="platform" roles={['PLATFORM_ADMIN']} requireVerified><PlatformUsersPage /></Workspace>} />
-        <Route path="/platform/system-health" element={<Workspace workspace="platform" roles={['PLATFORM_ADMIN']} requireVerified><PlatformSystemHealthPage /></Workspace>} />
-        <Route path="/platform/audit-logs" element={<Workspace workspace="platform" roles={['PLATFORM_ADMIN']} requireVerified><PlatformAuditLogsPage /></Workspace>} />
-        <Route path="/platform/settings" element={<Workspace workspace="platform" roles={['PLATFORM_ADMIN']} requireVerified><SettingsPage /></Workspace>} />
+        <Route
+          path="/platform/overview"
+          element={
+            <Workspace workspace="platform" roles={['PLATFORM_ADMIN']} requireVerified>
+              <PlatformOverviewPage />
+            </Workspace>
+          }
+        />
+        <Route
+          path="/platform/hospitals"
+          element={
+            <Workspace workspace="platform" roles={['PLATFORM_ADMIN']} requireVerified>
+              <PlatformHospitalsPage />
+            </Workspace>
+          }
+        />
+        <Route
+          path="/platform/users"
+          element={
+            <Workspace workspace="platform" roles={['PLATFORM_ADMIN']} requireVerified>
+              <PlatformUsersPage />
+            </Workspace>
+          }
+        />
+        <Route
+          path="/platform/system-health"
+          element={
+            <Workspace workspace="platform" roles={['PLATFORM_ADMIN']} requireVerified>
+              <PlatformSystemHealthPage />
+            </Workspace>
+          }
+        />
+        <Route
+          path="/platform/audit-logs"
+          element={
+            <Workspace workspace="platform" roles={['PLATFORM_ADMIN']} requireVerified>
+              <PlatformAuditLogsPage />
+            </Workspace>
+          }
+        />
+        <Route
+          path="/platform/settings"
+          element={
+            <Workspace workspace="platform" roles={['PLATFORM_ADMIN']} requireVerified>
+              <SettingsPage />
+            </Workspace>
+          }
+        />
 
         <Route path="*" element={<NotFoundPage />} />
       </Routes>

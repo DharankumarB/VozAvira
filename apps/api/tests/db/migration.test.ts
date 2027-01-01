@@ -42,8 +42,15 @@ describe('Phase 1 migration SQL (real PostgreSQL semantics via PGlite)', () => {
     const names = tables.rows.map((r) => r.table_name);
     expect(names).toEqual(
       expect.arrayContaining([
-        'User', 'PlatformRoleAssignment', 'PatientProfile', 'UserPreferences',
-        'Hospital', 'HospitalMembership', 'DoctorProfile', 'Department', 'AuditLog',
+        'User',
+        'PlatformRoleAssignment',
+        'PatientProfile',
+        'UserPreferences',
+        'Hospital',
+        'HospitalMembership',
+        'DoctorProfile',
+        'Department',
+        'AuditLog',
       ]),
     );
     const enums = await db.query<{ typname: string }>(
@@ -76,30 +83,42 @@ describe('Phase 1 migration SQL (real PostgreSQL semantics via PGlite)', () => {
 
   it('rejects duplicate Firebase UIDs and department names within a hospital', async () => {
     await expect(
-      db.query(`INSERT INTO "User" ("firebaseUid", email, "fullName", "updatedAt") VALUES ('uid-db-1', 'other@test.io', 'X', now())`),
+      db.query(
+        `INSERT INTO "User" ("firebaseUid", email, "fullName", "updatedAt") VALUES ('uid-db-1', 'other@test.io', 'X', now())`,
+      ),
     ).rejects.toThrow(/duplicate key|unique/i);
 
-    await db.query(`INSERT INTO "Department" ("hospitalId", name, "updatedAt") VALUES ($1, 'Cardiology', now())`, [hospitalId]);
+    await db.query(
+      `INSERT INTO "Department" ("hospitalId", name, "updatedAt") VALUES ($1, 'Cardiology', now())`,
+      [hospitalId],
+    );
     await expect(
-      db.query(`INSERT INTO "Department" ("hospitalId", name, "updatedAt") VALUES ($1, 'Cardiology', now())`, [hospitalId]),
+      db.query(
+        `INSERT INTO "Department" ("hospitalId", name, "updatedAt") VALUES ($1, 'Cardiology', now())`,
+        [hospitalId],
+      ),
     ).rejects.toThrow(/duplicate key|unique/i);
   });
 
   it('enforces foreign keys (no orphaned departments or profiles)', async () => {
     await expect(
-      db.query(`INSERT INTO "Department" ("hospitalId", name, "updatedAt") VALUES ('00000000-0000-0000-0000-000000000000', 'Ghost', now())`),
+      db.query(
+        `INSERT INTO "Department" ("hospitalId", name, "updatedAt") VALUES ('00000000-0000-0000-0000-000000000000', 'Ghost', now())`,
+      ),
     ).rejects.toThrow(/foreign key/i);
     await expect(
-      db.query(`INSERT INTO "DoctorProfile" ("userId", "hospitalId", "displayName", "updatedAt") VALUES ($1, $2, 'Dr', now())`, [
-        '00000000-0000-0000-0000-000000000000',
-        hospitalId,
-      ]),
+      db.query(
+        `INSERT INTO "DoctorProfile" ("userId", "hospitalId", "displayName", "updatedAt") VALUES ($1, $2, 'Dr', now())`,
+        ['00000000-0000-0000-0000-000000000000', hospitalId],
+      ),
     ).rejects.toThrow(/foreign key/i);
   });
 
   it('rejects invalid enum values and defaults doctors to UNVERIFIED', async () => {
     await expect(
-      db.query(`INSERT INTO "User" ("firebaseUid", email, "fullName", "accountStatus", "updatedAt") VALUES ('uid-db-2', 'db2@test.io', 'X', 'BOGUS', now())`),
+      db.query(
+        `INSERT INTO "User" ("firebaseUid", email, "fullName", "accountStatus", "updatedAt") VALUES ('uid-db-2', 'db2@test.io', 'X', 'BOGUS', now())`,
+      ),
     ).rejects.toThrow(/invalid input value for enum/i);
 
     await db.query(
@@ -120,9 +139,13 @@ describe('Phase 1 migration SQL (real PostgreSQL semantics via PGlite)', () => {
     );
     await db.query(`DELETE FROM "User" WHERE id = $1`, [userId]);
 
-    const memberships = await db.query<{ count: number }>(`SELECT count(*)::int AS count FROM "HospitalMembership"`);
+    const memberships = await db.query<{ count: number }>(
+      `SELECT count(*)::int AS count FROM "HospitalMembership"`,
+    );
     expect(memberships.rows[0]?.count).toBe(0);
-    const audit = await db.query<{ actorUserId: string | null }>(`SELECT "actorUserId" FROM "AuditLog"`);
+    const audit = await db.query<{ actorUserId: string | null }>(
+      `SELECT "actorUserId" FROM "AuditLog"`,
+    );
     expect(audit.rows[0]?.actorUserId).toBeNull();
   });
 });

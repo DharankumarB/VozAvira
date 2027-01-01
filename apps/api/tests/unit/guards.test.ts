@@ -16,23 +16,44 @@ function aggregateWith(overrides: {
   const now = new Date();
   return {
     user: {
-      id: 'user-1', firebaseUid: 'uid-1', email: 'u@test.io', fullName: 'U',
-      profileImageUrl: null, accountStatus: overrides.accountStatus ?? 'ACTIVE',
-      createdAt: now, updatedAt: now,
+      id: 'user-1',
+      firebaseUid: 'uid-1',
+      email: 'u@test.io',
+      fullName: 'U',
+      profileImageUrl: null,
+      accountStatus: overrides.accountStatus ?? 'ACTIVE',
+      createdAt: now,
+      updatedAt: now,
     },
     patientProfile: { userId: 'user-1', phone: null, preferredLanguage: 'en' },
     preferences: {
-      userId: 'user-1', preferredLanguage: 'en', theme: 'SYSTEM',
-      emailNotifications: true, inAppNotifications: true, updatedAt: now,
+      userId: 'user-1',
+      preferredLanguage: 'en',
+      theme: 'SYSTEM',
+      emailNotifications: true,
+      inAppNotifications: true,
+      updatedAt: now,
     },
     platformRoles: overrides.platformRoles ?? [],
     memberships: (overrides.membershipRoles ?? []).map((role, i) => ({
-      id: `m-${i}`, userId: 'user-1', hospitalId: `h-${i}`, role, status: 'ACTIVE' as const,
-      createdAt: now, updatedAt: now,
+      id: `m-${i}`,
+      userId: 'user-1',
+      hospitalId: `h-${i}`,
+      role,
+      status: 'ACTIVE' as const,
+      createdAt: now,
+      updatedAt: now,
       hospital: {
-        id: `h-${i}`, name: 'H', slug: `h-${i}`, contactEmail: 'h@test.io', contactPhone: null,
-        address: null, timeZone: 'Asia/Kolkata', status: 'ACTIVE' as const,
-        createdAt: now, updatedAt: now,
+        id: `h-${i}`,
+        name: 'H',
+        slug: `h-${i}`,
+        contactEmail: 'h@test.io',
+        contactPhone: null,
+        address: null,
+        timeZone: 'Asia/Kolkata',
+        status: 'ACTIVE' as const,
+        createdAt: now,
+        updatedAt: now,
       },
     })),
     doctorProfiles: [],
@@ -48,14 +69,21 @@ function actorWith(args: {
   return {
     userId: 'user-1',
     identity: {
-      firebaseUid: 'uid-1', email: 'u@test.io', emailVerified: args.verified ?? true,
-      fullName: 'U', profileImageUrl: null, preferredLanguage: null,
+      firebaseUid: 'uid-1',
+      email: 'u@test.io',
+      emailVerified: args.verified ?? true,
+      fullName: 'U',
+      profileImageUrl: null,
+      preferredLanguage: null,
     },
     aggregate: aggregateWith(args),
   };
 }
 
-function run(middleware: (req: Request, res: Response, next: (err?: unknown) => void) => void, actor: AuthenticatedUser | undefined) {
+function run(
+  middleware: (req: Request, res: Response, next: (err?: unknown) => void) => void,
+  actor: AuthenticatedUser | undefined,
+) {
   const req = { authUser: actor } as unknown as Request;
   const next = vi.fn();
   middleware(req, {} as Response, next);
@@ -74,15 +102,28 @@ describe('account-status guard', () => {
   });
 
   it('rejects DISABLED accounts with ACCOUNT_DISABLED even when suspended access is allowed', () => {
-    const next = run(requireAccountActive({ allowSuspended: true }), actorWith({ accountStatus: 'DISABLED' }));
+    const next = run(
+      requireAccountActive({ allowSuspended: true }),
+      actorWith({ accountStatus: 'DISABLED' }),
+    );
     expect(errorOf(next)).toEqual({ status: 403, code: 'ACCOUNT_DISABLED' });
   });
 
   it('rejects SUSPENDED accounts for privileged surfaces but allows them when allowSuspended is set', () => {
-    expect(errorOf(run(requireAccountActive(), actorWith({ accountStatus: 'SUSPENDED' })))).toEqual({
-      status: 403, code: 'ACCOUNT_SUSPENDED',
-    });
-    expect(errorOf(run(requireAccountActive({ allowSuspended: true }), actorWith({ accountStatus: 'SUSPENDED' })))).toBeNull();
+    expect(errorOf(run(requireAccountActive(), actorWith({ accountStatus: 'SUSPENDED' })))).toEqual(
+      {
+        status: 403,
+        code: 'ACCOUNT_SUSPENDED',
+      },
+    );
+    expect(
+      errorOf(
+        run(
+          requireAccountActive({ allowSuspended: true }),
+          actorWith({ accountStatus: 'SUSPENDED' }),
+        ),
+      ),
+    ).toBeNull();
   });
 
   it('rejects unauthenticated requests', () => {
@@ -94,7 +135,8 @@ describe('email verification guard', () => {
   it('allows verified users and rejects unverified users with EMAIL_NOT_VERIFIED', () => {
     expect(errorOf(run(requireVerifiedEmail(), actorWith({ verified: true })))).toBeNull();
     expect(errorOf(run(requireVerifiedEmail(), actorWith({ verified: false })))).toEqual({
-      status: 403, code: 'EMAIL_NOT_VERIFIED',
+      status: 403,
+      code: 'EMAIL_NOT_VERIFIED',
     });
   });
 });
@@ -105,7 +147,14 @@ describe('permission guard (server-side, from current DB roles)', () => {
   });
 
   it('allows a platform admin', () => {
-    expect(errorOf(run(requirePermission('platform.users.read'), actorWith({ platformRoles: ['PLATFORM_ADMIN'] })))).toBeNull();
+    expect(
+      errorOf(
+        run(
+          requirePermission('platform.users.read'),
+          actorWith({ platformRoles: ['PLATFORM_ADMIN'] }),
+        ),
+      ),
+    ).toBeNull();
   });
 
   it('allows a hospital admin own-hospital permissions but not platform ones', () => {

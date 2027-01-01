@@ -36,8 +36,8 @@ export function PublicFooter() {
           <div>
             <Logo variant="dark" />
             <p className="mt-4 max-w-xs text-sm leading-relaxed text-white/60">
-              Intelligent healthcare appointment and hospital management — connecting patients, doctors and hospitals
-              in one organised platform.
+              Intelligent healthcare appointment and hospital management — connecting patients,
+              doctors and hospitals in one organised platform.
             </p>
             <div className="mt-4">
               <VozLookAttribution dark />
@@ -45,7 +45,9 @@ export function PublicFooter() {
           </div>
           {COLUMNS.map((column) => (
             <nav key={column.heading} aria-label={column.heading}>
-              <h3 className="text-sm font-semibold uppercase tracking-wide text-white/80">{column.heading}</h3>
+              <h3 className="text-sm font-semibold uppercase tracking-wide text-white/80">
+                {column.heading}
+              </h3>
               <ul className="mt-4 space-y-2.5">
                 {column.links.map((link) => (
                   <li key={link.label}>

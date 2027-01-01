@@ -24,7 +24,9 @@ export function createAdminController(
       sendSuccess(res, items, 200, meta);
     }),
     users: asyncHandler(async (req: Request, res: Response) => {
-      const query = validatedQuery<PaginationQuery & { status?: 'ACTIVE' | 'SUSPENDED' | 'DISABLED'; search?: string }>(req);
+      const query = validatedQuery<
+        PaginationQuery & { status?: 'ACTIVE' | 'SUSPENDED' | 'DISABLED'; search?: string }
+      >(req);
       const { items, meta } = await adminService.listUsers(query, {
         ...(query.status ? { status: query.status } : {}),
         ...(query.search ? { search: query.search } : {}),

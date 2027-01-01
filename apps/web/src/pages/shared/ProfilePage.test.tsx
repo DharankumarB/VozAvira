@@ -1,7 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { fakeAuthUser, makeProfile, mockApi, mockAuthState, mockApiModule, mockFirebaseModule, resetApiMocks } from '@/test/mockAuth';
+import {
+  fakeAuthUser,
+  makeProfile,
+  mockApi,
+  mockAuthState,
+  mockApiModule,
+  mockFirebaseModule,
+  resetApiMocks,
+} from '@/test/mockAuth';
 import { renderWithProviders } from '@/test/renderWithProviders';
 import { ProfilePage } from './ProfilePage';
 
@@ -14,10 +22,17 @@ describe('ProfilePage', () => {
     resetApiMocks();
     mockAuthState.currentUser = fakeAuthUser();
     mockApi.syncProfile.mockResolvedValue(makeProfile());
-    mockApi.fetchMe.mockResolvedValue(makeProfile({ fullName: 'Pat Renamed', phone: '+91 90000 11111' }));
-    mockApi.updateProfile.mockResolvedValue(makeProfile({ fullName: 'Pat Renamed', phone: '+91 90000 11111' }));
+    mockApi.fetchMe.mockResolvedValue(
+      makeProfile({ fullName: 'Pat Renamed', phone: '+91 90000 11111' }),
+    );
+    mockApi.updateProfile.mockResolvedValue(
+      makeProfile({ fullName: 'Pat Renamed', phone: '+91 90000 11111' }),
+    );
     mockApi.fetchPreferences.mockResolvedValue({
-      preferredLanguage: 'en', theme: 'SYSTEM', emailNotifications: true, inAppNotifications: true,
+      preferredLanguage: 'en',
+      theme: 'SYSTEM',
+      emailNotifications: true,
+      inAppNotifications: true,
       updatedAt: '2027-01-01T00:00:00.000Z',
     });
   });
@@ -54,7 +69,10 @@ describe('ProfilePage', () => {
   it('shows server validation errors returned by the API', async () => {
     const user = userEvent.setup();
     mockApi.updateProfile.mockRejectedValue(
-      Object.assign(new Error('Request validation failed.'), { code: 'VALIDATION_FAILED', status: 400 }),
+      Object.assign(new Error('Request validation failed.'), {
+        code: 'VALIDATION_FAILED',
+        status: 400,
+      }),
     );
     renderWithProviders(<ProfilePage />);
     const nameInput = await screen.findByLabelText(/full name/i);

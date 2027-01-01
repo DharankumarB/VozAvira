@@ -1,7 +1,11 @@
 import { bearerHasPermission, ERROR_CODES, type Permission } from '@vozavira/shared';
 import type { NextFunction, Request, Response } from 'express';
 import type { VozAviraRepository, UserProfileAggregate } from '../repositories/types.js';
-import { AuthTokenError, type AuthVerifier, type VerifiedIdentity } from '../services/authVerifier.js';
+import {
+  AuthTokenError,
+  type AuthVerifier,
+  type VerifiedIdentity,
+} from '../services/authVerifier.js';
 import {
   AppError,
   forbidden,
@@ -19,7 +23,10 @@ export interface AuthenticatedUser {
   aggregate: UserProfileAggregate;
 }
 
-async function verifyBearerToken(req: Request, authVerifier: AuthVerifier): Promise<VerifiedIdentity> {
+async function verifyBearerToken(
+  req: Request,
+  authVerifier: AuthVerifier,
+): Promise<VerifiedIdentity> {
   const header = req.headers.authorization;
   if (!header || !/^Bearer\s+\S+$/i.test(header)) {
     throw unauthorized('A valid bearer token is required.');
@@ -75,7 +82,11 @@ export function authenticate(authVerifier: AuthVerifier, repo: VozAviraRepositor
     }
     const aggregate = await repo.getUserAggregate(user.id);
     if (!aggregate) {
-      throw new AppError(401, ERROR_CODES.USER_NOT_SYNCED, 'Account record is incomplete. Please sign in again.');
+      throw new AppError(
+        401,
+        ERROR_CODES.USER_NOT_SYNCED,
+        'Account record is incomplete. Please sign in again.',
+      );
     }
 
     req.authUser = { identity, userId: user.id, aggregate };
@@ -100,10 +111,22 @@ export function requireAccountActive(options: { allowSuspended?: boolean } = {})
     if (!actor) return next(unauthorized());
     const status = actor.aggregate.user.accountStatus;
     if (status === 'DISABLED') {
-      return next(new AppError(403, ERROR_CODES.ACCOUNT_DISABLED, 'This account has been disabled. Contact support if you believe this is an error.'));
+      return next(
+        new AppError(
+          403,
+          ERROR_CODES.ACCOUNT_DISABLED,
+          'This account has been disabled. Contact support if you believe this is an error.',
+        ),
+      );
     }
     if (status === 'SUSPENDED' && !options.allowSuspended) {
-      return next(new AppError(403, ERROR_CODES.ACCOUNT_SUSPENDED, 'This account is suspended. Contact support for assistance.'));
+      return next(
+        new AppError(
+          403,
+          ERROR_CODES.ACCOUNT_SUSPENDED,
+          'This account is suspended. Contact support for assistance.',
+        ),
+      );
     }
     next();
   };
@@ -120,7 +143,13 @@ export function requireVerifiedEmail() {
     const actor = req.authUser;
     if (!actor) return next(unauthorized());
     if (!actor.identity.emailVerified) {
-      return next(new AppError(403, ERROR_CODES.EMAIL_NOT_VERIFIED, 'Verify your email address to access this area.'));
+      return next(
+        new AppError(
+          403,
+          ERROR_CODES.EMAIL_NOT_VERIFIED,
+          'Verify your email address to access this area.',
+        ),
+      );
     }
     next();
   };

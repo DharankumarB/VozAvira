@@ -73,7 +73,9 @@ export function DoctorProfilePage() {
     <div className="space-y-6">
       <PageHeader
         title="Professional Profile"
-        description={membership ? `Your doctor profile at ${membership.hospitalName}.` : 'Your doctor profile.'}
+        description={
+          membership ? `Your doctor profile at ${membership.hospitalName}.` : 'Your doctor profile.'
+        }
       />
 
       {!membership ? (
@@ -84,7 +86,10 @@ export function DoctorProfilePage() {
       ) : doctorProfile.isPending ? (
         <LoadingCards count={1} />
       ) : doctorProfile.isError ? (
-        <ErrorState message={friendlyErrorMessage(doctorProfile.error)} onRetry={() => void doctorProfile.refetch()} />
+        <ErrorState
+          message={friendlyErrorMessage(doctorProfile.error)}
+          onRetry={() => void doctorProfile.refetch()}
+        />
       ) : (
         <div className="grid gap-6 lg:grid-cols-[1.5fr_1fr]">
           <Card>
@@ -101,16 +106,27 @@ export function DoctorProfilePage() {
               }}
             >
               {notice ? (
-                <p role="status" className="rounded-lg border border-care/40 bg-care-soft px-4 py-3 text-sm font-medium text-care-dark dark:text-teal-200">
+                <p
+                  role="status"
+                  className="rounded-lg border border-care/40 bg-care-soft px-4 py-3 text-sm font-medium text-care-dark dark:text-teal-200"
+                >
                   {notice}
                 </p>
               ) : null}
               {serverError ? (
-                <p role="alert" className="rounded-lg border border-danger/30 bg-danger-soft px-4 py-3 text-sm font-medium text-danger dark:text-red-300">
+                <p
+                  role="alert"
+                  className="rounded-lg border border-danger/30 bg-danger-soft px-4 py-3 text-sm font-medium text-danger dark:text-red-300"
+                >
                   {serverError}
                 </p>
               ) : null}
-              <TextField label="Professional display name" required error={errors.displayName?.message} {...register('displayName')} />
+              <TextField
+                label="Professional display name"
+                required
+                error={errors.displayName?.message}
+                {...register('displayName')}
+              />
               <TextField
                 label="Specialization (optional)"
                 placeholder="e.g. General Medicine"
@@ -123,7 +139,11 @@ export function DoctorProfilePage() {
                 error={errors.registrationReference?.message}
                 {...register('registrationReference')}
               />
-              <Button type="submit" loading={isSubmitting || mutation.isPending} disabled={!isDirty}>
+              <Button
+                type="submit"
+                loading={isSubmitting || mutation.isPending}
+                disabled={!isDirty}
+              >
                 Save professional profile
               </Button>
             </form>
@@ -142,8 +162,8 @@ export function DoctorProfilePage() {
             </div>
             <p className="mt-3 flex items-start gap-2 text-sm leading-relaxed text-muted">
               <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-hidden="true" />
-              Verification is granted by the hospital through a controlled process. You cannot verify yourself here,
-              and unverified doctors are never presented as verified.
+              Verification is granted by the hospital through a controlled process. You cannot
+              verify yourself here, and unverified doctors are never presented as verified.
             </p>
             <dl className="mt-4 space-y-2 text-sm">
               <div className="flex justify-between gap-3">

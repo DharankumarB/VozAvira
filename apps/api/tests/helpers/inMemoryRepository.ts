@@ -22,7 +22,9 @@ import type {
 } from '../../src/types/domain.js';
 
 function uniqueViolation(): Error {
-  return Object.assign(new Error('Unique constraint failed (in-memory test double)'), { code: 'P2002' });
+  return Object.assign(new Error('Unique constraint failed (in-memory test double)'), {
+    code: 'P2002',
+  });
 }
 
 /**
@@ -40,7 +42,10 @@ export class InMemoryVozAviraRepository implements VozAviraRepository {
   doctorProfiles = new Map<string, DoctorProfileRecord>();
   departments = new Map<string, DepartmentRecord>();
   auditLogs: AuditLogRecord[] = [];
-  private patientProfiles = new Map<string, { userId: string; phone: string | null; preferredLanguage: string }>();
+  private patientProfiles = new Map<
+    string,
+    { userId: string; phone: string | null; preferredLanguage: string }
+  >();
   private preferences = new Map<string, UserPreferencesRecord>();
   private platformRoles: Array<{ userId: string; role: PlatformRole }> = [];
 
@@ -80,7 +85,8 @@ export class InMemoryVozAviraRepository implements VozAviraRepository {
 
   // --- identity ---
   async findUserByFirebaseUid(firebaseUid: string): Promise<UserRecord | null> {
-    for (const user of this.users.values()) if (user.firebaseUid === firebaseUid) return { ...user };
+    for (const user of this.users.values())
+      if (user.firebaseUid === firebaseUid) return { ...user };
     return null;
   }
 
@@ -99,7 +105,8 @@ export class InMemoryVozAviraRepository implements VozAviraRepository {
       .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
       .map((m) => {
         const hospital = this.hospitals.get(m.hospitalId);
-        if (!hospital) throw new Error('membership references missing hospital (test double invariant)');
+        if (!hospital)
+          throw new Error('membership references missing hospital (test double invariant)');
         return { ...m, hospital: { ...hospital } };
       });
     return {
@@ -118,7 +125,8 @@ export class InMemoryVozAviraRepository implements VozAviraRepository {
     // Check-then-insert with no awaits in between: atomic under JS concurrency,
     // mirroring the database unique constraint that decides sync races.
     for (const user of this.users.values()) {
-      if (user.firebaseUid === input.firebaseUid || user.email === input.email) throw uniqueViolation();
+      if (user.firebaseUid === input.firebaseUid || user.email === input.email)
+        throw uniqueViolation();
     }
     const now = new Date();
     const user: UserRecord = {
@@ -164,7 +172,10 @@ export class InMemoryVozAviraRepository implements VozAviraRepository {
     return { ...user };
   }
 
-  async updateProfile(userId: string, fields: UpdateUserProfileFields): Promise<UserProfileAggregate> {
+  async updateProfile(
+    userId: string,
+    fields: UpdateUserProfileFields,
+  ): Promise<UserProfileAggregate> {
     const user = this.users.get(userId);
     const patient = this.patientProfiles.get(userId);
     if (!user || !patient) throw Object.assign(new Error('not found'), { code: 'P2025' });
@@ -229,7 +240,11 @@ export class InMemoryVozAviraRepository implements VozAviraRepository {
     };
   }
 
-  async grantPlatformRole(userId: string, role: PlatformRole, _assignedById: string | null): Promise<void> {
+  async grantPlatformRole(
+    userId: string,
+    role: PlatformRole,
+    _assignedById: string | null,
+  ): Promise<void> {
     if (!this.platformRoles.some((r) => r.userId === userId && r.role === role)) {
       this.platformRoles.push({ userId, role });
     }
@@ -243,7 +258,9 @@ export class InMemoryVozAviraRepository implements VozAviraRepository {
 
   async updateHospital(
     hospitalId: string,
-    fields: Partial<Pick<HospitalRecord, 'name' | 'contactEmail' | 'contactPhone' | 'address' | 'timeZone'>>,
+    fields: Partial<
+      Pick<HospitalRecord, 'name' | 'contactEmail' | 'contactPhone' | 'address' | 'timeZone'>
+    >,
   ): Promise<HospitalRecord> {
     const hospital = this.hospitals.get(hospitalId);
     if (!hospital) throw Object.assign(new Error('not found'), { code: 'P2025' });
@@ -264,7 +281,10 @@ export class InMemoryVozAviraRepository implements VozAviraRepository {
       );
     }
     rows.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
-    return { total: rows.length, items: rows.slice(query.skip, query.skip + query.take).map((h) => ({ ...h })) };
+    return {
+      total: rows.length,
+      items: rows.slice(query.skip, query.skip + query.take).map((h) => ({ ...h })),
+    };
   }
 
   async findMembership(userId: string, hospitalId: string): Promise<MembershipRecord | null> {
@@ -290,7 +310,9 @@ export class InMemoryVozAviraRepository implements VozAviraRepository {
     return { items, total };
   }
 
-  async countMembershipsByRole(hospitalId: string): Promise<Partial<Record<MembershipRole, number>>> {
+  async countMembershipsByRole(
+    hospitalId: string,
+  ): Promise<Partial<Record<MembershipRole, number>>> {
     const result: Partial<Record<MembershipRole, number>> = {};
     for (const m of this.memberships.values()) {
       if (m.hospitalId === hospitalId && m.status === 'ACTIVE') {
@@ -370,7 +392,9 @@ export class InMemoryVozAviraRepository implements VozAviraRepository {
   async updateDoctorProfile(
     userId: string,
     hospitalId: string,
-    fields: Partial<Pick<DoctorProfileRecord, 'displayName' | 'specialization' | 'registrationReference'>>,
+    fields: Partial<
+      Pick<DoctorProfileRecord, 'displayName' | 'specialization' | 'registrationReference'>
+    >,
   ): Promise<DoctorProfileRecord> {
     const profile = [...this.doctorProfiles.values()].find(
       (d) => d.userId === userId && d.hospitalId === hospitalId,
@@ -447,6 +471,9 @@ export class InMemoryVozAviraRepository implements VozAviraRepository {
     if (query.hospitalId) rows = rows.filter((a) => a.hospitalId === query.hospitalId);
     if (query.action) rows = rows.filter((a) => a.action === query.action);
     rows.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
-    return { total: rows.length, items: rows.slice(query.skip, query.skip + query.take).map((a) => ({ ...a })) };
+    return {
+      total: rows.length,
+      items: rows.slice(query.skip, query.skip + query.take).map((a) => ({ ...a })),
+    };
   }
 }

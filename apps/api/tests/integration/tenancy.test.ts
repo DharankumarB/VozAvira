@@ -19,7 +19,12 @@ async function seedWorld(): Promise<SeededWorld> {
   const people: Array<{ key: string; uid: string; email: string; name: string }> = [
     { key: 'adminA', uid: 'uid-admin-a', email: 'admin-a@city-general.example', name: 'Admin A' },
     { key: 'doctorA', uid: 'uid-doctor-a', email: 'doctor-a@city-general.example', name: 'Dr A' },
-    { key: 'receptionistA', uid: 'uid-recep-a', email: 'recep-a@city-general.example', name: 'Receptionist A' },
+    {
+      key: 'receptionistA',
+      uid: 'uid-recep-a',
+      email: 'recep-a@city-general.example',
+      name: 'Receptionist A',
+    },
     { key: 'adminB', uid: 'uid-admin-b', email: 'admin-b@river.example', name: 'Admin B' },
     { key: 'doctorB', uid: 'uid-doctor-b', email: 'doctor-b@river.example', name: 'Dr B' },
     { key: 'patient', uid: 'uid-patient', email: 'patient@example.com', name: 'Pat Patient' },
@@ -27,15 +32,40 @@ async function seedWorld(): Promise<SeededWorld> {
   const tokens: Record<string, string> = {};
   const userIds: Record<string, string> = {};
   for (const person of people) {
-    const { profile, token } = await ctx.syncUser({ uid: person.uid, email: person.email, verified: true, name: person.name });
+    const { profile, token } = await ctx.syncUser({
+      uid: person.uid,
+      email: person.email,
+      verified: true,
+      name: person.name,
+    });
     tokens[person.key] = token;
     userIds[person.key] = profile.id as string;
   }
-  await ctx.repo.createMembership({ userId: userIds.adminA!, hospitalId: hospitalA, role: 'HOSPITAL_ADMIN' });
-  await ctx.repo.createMembership({ userId: userIds.doctorA!, hospitalId: hospitalA, role: 'DOCTOR' });
-  await ctx.repo.createMembership({ userId: userIds.receptionistA!, hospitalId: hospitalA, role: 'RECEPTIONIST' });
-  await ctx.repo.createMembership({ userId: userIds.adminB!, hospitalId: hospitalB, role: 'HOSPITAL_ADMIN' });
-  await ctx.repo.createMembership({ userId: userIds.doctorB!, hospitalId: hospitalB, role: 'DOCTOR' });
+  await ctx.repo.createMembership({
+    userId: userIds.adminA!,
+    hospitalId: hospitalA,
+    role: 'HOSPITAL_ADMIN',
+  });
+  await ctx.repo.createMembership({
+    userId: userIds.doctorA!,
+    hospitalId: hospitalA,
+    role: 'DOCTOR',
+  });
+  await ctx.repo.createMembership({
+    userId: userIds.receptionistA!,
+    hospitalId: hospitalA,
+    role: 'RECEPTIONIST',
+  });
+  await ctx.repo.createMembership({
+    userId: userIds.adminB!,
+    hospitalId: hospitalB,
+    role: 'HOSPITAL_ADMIN',
+  });
+  await ctx.repo.createMembership({
+    userId: userIds.doctorB!,
+    hospitalId: hospitalB,
+    role: 'DOCTOR',
+  });
   return { ctx, hospitalA, hospitalB, tokens, userIds };
 }
 
@@ -47,7 +77,11 @@ describe('tenant isolation (Hospital A vs Hospital B)', () => {
       .set('Authorization', bearer(w.tokens.adminA!));
     expect(res.status, JSON.stringify(res.body)).toBe(200);
     expect(res.body.data.slug).toBe('city-general');
-    expect(res.body.data.membershipCounts).toMatchObject({ HOSPITAL_ADMIN: 1, DOCTOR: 1, RECEPTIONIST: 1 });
+    expect(res.body.data.membershipCounts).toMatchObject({
+      HOSPITAL_ADMIN: 1,
+      DOCTOR: 1,
+      RECEPTIONIST: 1,
+    });
   });
 
   it('Hospital A admin is rejected from Hospital B (cross-tenant attack)', async () => {
@@ -134,7 +168,9 @@ describe('tenant isolation (Hospital A vs Hospital B)', () => {
       .get(`/api/v1/hospitals/${w.hospitalA}/staff`)
       .set('Authorization', bearer(w.tokens.adminA!));
     expect(all.status).toBe(200);
-    expect(all.body.data.map((s: { email: string }) => s.email)).not.toContain('doctor-b@river.example');
+    expect(all.body.data.map((s: { email: string }) => s.email)).not.toContain(
+      'doctor-b@river.example',
+    );
     expect(all.body.meta.total).toBe(3);
 
     const doctors = await request(w.ctx.app)
@@ -221,12 +257,28 @@ describe('tenant isolation (Hospital A vs Hospital B)', () => {
     const ctx = makeTestApp();
     const hospital = ctx.repo.seedHospital({ name: 'City General', slug: 'city-general' });
     const { profile } = await ctx.syncUser({
-      uid: 'uid-unverified-admin', email: 'unv@city-general.example', verified: false, name: 'Unverified Admin',
+      uid: 'uid-unverified-admin',
+      email: 'unv@city-general.example',
+      verified: false,
+      name: 'Unverified Admin',
     });
-    await ctx.repo.createMembership({ userId: profile.id as string, hospitalId: hospital.id, role: 'HOSPITAL_ADMIN' });
+    await ctx.repo.createMembership({
+      userId: profile.id as string,
+      hospitalId: hospital.id,
+      role: 'HOSPITAL_ADMIN',
+    });
     const res = await request(ctx.app)
       .get(`/api/v1/hospitals/${hospital.id}`)
-      .set('Authorization', bearer(ctx.tokenFor({ uid: 'uid-unverified-admin', email: 'unv@city-general.example', verified: false })));
+      .set(
+        'Authorization',
+        bearer(
+          ctx.tokenFor({
+            uid: 'uid-unverified-admin',
+            email: 'unv@city-general.example',
+            verified: false,
+          }),
+        ),
+      );
     expect(res.status).toBe(403);
     expect(res.body.error.code).toBe('EMAIL_NOT_VERIFIED');
   });

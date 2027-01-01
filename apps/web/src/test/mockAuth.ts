@@ -1,4 +1,4 @@
-import { vi } from 'vitest';
+import { vi, type Mock } from 'vitest';
 import type { AuthProfile } from '@vozavira/shared';
 import type { AuthUserLike } from '@/lib/firebase';
 
@@ -7,7 +7,10 @@ import type { AuthUserLike } from '@/lib/firebase';
  * Uses a lazy globalThis registry instead of vi.hoisted exports, which
  * Vitest forbids in helper modules imported by mock factories.
  */
-type MockFn = ReturnType<typeof vi.fn>;
+/** Loose callable mock: accepts any arguments and resolves to anything.
+ * Vitest 5's untyped `vi.fn()` returns Mock<Procedure | Constructable>,
+ * which is not directly callable, so mocks carry an explicit signature. */
+type MockFn = Mock<(...args: never[]) => Promise<unknown>>;
 
 export interface ApiMockFns {
   syncProfile: MockFn;
@@ -35,27 +38,28 @@ export interface ApiMockFns {
 
 interface MockRegistry {
   currentUser: AuthUserLike | null;
-  signInWithEmail: ReturnType<typeof vi.fn>;
-  registerWithEmail: ReturnType<typeof vi.fn>;
-  signInWithGoogle: ReturnType<typeof vi.fn>;
-  signOutCurrentUser: ReturnType<typeof vi.fn>;
-  sendPasswordReset: ReturnType<typeof vi.fn>;
-  sendVerificationEmail: ReturnType<typeof vi.fn>;
+  signInWithEmail: Mock<(email: string, password: string) => Promise<AuthUserLike>>;
+  registerWithEmail: Mock<(email: string, password: string, name: string) => Promise<AuthUserLike>>;
+  signInWithGoogle: Mock<() => Promise<AuthUserLike>>;
+  signOutCurrentUser: Mock<() => Promise<void>>;
+  sendPasswordReset: Mock<(email: string) => Promise<void>>;
+  sendVerificationEmail: Mock<() => Promise<void>>;
   api: ApiMockFns;
 }
 
 function registry(): MockRegistry {
   const g = globalThis as unknown as { __vozaviraMocks?: MockRegistry };
   if (!g.__vozaviraMocks) {
-    const fn = () => vi.fn();
+    const fn = (): MockFn => vi.fn<(...args: never[]) => Promise<unknown>>();
     g.__vozaviraMocks = {
       currentUser: null,
-      signInWithEmail: fn(),
-      registerWithEmail: fn(),
-      signInWithGoogle: fn(),
-      signOutCurrentUser: fn(),
-      sendPasswordReset: fn(),
-      sendVerificationEmail: fn(),
+      signInWithEmail: vi.fn<(email: string, password: string) => Promise<AuthUserLike>>(),
+      registerWithEmail:
+        vi.fn<(email: string, password: string, name: string) => Promise<AuthUserLike>>(),
+      signInWithGoogle: vi.fn<() => Promise<AuthUserLike>>(),
+      signOutCurrentUser: vi.fn<() => Promise<void>>(),
+      sendPasswordReset: vi.fn<(email: string) => Promise<void>>(),
+      sendVerificationEmail: vi.fn<() => Promise<void>>(),
       api: {
         syncProfile: fn(),
         fetchMe: fn(),
@@ -94,7 +98,8 @@ export function mockFirebaseModule() {
       callback(mockAuthState.currentUser);
       return () => undefined;
     },
-    signInWithEmail: (email: string, password: string) => mockAuthState.signInWithEmail(email, password),
+    signInWithEmail: (email: string, password: string) =>
+      mockAuthState.signInWithEmail(email, password),
     registerWithEmail: (email: string, password: string, name: string) =>
       mockAuthState.registerWithEmail(email, password, name),
     signInWithGoogle: () => mockAuthState.signInWithGoogle(),

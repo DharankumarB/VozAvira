@@ -34,7 +34,12 @@ export function requireHospitalAccess(repo: VozAviraRepository, options: TenantG
     if (!actor) throw unauthorized();
 
     const hospitalId = (req.validated?.params as { hospitalId?: string } | undefined)?.hospitalId;
-    if (!hospitalId) throw new AppError(400, ERROR_CODES.VALIDATION_FAILED, 'hospitalId path parameter is required.');
+    if (!hospitalId)
+      throw new AppError(
+        400,
+        ERROR_CODES.VALIDATION_FAILED,
+        'hospitalId path parameter is required.',
+      );
 
     const hospital = await repo.findHospitalById(hospitalId);
     if (!hospital) throw notFound('Hospital was not found.');
@@ -53,7 +58,11 @@ export function requireHospitalAccess(repo: VozAviraRepository, options: TenantG
       );
     }
     if (membership.status !== 'ACTIVE') {
-      throw new AppError(403, ERROR_CODES.MEMBERSHIP_INACTIVE, 'Your membership in this hospital is not active.');
+      throw new AppError(
+        403,
+        ERROR_CODES.MEMBERSHIP_INACTIVE,
+        'Your membership in this hospital is not active.',
+      );
     }
     if (options.roles && !options.roles.includes(membership.role)) {
       throw forbidden('Your hospital role does not permit this operation.');

@@ -48,8 +48,8 @@ export function ForgotPasswordPage() {
               <MailCheck className="h-7 w-7" aria-hidden="true" />
             </span>
             <p className="mt-4 text-sm leading-relaxed text-muted">
-              If an account exists for that email, a password reset link is on its way. Check your spam folder if it
-              does not arrive within a few minutes.
+              If an account exists for that email, a password reset link is on its way. Check your
+              spam folder if it does not arrive within a few minutes.
             </p>
           </div>
           <Link
@@ -78,7 +78,10 @@ export function ForgotPasswordPage() {
           </form>
           <p className="text-center text-sm text-muted">
             Remembered it?{' '}
-            <Link to="/login" className="font-semibold text-brand-dark hover:underline dark:text-brand-light">
+            <Link
+              to="/login"
+              className="font-semibold text-brand-dark hover:underline dark:text-brand-light"
+            >
               Sign in
             </Link>
           </p>

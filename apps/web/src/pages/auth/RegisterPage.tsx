@@ -27,7 +27,9 @@ const registerSchema = z
       .min(8, 'Use at least 8 characters')
       .regex(/^(?=.*[A-Za-z])(?=.*\d).+$/, 'Include at least one letter and one number'),
     confirmPassword: z.string().min(1, 'Confirm your password'),
-    acceptTerms: z.literal(true, { errorMap: () => ({ message: 'Please accept the Terms and Privacy Policy to continue' }) }),
+    acceptTerms: z.literal(true, {
+      error: 'Please accept the Terms and Privacy Policy to continue',
+    }),
   })
   .refine((values) => values.password === values.confirmPassword, {
     path: ['confirmPassword'],
@@ -63,7 +65,11 @@ export function RegisterPage() {
     // against the "check your inbox" confirmation below.
     setSubmitStarted(true);
     try {
-      await registerAccount({ fullName: values.fullName, email: values.email, password: values.password });
+      await registerAccount({
+        fullName: values.fullName,
+        email: values.email,
+        password: values.password,
+      });
       setCreatedEmail(values.email);
     } catch (error) {
       setSubmitStarted(false);
@@ -93,8 +99,9 @@ export function RegisterPage() {
               <MailCheck className="h-7 w-7" aria-hidden="true" />
             </span>
             <p className="mt-4 text-sm leading-relaxed text-muted">
-              We sent a verification email to <span className="font-semibold text-ink">{createdEmail}</span>. Open it
-              to verify your address — some hospital features unlock after verification. You can continue to your
+              We sent a verification email to{' '}
+              <span className="font-semibold text-ink">{createdEmail}</span>. Open it to verify your
+              address — some hospital features unlock after verification. You can continue to your
               workspace now and verify from there.
             </p>
           </div>
@@ -132,7 +139,9 @@ export function RegisterPage() {
 
           <div className="flex items-center gap-3" aria-hidden="true">
             <span className="h-px flex-1 bg-line" />
-            <span className="text-xs font-semibold uppercase tracking-wide text-muted">or register with email</span>
+            <span className="text-xs font-semibold uppercase tracking-wide text-muted">
+              or register with email
+            </span>
             <span className="h-px flex-1 bg-line" />
           </div>
 
@@ -170,7 +179,11 @@ export function RegisterPage() {
                   aria-pressed={showPassword}
                   className="flex h-10 w-10 items-center justify-center rounded-lg text-muted transition-colors hover:text-ink"
                 >
-                  {showPassword ? <EyeOff className="h-5 w-5" aria-hidden="true" /> : <Eye className="h-5 w-5" aria-hidden="true" />}
+                  {showPassword ? (
+                    <EyeOff className="h-5 w-5" aria-hidden="true" />
+                  ) : (
+                    <Eye className="h-5 w-5" aria-hidden="true" />
+                  )}
                 </button>
               }
               {...register('password')}
@@ -188,11 +201,17 @@ export function RegisterPage() {
               label={
                 <>
                   I agree to the{' '}
-                  <Link to="/terms" className="font-semibold text-brand-dark hover:underline dark:text-brand-light">
+                  <Link
+                    to="/terms"
+                    className="font-semibold text-brand-dark hover:underline dark:text-brand-light"
+                  >
                     Terms of Service
                   </Link>{' '}
                   and{' '}
-                  <Link to="/privacy" className="font-semibold text-brand-dark hover:underline dark:text-brand-light">
+                  <Link
+                    to="/privacy"
+                    className="font-semibold text-brand-dark hover:underline dark:text-brand-light"
+                  >
                     Privacy Policy
                   </Link>
                   .
@@ -208,7 +227,10 @@ export function RegisterPage() {
 
           <p className="text-center text-sm text-muted">
             Already have an account?{' '}
-            <Link to="/login" className="font-semibold text-brand-dark hover:underline dark:text-brand-light">
+            <Link
+              to="/login"
+              className="font-semibold text-brand-dark hover:underline dark:text-brand-light"
+            >
               Sign in
             </Link>
           </p>

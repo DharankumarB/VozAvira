@@ -16,7 +16,13 @@ export class ApiClientError extends Error {
   readonly correlationId: string | null;
   readonly details: unknown;
 
-  constructor(args: { status: number; code: string; message: string; correlationId?: string | null; details?: unknown }) {
+  constructor(args: {
+    status: number;
+    code: string;
+    message: string;
+    correlationId?: string | null;
+    details?: unknown;
+  }) {
     super(args.message);
     this.name = 'ApiClientError';
     this.status = args.status;
@@ -56,7 +62,10 @@ interface EnvelopeMeta {
   meta?: PaginationMeta;
 }
 
-async function request<T>(path: string, options: RequestOptions = {}): Promise<{ data: T } & EnvelopeMeta> {
+async function request<T>(
+  path: string,
+  options: RequestOptions = {},
+): Promise<{ data: T } & EnvelopeMeta> {
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (options.body !== undefined) headers['Content-Type'] = 'application/json';
 
@@ -86,7 +95,11 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<{
   }
 
   if (!response.ok) {
-    const errorBody = (payload as { error?: { code?: string; message?: string; correlationId?: string; details?: unknown } } | null)?.error;
+    const errorBody = (
+      payload as {
+        error?: { code?: string; message?: string; correlationId?: string; details?: unknown };
+      } | null
+    )?.error;
     throw new ApiClientError({
       status: response.status,
       code: errorBody?.code ?? 'INTERNAL_ERROR',
@@ -100,7 +113,10 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<{
   return body?.meta ? { data: body.data, meta: body.meta } : { data: body?.data as T };
 }
 
-export async function apiGet<T>(path: string, options: Omit<RequestOptions, 'method' | 'body'> = {}): Promise<T> {
+export async function apiGet<T>(
+  path: string,
+  options: Omit<RequestOptions, 'method' | 'body'> = {},
+): Promise<T> {
   return (await request<T>(path, options)).data;
 }
 
@@ -111,7 +127,12 @@ export async function apiGetList<T>(
   const result = await request<T[]>(path, options);
   return {
     items: result.data,
-    meta: result.meta ?? { page: 1, pageSize: result.data.length, total: result.data.length, totalPages: 1 },
+    meta: result.meta ?? {
+      page: 1,
+      pageSize: result.data.length,
+      total: result.data.length,
+      totalPages: 1,
+    },
   };
 }
 

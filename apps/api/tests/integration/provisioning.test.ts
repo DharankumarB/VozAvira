@@ -7,14 +7,38 @@ async function world() {
   const hospitalA = ctx.repo.seedHospital({ name: 'City General', slug: 'city-general' });
   const hospitalB = ctx.repo.seedHospital({ name: 'River Specialty', slug: 'river-specialty' });
 
-  const adminA = await ctx.syncUser({ uid: 'uid-admin-a', email: 'admin-a@city.example', verified: true, name: 'Admin A' });
-  await ctx.repo.createMembership({ userId: adminA.profile.id as string, hospitalId: hospitalA.id, role: 'HOSPITAL_ADMIN' });
+  const adminA = await ctx.syncUser({
+    uid: 'uid-admin-a',
+    email: 'admin-a@city.example',
+    verified: true,
+    name: 'Admin A',
+  });
+  await ctx.repo.createMembership({
+    userId: adminA.profile.id as string,
+    hospitalId: hospitalA.id,
+    role: 'HOSPITAL_ADMIN',
+  });
 
-  const platform = await ctx.syncUser({ uid: 'uid-platform', email: 'platform@vozavira.example', verified: true, name: 'Platform' });
+  const platform = await ctx.syncUser({
+    uid: 'uid-platform',
+    email: 'platform@vozavira.example',
+    verified: true,
+    name: 'Platform',
+  });
   await ctx.repo.grantPlatformRole(platform.profile.id as string, 'PLATFORM_ADMIN', null);
 
-  const candidate = await ctx.syncUser({ uid: 'uid-candidate', email: 'candidate@example.com', verified: true, name: 'Dr Candidate' });
-  const patient = await ctx.syncUser({ uid: 'uid-patient', email: 'patient@example.com', verified: true, name: 'Pat' });
+  const candidate = await ctx.syncUser({
+    uid: 'uid-candidate',
+    email: 'candidate@example.com',
+    verified: true,
+    name: 'Dr Candidate',
+  });
+  const patient = await ctx.syncUser({
+    uid: 'uid-patient',
+    email: 'patient@example.com',
+    verified: true,
+    name: 'Pat',
+  });
 
   return { ctx, hospitalA, hospitalB, adminA, platform, candidate, patient };
 }
@@ -38,7 +62,10 @@ describe('controlled staff provisioning (no public role promotion)', () => {
     expect(res.status, JSON.stringify(res.body)).toBe(201);
     expect(res.body.data.role).toBe('DOCTOR');
 
-    const doctorProfile = await w.ctx.repo.findDoctorProfile(w.candidate.profile.id as string, w.hospitalA.id);
+    const doctorProfile = await w.ctx.repo.findDoctorProfile(
+      w.candidate.profile.id as string,
+      w.hospitalA.id,
+    );
     expect(doctorProfile?.verificationStatus).toBe('UNVERIFIED');
 
     const audit = w.ctx.repo.auditLogs.find((a) => a.action === 'hospital.membership.provision');

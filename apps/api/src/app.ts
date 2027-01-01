@@ -72,7 +72,11 @@ export function createApp(deps: CreateAppDeps) {
     handler: (req: Request, res: Response) => {
       sendError(
         res,
-        new AppError(429, ERROR_CODES.RATE_LIMITED, 'Too many requests. Please slow down and retry shortly.'),
+        new AppError(
+          429,
+          ERROR_CODES.RATE_LIMITED,
+          'Too many requests. Please slow down and retry shortly.',
+        ),
         req.correlationId ?? 'unknown',
       );
     },
@@ -124,7 +128,11 @@ export function createApp(deps: CreateAppDeps) {
     const maybeSyntax = error as { type?: string; status?: number } | null;
     let appError: AppError;
     if (maybeSyntax && maybeSyntax.type === 'entity.parse.failed') {
-      appError = new AppError(400, ERROR_CODES.VALIDATION_FAILED, 'Request body is not valid JSON.');
+      appError = new AppError(
+        400,
+        ERROR_CODES.VALIDATION_FAILED,
+        'Request body is not valid JSON.',
+      );
     } else if (maybeSyntax && maybeSyntax.type === 'entity.too.large') {
       appError = new AppError(413, ERROR_CODES.VALIDATION_FAILED, 'Request body is too large.');
     } else {
@@ -133,7 +141,10 @@ export function createApp(deps: CreateAppDeps) {
     if (appError.status >= 500) {
       logger.error({ err: error, correlationId, path: req.path }, 'Unhandled API error');
     } else {
-      logger.warn({ correlationId, path: req.path, code: appError.code, status: appError.status }, 'API request rejected');
+      logger.warn(
+        { correlationId, path: req.path, code: appError.code, status: appError.status },
+        'API request rejected',
+      );
     }
     if (!res.headersSent) sendError(res, appError, correlationId);
   });

@@ -81,7 +81,9 @@ export function LoginPage() {
 
           <div className="flex items-center gap-3" aria-hidden="true">
             <span className="h-px flex-1 bg-line" />
-            <span className="text-xs font-semibold uppercase tracking-wide text-muted">or continue with email</span>
+            <span className="text-xs font-semibold uppercase tracking-wide text-muted">
+              or continue with email
+            </span>
             <span className="h-px flex-1 bg-line" />
           </div>
 
@@ -110,13 +112,20 @@ export function LoginPage() {
                   aria-pressed={showPassword}
                   className="flex h-10 w-10 items-center justify-center rounded-lg text-muted transition-colors hover:text-ink"
                 >
-                  {showPassword ? <EyeOff className="h-5 w-5" aria-hidden="true" /> : <Eye className="h-5 w-5" aria-hidden="true" />}
+                  {showPassword ? (
+                    <EyeOff className="h-5 w-5" aria-hidden="true" />
+                  ) : (
+                    <Eye className="h-5 w-5" aria-hidden="true" />
+                  )}
                 </button>
               }
               {...register('password')}
             />
             <div className="flex justify-end">
-              <Link to="/forgot-password" className="text-sm font-semibold text-brand-dark hover:underline dark:text-brand-light">
+              <Link
+                to="/forgot-password"
+                className="text-sm font-semibold text-brand-dark hover:underline dark:text-brand-light"
+              >
                 Forgot password?
               </Link>
             </div>
@@ -127,7 +136,10 @@ export function LoginPage() {
 
           <p className="text-center text-sm text-muted">
             New to VozAvira?{' '}
-            <Link to="/register" className="font-semibold text-brand-dark hover:underline dark:text-brand-light">
+            <Link
+              to="/register"
+              className="font-semibold text-brand-dark hover:underline dark:text-brand-light"
+            >
               Create a patient account
             </Link>
           </p>

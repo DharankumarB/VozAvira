@@ -29,12 +29,7 @@ import { setTokenGetter } from '@/services/apiClient';
 import { friendlyErrorMessage } from '@/utils/authErrors';
 
 export type AuthStatus =
-  | 'loading'
-  | 'unconfigured'
-  | 'unauthenticated'
-  | 'syncing'
-  | 'ready'
-  | 'error';
+  'loading' | 'unconfigured' | 'unauthenticated' | 'syncing' | 'ready' | 'error';
 
 export interface AuthContextValue {
   status: AuthStatus;
@@ -68,7 +63,9 @@ export function useAuth(): AuthContextValue {
  * navigation cannot stampede the sync endpoint.
  */
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [status, setStatus] = useState<AuthStatus>(isFirebaseConfigured ? 'loading' : 'unconfigured');
+  const [status, setStatus] = useState<AuthStatus>(
+    isFirebaseConfigured ? 'loading' : 'unconfigured',
+  );
   const [user, setUser] = useState<AuthUserLike | null>(null);
   const [profile, setProfile] = useState<AuthProfile | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -135,7 +132,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       });
     });
     return unsubscribe;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // Intentionally subscribes once on mount; syncCurrentUser is ref-stable via its in-flight dedupe.
   }, []);
 
   const signIn = useCallback(
@@ -196,7 +193,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       refreshProfile,
       syncCurrentUser,
     }),
-    [status, user, profile, error, signIn, register, signInWithGoogleAction, signOut, refreshProfile, syncCurrentUser],
+    [
+      status,
+      user,
+      profile,
+      error,
+      signIn,
+      register,
+      signInWithGoogleAction,
+      signOut,
+      refreshProfile,
+      syncCurrentUser,
+    ],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

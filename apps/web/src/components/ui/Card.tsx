@@ -2,11 +2,21 @@ import type { ReactNode } from 'react';
 
 export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
   return (
-    <section className={`rounded-2xl border border-line bg-surface shadow-card ${className}`}>{children}</section>
+    <section className={`rounded-2xl border border-line bg-surface shadow-card ${className}`}>
+      {children}
+    </section>
   );
 }
 
-export function CardHeader({ title, description, action }: { title: string; description?: string; action?: ReactNode }) {
+export function CardHeader({
+  title,
+  description,
+  action,
+}: {
+  title: string;
+  description?: string;
+  action?: ReactNode;
+}) {
   return (
     <div className="flex flex-wrap items-start justify-between gap-3 px-5 pt-5 sm:px-6">
       <div>
@@ -56,7 +66,9 @@ export function StatCard({
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="text-sm font-medium text-muted">{label}</p>
-          <p className="mt-1 font-display text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">{value}</p>
+          <p className="mt-1 font-display text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">
+            {value}
+          </p>
           {hint ? <p className="mt-1 text-sm text-muted">{hint}</p> : null}
         </div>
         {icon ? (

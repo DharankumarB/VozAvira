@@ -41,7 +41,10 @@ describe('environment validation', () => {
   it('names invalid fields without printing their values', () => {
     let message = '';
     try {
-      loadConfig({ NODE_ENV: 'development', PORT: 'not-a-port-secret-value' } as unknown as NodeJS.ProcessEnv);
+      loadConfig({
+        NODE_ENV: 'development',
+        PORT: 'not-a-port-secret-value',
+      } as unknown as NodeJS.ProcessEnv);
     } catch (error) {
       message = error instanceof Error ? error.message : '';
     }

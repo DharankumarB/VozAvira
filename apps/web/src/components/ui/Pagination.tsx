@@ -12,7 +12,8 @@ export function PaginationControls({
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 pt-4">
       <p className="text-sm text-muted" aria-live="polite">
-        Page {meta.page} of {Math.max(meta.totalPages, 1)} · {meta.total} record{meta.total === 1 ? '' : 's'}
+        Page {meta.page} of {Math.max(meta.totalPages, 1)} · {meta.total} record
+        {meta.total === 1 ? '' : 's'}
       </p>
       <div className="flex gap-2">
         <Button

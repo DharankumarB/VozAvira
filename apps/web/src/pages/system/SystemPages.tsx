@@ -29,7 +29,9 @@ function SystemShell({
           <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-brand-soft text-brand-dark dark:text-brand-light">
             {icon}
           </span>
-          <h1 className="mt-5 font-display text-2xl font-extrabold tracking-tight text-ink">{title}</h1>
+          <h1 className="mt-5 font-display text-2xl font-extrabold tracking-tight text-ink">
+            {title}
+          </h1>
           <p className="mt-3 text-sm leading-relaxed text-muted">{message}</p>
           <div className="mt-6 flex flex-wrap justify-center gap-3">{children}</div>
         </div>
@@ -106,7 +108,11 @@ export function UnexpectedErrorPage() {
       title="Something went wrong"
       message="An unexpected error interrupted this page. Reloading usually clears it — and no change you made was partially saved."
     >
-      <button type="button" className={buttonClass('primary', 'md')} onClick={() => window.location.reload()}>
+      <button
+        type="button"
+        className={buttonClass('primary', 'md')}
+        onClick={() => window.location.reload()}
+      >
         Reload page
       </button>
       <Link to="/" className={buttonClass('secondary', 'md')}>

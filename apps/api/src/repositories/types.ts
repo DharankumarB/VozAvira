@@ -1,8 +1,4 @@
-import type {
-  AccountStatus,
-  MembershipRole,
-  PlatformRole,
-} from '@vozavira/shared';
+import type { AccountStatus, MembershipRole, PlatformRole } from '@vozavira/shared';
 import type {
   AuditLogRecord,
   DepartmentRecord,
@@ -89,9 +85,15 @@ export interface VozAviraRepository {
   findHospitalById(hospitalId: string): Promise<HospitalRecord | null>;
   updateHospital(
     hospitalId: string,
-    fields: Partial<Pick<HospitalRecord, 'name' | 'contactEmail' | 'contactPhone' | 'address' | 'timeZone'>>,
+    fields: Partial<
+      Pick<HospitalRecord, 'name' | 'contactEmail' | 'contactPhone' | 'address' | 'timeZone'>
+    >,
   ): Promise<HospitalRecord>;
-  listHospitals(query: { search?: string; skip: number; take: number }): Promise<PaginatedResult<HospitalRecord>>;
+  listHospitals(query: {
+    search?: string;
+    skip: number;
+    take: number;
+  }): Promise<PaginatedResult<HospitalRecord>>;
   findMembership(userId: string, hospitalId: string): Promise<MembershipRecord | null>;
   listStaff(
     hospitalId: string,
@@ -114,7 +116,9 @@ export interface VozAviraRepository {
   updateDoctorProfile(
     userId: string,
     hospitalId: string,
-    fields: Partial<Pick<DoctorProfileRecord, 'displayName' | 'specialization' | 'registrationReference'>>,
+    fields: Partial<
+      Pick<DoctorProfileRecord, 'displayName' | 'specialization' | 'registrationReference'>
+    >,
   ): Promise<DoctorProfileRecord>;
 
   // --- departments ---

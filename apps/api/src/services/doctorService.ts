@@ -39,7 +39,9 @@ export class DoctorService {
     const updated = await this.repo.updateDoctorProfile(actor.userId, hospitalId, {
       ...(input.displayName !== undefined ? { displayName: input.displayName } : {}),
       ...(input.specialization !== undefined ? { specialization: input.specialization } : {}),
-      ...(input.registrationReference !== undefined ? { registrationReference: input.registrationReference } : {}),
+      ...(input.registrationReference !== undefined
+        ? { registrationReference: input.registrationReference }
+        : {}),
     });
     await writeAudit(this.repo, this.logger, {
       actorUserId: actor.userId,

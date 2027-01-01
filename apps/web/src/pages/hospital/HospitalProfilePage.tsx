@@ -13,7 +13,18 @@ import { friendlyErrorMessage } from '@/utils/authErrors';
 import { useActiveHospital } from '@/hooks/useActiveHospital';
 import { membershipForRole } from '@/utils/workspace';
 
-const TIME_ZONES = ['Asia/Kolkata', 'Asia/Dubai', 'Asia/Singapore', 'Asia/Tokyo', 'Europe/London', 'Europe/Berlin', 'America/New_York', 'America/Los_Angeles', 'Australia/Sydney', 'UTC'];
+const TIME_ZONES = [
+  'Asia/Kolkata',
+  'Asia/Dubai',
+  'Asia/Singapore',
+  'Asia/Tokyo',
+  'Europe/London',
+  'Europe/Berlin',
+  'America/New_York',
+  'America/Los_Angeles',
+  'Australia/Sydney',
+  'UTC',
+];
 
 const schema = z.object({
   name: z.string().trim().min(2, 'Name must be at least 2 characters').max(200),
@@ -21,7 +32,10 @@ const schema = z.object({
   contactPhone: z
     .string()
     .trim()
-    .refine((value) => value === '' || /^[+0-9][0-9\s().-]{5,24}$/.test(value), 'Enter a valid phone number')
+    .refine(
+      (value) => value === '' || /^[+0-9][0-9\s().-]{5,24}$/.test(value),
+      'Enter a valid phone number',
+    )
     .optional(),
   address: z.string().trim().min(5, 'Enter the hospital address').max(500),
   timeZone: z.string().trim().min(1).max(64),
@@ -83,7 +97,10 @@ export function HospitalProfilePage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Hospital Profile" description="The public-facing identity and contact details for your hospital." />
+      <PageHeader
+        title="Hospital Profile"
+        description="The public-facing identity and contact details for your hospital."
+      />
 
       {!membership ? (
         <EmptyState
@@ -93,11 +110,17 @@ export function HospitalProfilePage() {
       ) : hospital.isPending ? (
         <LoadingCards count={1} />
       ) : hospital.isError ? (
-        <ErrorState message={friendlyErrorMessage(hospital.error)} onRetry={() => void hospital.refetch()} />
+        <ErrorState
+          message={friendlyErrorMessage(hospital.error)}
+          onRetry={() => void hospital.refetch()}
+        />
       ) : (
         <div className="grid gap-6 lg:grid-cols-[1.5fr_1fr]">
           <Card>
-            <CardHeader title="Hospital details" description="Status and web address (slug) are managed by the platform, not editable here." />
+            <CardHeader
+              title="Hospital details"
+              description="Status and web address (slug) are managed by the platform, not editable here."
+            />
             <form
               className="space-y-4 px-5 pb-6 pt-4 sm:px-6"
               noValidate
@@ -107,27 +130,66 @@ export function HospitalProfilePage() {
               }}
             >
               {notice ? (
-                <p role="status" className="rounded-lg border border-care/40 bg-care-soft px-4 py-3 text-sm font-medium text-care-dark dark:text-teal-200">
+                <p
+                  role="status"
+                  className="rounded-lg border border-care/40 bg-care-soft px-4 py-3 text-sm font-medium text-care-dark dark:text-teal-200"
+                >
                   {notice}
                 </p>
               ) : null}
               {serverError ? (
-                <p role="alert" className="rounded-lg border border-danger/30 bg-danger-soft px-4 py-3 text-sm font-medium text-danger dark:text-red-300">
+                <p
+                  role="alert"
+                  className="rounded-lg border border-danger/30 bg-danger-soft px-4 py-3 text-sm font-medium text-danger dark:text-red-300"
+                >
                   {serverError}
                 </p>
               ) : null}
-              <TextField label="Hospital name" required error={errors.name?.message} {...register('name')} />
-              <TextField label="Contact email" type="email" required error={errors.contactEmail?.message} {...register('contactEmail')} />
-              <TextField label="Contact phone" type="tel" error={errors.contactPhone?.message} {...register('contactPhone')} />
-              <TextField label="Address" required error={errors.address?.message} {...register('address')} />
-              <SelectField label="Time zone" hint="Used for future schedules so appointments display in hospital-local time." error={errors.timeZone?.message} {...register('timeZone')}>
-                {(TIME_ZONES.includes(hospital.data.timeZone) ? TIME_ZONES : [...TIME_ZONES, hospital.data.timeZone]).map((tz) => (
+              <TextField
+                label="Hospital name"
+                required
+                error={errors.name?.message}
+                {...register('name')}
+              />
+              <TextField
+                label="Contact email"
+                type="email"
+                required
+                error={errors.contactEmail?.message}
+                {...register('contactEmail')}
+              />
+              <TextField
+                label="Contact phone"
+                type="tel"
+                error={errors.contactPhone?.message}
+                {...register('contactPhone')}
+              />
+              <TextField
+                label="Address"
+                required
+                error={errors.address?.message}
+                {...register('address')}
+              />
+              <SelectField
+                label="Time zone"
+                hint="Used for future schedules so appointments display in hospital-local time."
+                error={errors.timeZone?.message}
+                {...register('timeZone')}
+              >
+                {(TIME_ZONES.includes(hospital.data.timeZone)
+                  ? TIME_ZONES
+                  : [...TIME_ZONES, hospital.data.timeZone]
+                ).map((tz) => (
                   <option key={tz} value={tz}>
                     {tz}
                   </option>
                 ))}
               </SelectField>
-              <Button type="submit" loading={isSubmitting || mutation.isPending} disabled={!isDirty}>
+              <Button
+                type="submit"
+                loading={isSubmitting || mutation.isPending}
+                disabled={!isDirty}
+              >
                 Save hospital profile
               </Button>
             </form>
@@ -139,7 +201,9 @@ export function HospitalProfilePage() {
               <div className="flex justify-between gap-3">
                 <dt className="text-muted">Status</dt>
                 <dd>
-                  <Badge tone={hospital.data.status === 'ACTIVE' ? 'success' : 'warning'}>{hospital.data.status}</Badge>
+                  <Badge tone={hospital.data.status === 'ACTIVE' ? 'success' : 'warning'}>
+                    {hospital.data.status}
+                  </Badge>
                 </dd>
               </div>
               <div className="flex justify-between gap-3">
@@ -148,12 +212,19 @@ export function HospitalProfilePage() {
               </div>
               <div className="flex justify-between gap-3">
                 <dt className="text-muted">Your membership</dt>
-                <dd className="font-medium text-ink">{membership.status} · since {new Date(membership.createdAt).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })}</dd>
+                <dd className="font-medium text-ink">
+                  {membership.status} · since{' '}
+                  {new Date(membership.createdAt).toLocaleDateString(undefined, {
+                    year: 'numeric',
+                    month: 'short',
+                    day: 'numeric',
+                  })}
+                </dd>
               </div>
             </dl>
             <p className="mt-4 text-sm leading-relaxed text-muted">
-              Only hospital administrators of this hospital (or platform operations) can change these details. Every
-              change is written to the audit log.
+              Only hospital administrators of this hospital (or platform operations) can change
+              these details. Every change is written to the audit log.
             </p>
           </Card>
         </div>

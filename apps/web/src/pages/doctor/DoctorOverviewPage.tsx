@@ -40,7 +40,10 @@ export function DoctorOverviewPage() {
       ) : doctorProfile.isPending ? (
         <LoadingCards count={2} />
       ) : doctorProfile.isError ? (
-        <ErrorState message={friendlyErrorMessage(doctorProfile.error)} onRetry={() => void doctorProfile.refetch()} />
+        <ErrorState
+          message={friendlyErrorMessage(doctorProfile.error)}
+          onRetry={() => void doctorProfile.refetch()}
+        />
       ) : (
         <>
           <div className="grid gap-4 lg:grid-cols-3">
@@ -50,14 +53,18 @@ export function DoctorOverviewPage() {
                 <Stethoscope className="h-5 w-5 shrink-0 text-brand" aria-hidden="true" />
               </div>
               <p className="mt-3 font-medium text-ink">{doctorProfile.data.displayName}</p>
-              <p className="text-sm text-muted">{doctorProfile.data.specialization ?? 'Specialization not set yet'}</p>
+              <p className="text-sm text-muted">
+                {doctorProfile.data.specialization ?? 'Specialization not set yet'}
+              </p>
               <div className="mt-3">
                 {doctorProfile.data.verificationStatus === 'VERIFIED' ? (
                   <Badge tone="success">
                     <BadgeCheck className="h-3.5 w-3.5" aria-hidden="true" /> Verified doctor
                   </Badge>
                 ) : (
-                  <Badge tone="warning">Verification: {doctorProfile.data.verificationStatus}</Badge>
+                  <Badge tone="warning">
+                    Verification: {doctorProfile.data.verificationStatus}
+                  </Badge>
                 )}
               </div>
               <Link
@@ -73,8 +80,8 @@ export function DoctorOverviewPage() {
               <p className="mt-3 font-medium text-ink">{membership.hospitalName}</p>
               <p className="text-sm text-muted">Role: Doctor · Membership {membership.status}</p>
               <p className="mt-3 text-sm text-muted">
-                You only see data for hospitals where you hold an active membership. Other hospitals are invisible to
-                this workspace.
+                You only see data for hospitals where you hold an active membership. Other hospitals
+                are invisible to this workspace.
               </p>
             </Card>
 
@@ -90,21 +97,31 @@ export function DoctorOverviewPage() {
 
           <div className="grid gap-4 lg:grid-cols-2">
             <Card>
-              <CardHeader title="Schedule & availability" description="Working hours are managed with the scheduling engine in a later phase." />
+              <CardHeader
+                title="Schedule & availability"
+                description="Working hours are managed with the scheduling engine in a later phase."
+              />
               <div className="px-5 pb-6 pt-4 sm:px-6">
                 <p className="flex items-start gap-3 rounded-xl border border-dashed border-line px-4 py-6 text-sm text-muted">
-                  <CalendarClock className="mt-0.5 h-5 w-5 shrink-0 text-brand" aria-hidden="true" />
-                  No schedule is configured yet. Availability toggles here would be misleading in Phase 1, so they
-                  arrive together with real scheduling — nothing you see here pretends to save.
+                  <CalendarClock
+                    className="mt-0.5 h-5 w-5 shrink-0 text-brand"
+                    aria-hidden="true"
+                  />
+                  No schedule is configured yet. Availability toggles here would be misleading in
+                  Phase 1, so they arrive together with real scheduling — nothing you see here
+                  pretends to save.
                 </p>
               </div>
             </Card>
             <Card>
-              <CardHeader title="Appointments & patient queue" description="Your day list arrives with the appointments phase." />
+              <CardHeader
+                title="Appointments & patient queue"
+                description="Your day list arrives with the appointments phase."
+              />
               <div className="px-5 pb-6 pt-4 sm:px-6">
                 <p className="rounded-xl border border-dashed border-line px-4 py-6 text-center text-sm text-muted">
-                  No patient data is shown in Phase 1. Consultation counts and patient lists will only ever reflect
-                  real bookings.
+                  No patient data is shown in Phase 1. Consultation counts and patient lists will
+                  only ever reflect real bookings.
                 </p>
               </div>
             </Card>

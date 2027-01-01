@@ -50,11 +50,15 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
 
   if (data.NODE_ENV === 'production') {
     if (corsAllowedOrigins.length === 0 || corsAllowedOrigins.includes('*')) {
-      throw new Error('CORS_ALLOWED_ORIGINS must be an explicit allowlist in production (no wildcard).');
+      throw new Error(
+        'CORS_ALLOWED_ORIGINS must be an explicit allowlist in production (no wildcard).',
+      );
     }
     for (const origin of corsAllowedOrigins) {
       if (!origin.startsWith('https://')) {
-        throw new Error(`CORS origin must use https in production: ${origin.replace(/:\/\/.*/, '://…')}`);
+        throw new Error(
+          `CORS origin must use https in production: ${origin.replace(/:\/\/.*/, '://…')}`,
+        );
       }
     }
     if (!data.DATABASE_URL) {
@@ -76,7 +80,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       ...(data.FIREBASE_PROJECT_ID ? { projectId: data.FIREBASE_PROJECT_ID } : {}),
       ...(data.FIREBASE_CLIENT_EMAIL ? { clientEmail: data.FIREBASE_CLIENT_EMAIL } : {}),
       ...(data.FIREBASE_PRIVATE_KEY ? { privateKey: data.FIREBASE_PRIVATE_KEY } : {}),
-      ...(data.FIREBASE_AUTH_EMULATOR_HOST ? { emulatorHost: data.FIREBASE_AUTH_EMULATOR_HOST } : {}),
+      ...(data.FIREBASE_AUTH_EMULATOR_HOST
+        ? { emulatorHost: data.FIREBASE_AUTH_EMULATOR_HOST }
+        : {}),
     },
     isProduction: data.NODE_ENV === 'production',
   };

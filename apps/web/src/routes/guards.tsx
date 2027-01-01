@@ -39,11 +39,17 @@ export function RequireAuth({
       <main className="mx-auto max-w-shell px-4 py-16 sm:px-6 lg:px-8">
         <ErrorState
           title="We could not finish signing you in"
-          message={error ?? 'The server could not verify your session. Please sign out and sign in again.'}
+          message={
+            error ?? 'The server could not verify your session. Please sign out and sign in again.'
+          }
           onRetry={() => void signOut()}
         />
         <div className="mt-6 text-center">
-          <Link to="/login" className={buttonClass('secondary', 'md')} onClick={() => void signOut()}>
+          <Link
+            to="/login"
+            className={buttonClass('secondary', 'md')}
+            onClick={() => void signOut()}
+          >
             Back to sign in
           </Link>
         </div>

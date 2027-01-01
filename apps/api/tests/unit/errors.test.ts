@@ -8,7 +8,10 @@ describe('error normalization (no internal leakage)', () => {
   });
 
   it('maps Prisma P2002 to a safe 409 CONFLICT without driver details', () => {
-    const prismaLike = Object.assign(new Error('Unique constraint failed on the fields: (`email`) at https://internal/db'), { code: 'P2002' });
+    const prismaLike = Object.assign(
+      new Error('Unique constraint failed on the fields: (`email`) at https://internal/db'),
+      { code: 'P2002' },
+    );
     const normalized = normalizeError(prismaLike);
     expect(normalized.status).toBe(409);
     expect(normalized.code).toBe('CONFLICT');
@@ -16,7 +19,9 @@ describe('error normalization (no internal leakage)', () => {
   });
 
   it('maps Prisma P2025 to 404 NOT_FOUND', () => {
-    const normalized = normalizeError(Object.assign(new Error('Record to update not found.'), { code: 'P2025' }));
+    const normalized = normalizeError(
+      Object.assign(new Error('Record to update not found.'), { code: 'P2025' }),
+    );
     expect(normalized.status).toBe(404);
     expect(normalized.code).toBe('NOT_FOUND');
   });

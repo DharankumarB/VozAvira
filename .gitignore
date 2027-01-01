@@ -5,6 +5,7 @@ build/
 coverage/
 playwright-report/
 test-results/
+apps/web/tests/e2e/.seeded.json
 .turbo/
 .vite/
 *.tsbuildinfo

@@ -2,7 +2,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Routes, Route } from 'react-router-dom';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { fakeAuthUser, makeProfile, mockApi, mockAuthState, mockApiModule, mockFirebaseModule, resetApiMocks } from '@/test/mockAuth';
+import {
+  fakeAuthUser,
+  makeProfile,
+  mockApi,
+  mockAuthState,
+  mockApiModule,
+  mockFirebaseModule,
+  resetApiMocks,
+} from '@/test/mockAuth';
 import { renderWithProviders } from '@/test/renderWithProviders';
 import { RegisterPage } from './RegisterPage';
 
@@ -30,7 +38,9 @@ describe('RegisterPage (patient-only public registration)', () => {
     vi.clearAllMocks();
     resetApiMocks();
     mockAuthState.currentUser = null;
-    mockApi.syncProfile.mockResolvedValue(makeProfile({ email: 'new@test.io', fullName: 'New Patient' }));
+    mockApi.syncProfile.mockResolvedValue(
+      makeProfile({ email: 'new@test.io', fullName: 'New Patient' }),
+    );
     mockAuthState.registerWithEmail.mockResolvedValue(fakeAuthUser({ email: 'new@test.io' }));
   });
 
@@ -64,7 +74,9 @@ describe('RegisterPage (patient-only public registration)', () => {
     await user.type(screen.getByLabelText(/confirm password/i), 'onlyletters');
     await user.click(screen.getByLabelText(/i agree to the/i));
     await user.click(screen.getByRole('button', { name: /create patient account/i }));
-    expect(await screen.findByText(/include at least one letter and one number/i)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/include at least one letter and one number/i),
+    ).toBeInTheDocument();
     expect(mockAuthState.registerWithEmail).not.toHaveBeenCalled();
   });
 
@@ -75,7 +87,11 @@ describe('RegisterPage (patient-only public registration)', () => {
     await user.click(screen.getByLabelText(/i agree to the/i));
     await user.click(screen.getByRole('button', { name: /create patient account/i }));
     expect(await screen.findByText(/check your inbox/i)).toBeInTheDocument();
-    expect(mockAuthState.registerWithEmail).toHaveBeenCalledWith('new@test.io', 'Password1', 'New Patient');
+    expect(mockAuthState.registerWithEmail).toHaveBeenCalledWith(
+      'new@test.io',
+      'Password1',
+      'New Patient',
+    );
     expect(mockApi.syncProfile).toHaveBeenCalled();
 
     await user.click(screen.getByRole('button', { name: /continue to my workspace/i }));

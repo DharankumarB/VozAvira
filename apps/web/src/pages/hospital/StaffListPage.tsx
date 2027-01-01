@@ -23,7 +23,11 @@ const provisionSchema = z.object({
 type ProvisionValues = z.infer<typeof provisionSchema>;
 
 function formatDate(value: string): string {
-  return new Date(value).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+  return new Date(value).toLocaleDateString(undefined, {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+  });
 }
 
 /**
@@ -96,14 +100,18 @@ export function StaffListPage({
                 setDialogOpen(true);
               }}
             >
-              <UserPlus className="h-4 w-4" aria-hidden="true" /> Add {role === 'DOCTOR' ? 'doctor' : 'receptionist'}
+              <UserPlus className="h-4 w-4" aria-hidden="true" /> Add{' '}
+              {role === 'DOCTOR' ? 'doctor' : 'receptionist'}
             </Button>
           ) : undefined
         }
       />
 
       {notice ? (
-        <p role="status" className="rounded-lg border border-care/40 bg-care-soft px-4 py-3 text-sm font-medium text-care-dark dark:text-teal-200">
+        <p
+          role="status"
+          className="rounded-lg border border-care/40 bg-care-soft px-4 py-3 text-sm font-medium text-care-dark dark:text-teal-200"
+        >
           {notice}
         </p>
       ) : null}
@@ -116,7 +124,10 @@ export function StaffListPage({
       ) : staff.isPending ? (
         <LoadingCards count={2} />
       ) : staff.isError ? (
-        <ErrorState message={friendlyErrorMessage(staff.error)} onRetry={() => void staff.refetch()} />
+        <ErrorState
+          message={friendlyErrorMessage(staff.error)}
+          onRetry={() => void staff.refetch()}
+        />
       ) : staff.data.items.length === 0 ? (
         <EmptyState
           title={`No ${role === 'DOCTOR' ? 'doctors' : 'receptionists'} yet`}
@@ -128,10 +139,18 @@ export function StaffListPage({
             <table className="w-full min-w-[36rem] text-left text-sm">
               <thead>
                 <tr className="border-b border-line bg-lavender/60 text-xs uppercase tracking-wide text-muted dark:bg-white/5">
-                  <th scope="col" className="px-5 py-3 font-semibold">Name</th>
-                  <th scope="col" className="px-5 py-3 font-semibold">Email</th>
-                  <th scope="col" className="px-5 py-3 font-semibold">Status</th>
-                  <th scope="col" className="px-5 py-3 font-semibold">Joined</th>
+                  <th scope="col" className="px-5 py-3 font-semibold">
+                    Name
+                  </th>
+                  <th scope="col" className="px-5 py-3 font-semibold">
+                    Email
+                  </th>
+                  <th scope="col" className="px-5 py-3 font-semibold">
+                    Status
+                  </th>
+                  <th scope="col" className="px-5 py-3 font-semibold">
+                    Joined
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -140,7 +159,9 @@ export function StaffListPage({
                     <td className="px-5 py-3.5 font-medium text-ink">{member.fullName}</td>
                     <td className="px-5 py-3.5 text-muted">{member.email}</td>
                     <td className="px-5 py-3.5">
-                      <Badge tone={member.status === 'ACTIVE' ? 'success' : 'warning'}>{member.status}</Badge>
+                      <Badge tone={member.status === 'ACTIVE' ? 'success' : 'warning'}>
+                        {member.status}
+                      </Badge>
                     </td>
                     <td className="px-5 py-3.5 text-muted">{formatDate(member.joinedAt)}</td>
                   </tr>
@@ -169,7 +190,10 @@ export function StaffListPage({
           }}
         >
           {serverError ? (
-            <p role="alert" className="rounded-lg border border-danger/30 bg-danger-soft px-4 py-3 text-sm font-medium text-danger dark:text-red-300">
+            <p
+              role="alert"
+              className="rounded-lg border border-danger/30 bg-danger-soft px-4 py-3 text-sm font-medium text-danger dark:text-red-300"
+            >
               {serverError}
             </p>
           ) : null}

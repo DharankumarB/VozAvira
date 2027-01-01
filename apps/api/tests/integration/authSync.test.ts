@@ -41,7 +41,12 @@ describe('POST /auth/sync — identity provisioning', () => {
 
   it('ignores role-escalation fields smuggled in the request body (no self-promotion)', async () => {
     const { app } = makeTestApp();
-    const token = tokenFor({ uid: 'uid-mallory', email: 'mallory@test.io', verified: true, name: 'Mallory' });
+    const token = tokenFor({
+      uid: 'uid-mallory',
+      email: 'mallory@test.io',
+      verified: true,
+      name: 'Mallory',
+    });
     const res = await request(app)
       .post('/api/v1/auth/sync')
       .set('Authorization', `Bearer ${token}`)
@@ -61,7 +66,10 @@ describe('POST /auth/sync — identity provisioning', () => {
 
   it('rejects invalid, expired and revoked tokens with distinct stable codes', async () => {
     const { app } = makeTestApp();
-    const invalid = await request(app).post('/api/v1/auth/sync').set('Authorization', 'Bearer not-a-real-token').send({});
+    const invalid = await request(app)
+      .post('/api/v1/auth/sync')
+      .set('Authorization', 'Bearer not-a-real-token')
+      .send({});
     expect(invalid.status).toBe(401);
     expect(invalid.body.error.code).toBe('TOKEN_INVALID');
 
@@ -109,14 +117,19 @@ describe('POST /auth/sync — identity provisioning', () => {
     const ctx = makeTestApp();
     await ctx.syncUser({ ...alice, verified: false });
     const verifiedToken = tokenFor({ ...alice, verified: true });
-    const me = await request(ctx.app).get('/api/v1/auth/me').set('Authorization', `Bearer ${verifiedToken}`);
+    const me = await request(ctx.app)
+      .get('/api/v1/auth/me')
+      .set('Authorization', `Bearer ${verifiedToken}`);
     expect(me.body.data.emailVerified).toBe(true);
   });
 });
 
 async function makeTestAppSync(app: Parameters<typeof request>[0], payload: typeof alice) {
   const token = tokenFor(payload);
-  const res = await request(app).post('/api/v1/auth/sync').set('Authorization', `Bearer ${token}`).send({});
+  const res = await request(app)
+    .post('/api/v1/auth/sync')
+    .set('Authorization', `Bearer ${token}`)
+    .send({});
   expect(res.status, JSON.stringify(res.body)).toBe(200);
   return { profile: res.body.data as Record<string, unknown>, token };
 }

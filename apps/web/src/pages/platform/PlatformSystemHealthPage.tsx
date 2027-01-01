@@ -23,7 +23,12 @@ function authProviderLabel(kind: string): string {
 }
 
 export function PlatformSystemHealthPage() {
-  const health = useQuery({ queryKey: ['system-health'], queryFn: fetchSystemHealth, retry: false, refetchInterval: 30_000 });
+  const health = useQuery({
+    queryKey: ['system-health'],
+    queryFn: fetchSystemHealth,
+    retry: false,
+    refetchInterval: 30_000,
+  });
 
   return (
     <div className="space-y-6">
@@ -35,7 +40,10 @@ export function PlatformSystemHealthPage() {
       {health.isPending ? (
         <LoadingCards count={3} />
       ) : health.isError ? (
-        <ErrorState message={friendlyErrorMessage(health.error)} onRetry={() => void health.refetch()} />
+        <ErrorState
+          message={friendlyErrorMessage(health.error)}
+          onRetry={() => void health.refetch()}
+        />
       ) : (
         <>
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -49,8 +57,16 @@ export function PlatformSystemHealthPage() {
               value={health.data.database === 'connected' ? 'Connected' : 'Unavailable'}
               icon={<Database className="h-5 w-5" aria-hidden="true" />}
             />
-            <StatCard label="Auth provider" value={authProviderLabel(health.data.authProvider)} icon={<KeyRound className="h-5 w-5" aria-hidden="true" />} />
-            <StatCard label="Uptime" value={formatUptime(health.data.uptimeSeconds)} icon={<Server className="h-5 w-5" aria-hidden="true" />} />
+            <StatCard
+              label="Auth provider"
+              value={authProviderLabel(health.data.authProvider)}
+              icon={<KeyRound className="h-5 w-5" aria-hidden="true" />}
+            />
+            <StatCard
+              label="Uptime"
+              value={formatUptime(health.data.uptimeSeconds)}
+              icon={<Server className="h-5 w-5" aria-hidden="true" />}
+            />
           </div>
 
           <Card>
@@ -69,7 +85,9 @@ export function PlatformSystemHealthPage() {
               <div className="flex justify-between gap-3">
                 <dt className="text-muted">Overall</dt>
                 <dd>
-                  <Badge tone={health.data.status === 'ok' ? 'success' : 'warning'}>{health.data.status}</Badge>
+                  <Badge tone={health.data.status === 'ok' ? 'success' : 'warning'}>
+                    {health.data.status}
+                  </Badge>
                 </dd>
               </div>
             </dl>

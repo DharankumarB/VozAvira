@@ -25,7 +25,12 @@ export function PageLoading({ label = 'Loading your workspace…' }: { label?: s
 }
 
 export function Skeleton({ className = '' }: { className?: string }) {
-  return <div aria-hidden="true" className={`animate-pulse rounded-lg bg-lavender dark:bg-white/10 ${className}`} />;
+  return (
+    <div
+      aria-hidden="true"
+      className={`animate-pulse rounded-lg bg-lavender dark:bg-white/10 ${className}`}
+    />
+  );
 }
 
 export function LoadingCards({ count = 3 }: { count?: number }) {
@@ -59,7 +64,8 @@ export function ErrorState({
         </span>
         <h2 className="mt-4 font-display text-lg font-bold text-ink">{title}</h2>
         <p className="mt-2 max-w-md text-sm text-muted">
-          {message ?? 'The server may be unavailable. Check your connection and try again — your data has not been changed.'}
+          {message ??
+            'The server may be unavailable. Check your connection and try again — your data has not been changed.'}
         </p>
         {onRetry ? (
           <Button type="button" variant="secondary" className="mt-5" onClick={onRetry}>

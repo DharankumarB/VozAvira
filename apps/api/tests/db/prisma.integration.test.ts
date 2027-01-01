@@ -55,7 +55,12 @@ describe('Prisma client against real PostgreSQL (isolated test DB)', () => {
       await tx.patientProfile.create({ data: { userId: user.id } });
       await tx.userPreferences.create({ data: { userId: user.id } });
       const hospital = await tx.hospital.create({
-        data: { name: 'Prisma Hospital', slug: 'prisma-hospital', contactEmail: 'h@test.io', status: 'ACTIVE' },
+        data: {
+          name: 'Prisma Hospital',
+          slug: 'prisma-hospital',
+          contactEmail: 'h@test.io',
+          status: 'ACTIVE',
+        },
       });
       const membership = await tx.hospitalMembership.create({
         data: { userId: user.id, hospitalId: hospital.id, role: 'DOCTOR' },
@@ -87,7 +92,12 @@ describe('Prisma client against real PostgreSQL (isolated test DB)', () => {
 
   it('keeps tenants isolated in queries (membership join cannot cross hospitals)', async () => {
     const other = await prisma.hospital.create({
-      data: { name: 'Other Hospital', slug: 'other-hospital', contactEmail: 'o@test.io', status: 'ACTIVE' },
+      data: {
+        name: 'Other Hospital',
+        slug: 'other-hospital',
+        contactEmail: 'o@test.io',
+        status: 'ACTIVE',
+      },
     });
     const memberships = await prisma.hospitalMembership.findMany({
       where: { userId, hospitalId: other.id },

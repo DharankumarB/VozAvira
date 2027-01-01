@@ -55,7 +55,8 @@ export function HelpPage() {
       <Card className="px-6 py-6">
         <h2 className="font-display text-lg font-bold text-ink">Common questions</h2>
         <p className="mt-2 text-sm leading-relaxed text-muted">
-          Our FAQ explains what Phase 1 includes, how roles are granted, and how hospital data stays separate.
+          Our FAQ explains what Phase 1 includes, how roles are granted, and how hospital data stays
+          separate.
         </p>
         <Link
           to="/#faq"

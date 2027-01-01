@@ -28,8 +28,7 @@ export function createHospitalController(hospitalService: HospitalService) {
     getHospital: asyncHandler(async (req: Request, res: Response) => {
       const { hospitalId } = validatedParams<HospitalIdParams>(req);
       const membership = req.hospitalContext?.membership;
-      const includeCounts =
-        isPlatformAdmin(req) || membership?.role === 'HOSPITAL_ADMIN';
+      const includeCounts = isPlatformAdmin(req) || membership?.role === 'HOSPITAL_ADMIN';
       sendSuccess(res, await hospitalService.getHospital(hospitalId, includeCounts));
     }),
 
@@ -38,14 +37,26 @@ export function createHospitalController(hospitalService: HospitalService) {
       const input = validatedBody<UpdateHospitalInput>(req);
       sendSuccess(
         res,
-        await hospitalService.updateHospital(requireAuthUser(req), hospitalId, input, req.correlationId ?? 'unknown'),
+        await hospitalService.updateHospital(
+          requireAuthUser(req),
+          hospitalId,
+          input,
+          req.correlationId ?? 'unknown',
+        ),
       );
     }),
 
     listStaff: asyncHandler(async (req: Request, res: Response) => {
       const { hospitalId } = validatedParams<HospitalIdParams>(req);
-      const query = validatedQuery<PaginationQuery & { role?: 'DOCTOR' | 'RECEPTIONIST' | 'HOSPITAL_ADMIN' }>(req);
-      const { items, meta } = await hospitalService.listStaff(requireAuthUser(req), hospitalId, query, query.role);
+      const query = validatedQuery<
+        PaginationQuery & { role?: 'DOCTOR' | 'RECEPTIONIST' | 'HOSPITAL_ADMIN' }
+      >(req);
+      const { items, meta } = await hospitalService.listStaff(
+        requireAuthUser(req),
+        hospitalId,
+        query,
+        query.role,
+      );
       sendSuccess(res, items, 200, meta);
     }),
 
@@ -59,7 +70,12 @@ export function createHospitalController(hospitalService: HospitalService) {
       const input = validatedBody<CreateDepartmentInput>(req);
       sendSuccess(
         res,
-        await hospitalService.createDepartment(requireAuthUser(req), hospitalId, input, req.correlationId ?? 'unknown'),
+        await hospitalService.createDepartment(
+          requireAuthUser(req),
+          hospitalId,
+          input,
+          req.correlationId ?? 'unknown',
+        ),
         201,
       );
     }),
@@ -69,7 +85,13 @@ export function createHospitalController(hospitalService: HospitalService) {
       const input = validatedBody<UpdateDepartmentInput>(req);
       sendSuccess(
         res,
-        await hospitalService.updateDepartment(requireAuthUser(req), hospitalId, departmentId, input, req.correlationId ?? 'unknown'),
+        await hospitalService.updateDepartment(
+          requireAuthUser(req),
+          hospitalId,
+          departmentId,
+          input,
+          req.correlationId ?? 'unknown',
+        ),
       );
     }),
 
@@ -78,7 +100,12 @@ export function createHospitalController(hospitalService: HospitalService) {
       const input = validatedBody<ProvisionMembershipInput>(req);
       sendSuccess(
         res,
-        await hospitalService.provisionMembership(requireAuthUser(req), hospitalId, input, req.correlationId ?? 'unknown'),
+        await hospitalService.provisionMembership(
+          requireAuthUser(req),
+          hospitalId,
+          input,
+          req.correlationId ?? 'unknown',
+        ),
         201,
       );
     }),

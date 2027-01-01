@@ -1,9 +1,5 @@
 import type { PrismaClient } from '@prisma/client';
-import type {
-  AccountStatus,
-  MembershipRole,
-  PlatformRole,
-} from '@vozavira/shared';
+import type { AccountStatus, MembershipRole, PlatformRole } from '@vozavira/shared';
 import type {
   CreateIdentityInput,
   PlatformOverviewCounts,
@@ -111,25 +107,36 @@ export class PrismaVozAviraRepository implements VozAviraRepository {
   ): Promise<UserRecord> {
     const updated = await this.prisma.user.update({
       where: { id: userId },
-      data: { email: fields.email, fullName: fields.fullName, profileImageUrl: fields.profileImageUrl },
+      data: {
+        email: fields.email,
+        fullName: fields.fullName,
+        profileImageUrl: fields.profileImageUrl,
+      },
     });
     return toUserRecord(updated);
   }
 
-  async updateProfile(userId: string, fields: UpdateUserProfileFields): Promise<UserProfileAggregate> {
+  async updateProfile(
+    userId: string,
+    fields: UpdateUserProfileFields,
+  ): Promise<UserProfileAggregate> {
     await this.prisma.$transaction(async (tx) => {
       await tx.user.update({
         where: { id: userId },
         data: {
           ...(fields.fullName !== undefined ? { fullName: fields.fullName } : {}),
-          ...(fields.profileImageUrl !== undefined ? { profileImageUrl: fields.profileImageUrl } : {}),
+          ...(fields.profileImageUrl !== undefined
+            ? { profileImageUrl: fields.profileImageUrl }
+            : {}),
         },
       });
       await tx.patientProfile.update({
         where: { userId },
         data: {
           ...(fields.phone !== undefined ? { phone: fields.phone } : {}),
-          ...(fields.preferredLanguage !== undefined ? { preferredLanguage: fields.preferredLanguage } : {}),
+          ...(fields.preferredLanguage !== undefined
+            ? { preferredLanguage: fields.preferredLanguage }
+            : {}),
         },
       });
       if (fields.preferredLanguage !== undefined) {
@@ -190,19 +197,36 @@ export class PrismaVozAviraRepository implements VozAviraRepository {
   }
 
   async platformOverviewCounts(): Promise<PlatformOverviewCounts> {
-    const [totalHospitals, activeHospitals, totalUsers, activeUsers, totalMemberships, totalDepartments] =
-      await this.prisma.$transaction([
-        this.prisma.hospital.count(),
-        this.prisma.hospital.count({ where: { status: 'ACTIVE' } }),
-        this.prisma.user.count(),
-        this.prisma.user.count({ where: { accountStatus: 'ACTIVE' } }),
-        this.prisma.hospitalMembership.count(),
-        this.prisma.department.count(),
-      ]);
-    return { totalHospitals, activeHospitals, totalUsers, activeUsers, totalMemberships, totalDepartments };
+    const [
+      totalHospitals,
+      activeHospitals,
+      totalUsers,
+      activeUsers,
+      totalMemberships,
+      totalDepartments,
+    ] = await this.prisma.$transaction([
+      this.prisma.hospital.count(),
+      this.prisma.hospital.count({ where: { status: 'ACTIVE' } }),
+      this.prisma.user.count(),
+      this.prisma.user.count({ where: { accountStatus: 'ACTIVE' } }),
+      this.prisma.hospitalMembership.count(),
+      this.prisma.department.count(),
+    ]);
+    return {
+      totalHospitals,
+      activeHospitals,
+      totalUsers,
+      activeUsers,
+      totalMemberships,
+      totalDepartments,
+    };
   }
 
-  async grantPlatformRole(userId: string, role: PlatformRole, assignedById: string | null): Promise<void> {
+  async grantPlatformRole(
+    userId: string,
+    role: PlatformRole,
+    assignedById: string | null,
+  ): Promise<void> {
     await this.prisma.platformRoleAssignment.upsert({
       where: { userId_role: { userId, role } },
       update: {},
@@ -217,7 +241,9 @@ export class PrismaVozAviraRepository implements VozAviraRepository {
 
   async updateHospital(
     hospitalId: string,
-    fields: Partial<Pick<HospitalRecord, 'name' | 'contactEmail' | 'contactPhone' | 'address' | 'timeZone'>>,
+    fields: Partial<
+      Pick<HospitalRecord, 'name' | 'contactEmail' | 'contactPhone' | 'address' | 'timeZone'>
+    >,
   ): Promise<HospitalRecord> {
     const updated = await this.prisma.hospital.update({ where: { id: hospitalId }, data: fields });
     return toHospitalRecord(updated);
@@ -238,7 +264,12 @@ export class PrismaVozAviraRepository implements VozAviraRepository {
       : {};
     const [total, rows] = await this.prisma.$transaction([
       this.prisma.hospital.count({ where }),
-      this.prisma.hospital.findMany({ where, orderBy: { createdAt: 'desc' }, skip: query.skip, take: query.take }),
+      this.prisma.hospital.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        skip: query.skip,
+        take: query.take,
+      }),
     ]);
     return { total, items: rows.map(toHospitalRecord) };
   }
@@ -265,10 +296,15 @@ export class PrismaVozAviraRepository implements VozAviraRepository {
         take: query.take,
       }),
     ]);
-    return { total, items: rows.map((row) => ({ ...toMembershipRecord(row), user: toUserRecord(row.user) })) };
+    return {
+      total,
+      items: rows.map((row) => ({ ...toMembershipRecord(row), user: toUserRecord(row.user) })),
+    };
   }
 
-  async countMembershipsByRole(hospitalId: string): Promise<Partial<Record<MembershipRole, number>>> {
+  async countMembershipsByRole(
+    hospitalId: string,
+  ): Promise<Partial<Record<MembershipRole, number>>> {
     const grouped = await this.prisma.hospitalMembership.groupBy({
       by: ['role'],
       where: { hospitalId, status: 'ACTIVE' },
@@ -286,7 +322,12 @@ export class PrismaVozAviraRepository implements VozAviraRepository {
   }): Promise<MembershipRecord> {
     const created = await this.prisma.$transaction(async (tx) => {
       const membership = await tx.hospitalMembership.create({
-        data: { userId: input.userId, hospitalId: input.hospitalId, role: input.role, status: 'ACTIVE' },
+        data: {
+          userId: input.userId,
+          hospitalId: input.hospitalId,
+          role: input.role,
+          status: 'ACTIVE',
+        },
       });
       if (input.role === 'DOCTOR') {
         const user = await tx.user.findUniqueOrThrow({ where: { id: input.userId } });
@@ -325,7 +366,9 @@ export class PrismaVozAviraRepository implements VozAviraRepository {
   async updateDoctorProfile(
     userId: string,
     hospitalId: string,
-    fields: Partial<Pick<DoctorProfileRecord, 'displayName' | 'specialization' | 'registrationReference'>>,
+    fields: Partial<
+      Pick<DoctorProfileRecord, 'displayName' | 'specialization' | 'registrationReference'>
+    >,
   ): Promise<DoctorProfileRecord> {
     const updated = await this.prisma.doctorProfile.update({
       where: { userId_hospitalId: { userId, hospitalId } },
@@ -348,7 +391,12 @@ export class PrismaVozAviraRepository implements VozAviraRepository {
     description: string | null;
   }): Promise<DepartmentRecord> {
     const created = await this.prisma.department.create({
-      data: { hospitalId: input.hospitalId, name: input.name, description: input.description, status: 'ACTIVE' },
+      data: {
+        hospitalId: input.hospitalId,
+        name: input.name,
+        description: input.description,
+        status: 'ACTIVE',
+      },
     });
     return toDepartmentRecord(created);
   }
@@ -358,9 +406,14 @@ export class PrismaVozAviraRepository implements VozAviraRepository {
     departmentId: string,
     fields: Partial<Pick<DepartmentRecord, 'name' | 'description' | 'status'>>,
   ): Promise<DepartmentRecord | null> {
-    const existing = await this.prisma.department.findFirst({ where: { id: departmentId, hospitalId } });
+    const existing = await this.prisma.department.findFirst({
+      where: { id: departmentId, hospitalId },
+    });
     if (!existing) return null;
-    const updated = await this.prisma.department.update({ where: { id: departmentId }, data: fields });
+    const updated = await this.prisma.department.update({
+      where: { id: departmentId },
+      data: fields,
+    });
     return toDepartmentRecord(updated);
   }
 
@@ -380,7 +433,12 @@ export class PrismaVozAviraRepository implements VozAviraRepository {
     };
     const [total, rows] = await this.prisma.$transaction([
       this.prisma.auditLog.count({ where }),
-      this.prisma.auditLog.findMany({ where, orderBy: { createdAt: 'desc' }, skip: query.skip, take: query.take }),
+      this.prisma.auditLog.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        skip: query.skip,
+        take: query.take,
+      }),
     ]);
     return { total, items: rows.map(toAuditLogRecord) };
   }
@@ -389,39 +447,73 @@ export class PrismaVozAviraRepository implements VozAviraRepository {
 // --- Prisma row -> domain record mappers (explicit, no spreading of _count etc.) ---
 
 type UserRow = {
-  id: string; firebaseUid: string; email: string; fullName: string;
-  profileImageUrl: string | null; accountStatus: AccountStatus;
-  createdAt: Date; updatedAt: Date;
+  id: string;
+  firebaseUid: string;
+  email: string;
+  fullName: string;
+  profileImageUrl: string | null;
+  accountStatus: AccountStatus;
+  createdAt: Date;
+  updatedAt: Date;
 };
 function toUserRecord(row: UserRow): UserRecord {
   return {
-    id: row.id, firebaseUid: row.firebaseUid, email: row.email, fullName: row.fullName,
-    profileImageUrl: row.profileImageUrl, accountStatus: row.accountStatus,
-    createdAt: row.createdAt, updatedAt: row.updatedAt,
+    id: row.id,
+    firebaseUid: row.firebaseUid,
+    email: row.email,
+    fullName: row.fullName,
+    profileImageUrl: row.profileImageUrl,
+    accountStatus: row.accountStatus,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
   };
 }
 
 type HospitalRow = {
-  id: string; name: string; slug: string; contactEmail: string; contactPhone: string | null;
-  address: string | null; timeZone: string; status: HospitalRecord['status'];
-  createdAt: Date; updatedAt: Date;
+  id: string;
+  name: string;
+  slug: string;
+  contactEmail: string;
+  contactPhone: string | null;
+  address: string | null;
+  timeZone: string;
+  status: HospitalRecord['status'];
+  createdAt: Date;
+  updatedAt: Date;
 };
 function toHospitalRecord(row: HospitalRow): HospitalRecord {
   return {
-    id: row.id, name: row.name, slug: row.slug, contactEmail: row.contactEmail,
-    contactPhone: row.contactPhone, address: row.address, timeZone: row.timeZone,
-    status: row.status, createdAt: row.createdAt, updatedAt: row.updatedAt,
+    id: row.id,
+    name: row.name,
+    slug: row.slug,
+    contactEmail: row.contactEmail,
+    contactPhone: row.contactPhone,
+    address: row.address,
+    timeZone: row.timeZone,
+    status: row.status,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
   };
 }
 
 type MembershipRow = {
-  id: string; userId: string; hospitalId: string; role: MembershipRole;
-  status: MembershipRecord['status']; createdAt: Date; updatedAt: Date;
+  id: string;
+  userId: string;
+  hospitalId: string;
+  role: MembershipRole;
+  status: MembershipRecord['status'];
+  createdAt: Date;
+  updatedAt: Date;
 };
 function toMembershipRecord(row: MembershipRow): MembershipRecord {
   return {
-    id: row.id, userId: row.userId, hospitalId: row.hospitalId, role: row.role,
-    status: row.status, createdAt: row.createdAt, updatedAt: row.updatedAt,
+    id: row.id,
+    userId: row.userId,
+    hospitalId: row.hospitalId,
+    role: row.role,
+    status: row.status,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
   };
 }
 
@@ -436,8 +528,11 @@ function toDepartmentRecord(row: DepartmentRecord): DepartmentRecord {
 type PreferencesRow = Omit<UserPreferencesRecord, 'userId'> & { userId: string };
 function toPreferencesRecord(row: PreferencesRow): UserPreferencesRecord {
   return {
-    userId: row.userId, preferredLanguage: row.preferredLanguage, theme: row.theme,
-    emailNotifications: row.emailNotifications, inAppNotifications: row.inAppNotifications,
+    userId: row.userId,
+    preferredLanguage: row.preferredLanguage,
+    theme: row.theme,
+    emailNotifications: row.emailNotifications,
+    inAppNotifications: row.inAppNotifications,
     updatedAt: row.updatedAt,
   };
 }

@@ -7,7 +7,11 @@ import { ErrorState, LoadingCards, PageHeader } from '@/components/ui/States';
 import { friendlyErrorMessage } from '@/utils/authErrors';
 
 export function PlatformOverviewPage() {
-  const overview = useQuery({ queryKey: ['admin-overview'], queryFn: fetchAdminOverview, retry: false });
+  const overview = useQuery({
+    queryKey: ['admin-overview'],
+    queryFn: fetchAdminOverview,
+    retry: false,
+  });
 
   return (
     <div className="space-y-6">
@@ -19,18 +23,43 @@ export function PlatformOverviewPage() {
       {overview.isPending ? (
         <LoadingCards count={4} />
       ) : overview.isError ? (
-        <ErrorState message={friendlyErrorMessage(overview.error)} onRetry={() => void overview.refetch()} />
+        <ErrorState
+          message={friendlyErrorMessage(overview.error)}
+          onRetry={() => void overview.refetch()}
+        />
       ) : (
         <>
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            <StatCard label="Hospitals" value={String(overview.data.totalHospitals)} hint={`${overview.data.activeHospitals} active`} icon={<Building2 className="h-5 w-5" aria-hidden="true" />} />
-            <StatCard label="Registered users" value={String(overview.data.totalUsers)} hint={`${overview.data.activeUsers} active accounts`} icon={<Users className="h-5 w-5" aria-hidden="true" />} />
-            <StatCard label="Hospital memberships" value={String(overview.data.totalMemberships)} icon={<UserCheck className="h-5 w-5" aria-hidden="true" />} />
-            <StatCard label="Departments" value={String(overview.data.totalDepartments)} hint="Across all hospitals" icon={<FolderTree className="h-5 w-5" aria-hidden="true" />} />
+            <StatCard
+              label="Hospitals"
+              value={String(overview.data.totalHospitals)}
+              hint={`${overview.data.activeHospitals} active`}
+              icon={<Building2 className="h-5 w-5" aria-hidden="true" />}
+            />
+            <StatCard
+              label="Registered users"
+              value={String(overview.data.totalUsers)}
+              hint={`${overview.data.activeUsers} active accounts`}
+              icon={<Users className="h-5 w-5" aria-hidden="true" />}
+            />
+            <StatCard
+              label="Hospital memberships"
+              value={String(overview.data.totalMemberships)}
+              icon={<UserCheck className="h-5 w-5" aria-hidden="true" />}
+            />
+            <StatCard
+              label="Departments"
+              value={String(overview.data.totalDepartments)}
+              hint="Across all hospitals"
+              icon={<FolderTree className="h-5 w-5" aria-hidden="true" />}
+            />
           </div>
 
           <Card>
-            <CardHeader title="Platform operations" description="Directories below are paginated and show minimized fields only." />
+            <CardHeader
+              title="Platform operations"
+              description="Directories below are paginated and show minimized fields only."
+            />
             <ul className="grid gap-3 px-5 pb-6 pt-4 sm:grid-cols-2 sm:px-6 lg:grid-cols-4">
               {[
                 { to: '/platform/hospitals', label: 'Hospital directory', icon: Building2 },

@@ -95,22 +95,42 @@ export function PlatformAuditLogsPage() {
       {logs.isPending ? (
         <LoadingCards count={2} />
       ) : logs.isError ? (
-        <ErrorState message={friendlyErrorMessage(logs.error)} onRetry={() => void logs.refetch()} />
+        <ErrorState
+          message={friendlyErrorMessage(logs.error)}
+          onRetry={() => void logs.refetch()}
+        />
       ) : logs.data.items.length === 0 ? (
-        <EmptyState title="No audit events match" message="Try clearing the filters. New administrative actions will appear here as they happen." />
+        <EmptyState
+          title="No audit events match"
+          message="Try clearing the filters. New administrative actions will appear here as they happen."
+        />
       ) : (
         <Card className="overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full min-w-[48rem] text-left text-sm">
               <thead>
                 <tr className="border-b border-line bg-lavender/60 text-xs uppercase tracking-wide text-muted dark:bg-white/5">
-                  <th scope="col" className="px-5 py-3 font-semibold">Time (UTC)</th>
-                  <th scope="col" className="px-5 py-3 font-semibold">Action</th>
-                  <th scope="col" className="px-5 py-3 font-semibold">Resource</th>
-                  <th scope="col" className="px-5 py-3 font-semibold">Actor</th>
-                  <th scope="col" className="px-5 py-3 font-semibold">Hospital</th>
-                  <th scope="col" className="px-5 py-3 font-semibold">Outcome</th>
-                  <th scope="col" className="px-5 py-3 font-semibold">Correlation</th>
+                  <th scope="col" className="px-5 py-3 font-semibold">
+                    Time (UTC)
+                  </th>
+                  <th scope="col" className="px-5 py-3 font-semibold">
+                    Action
+                  </th>
+                  <th scope="col" className="px-5 py-3 font-semibold">
+                    Resource
+                  </th>
+                  <th scope="col" className="px-5 py-3 font-semibold">
+                    Actor
+                  </th>
+                  <th scope="col" className="px-5 py-3 font-semibold">
+                    Hospital
+                  </th>
+                  <th scope="col" className="px-5 py-3 font-semibold">
+                    Outcome
+                  </th>
+                  <th scope="col" className="px-5 py-3 font-semibold">
+                    Correlation
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -119,18 +139,35 @@ export function PlatformAuditLogsPage() {
                     <td className="whitespace-nowrap px-5 py-3.5 text-muted">
                       {new Date(entry.createdAt).toISOString().slice(0, 19).replace('T', ' ')}
                     </td>
-                    <td className="px-5 py-3.5 font-mono text-[0.8rem] font-medium text-ink">{entry.action}</td>
-                    <td className="whitespace-nowrap px-5 py-3.5 text-muted">
-                      {entry.resourceType} <span className="font-mono text-xs">{shortId(entry.resourceId)}</span>
+                    <td className="px-5 py-3.5 font-mono text-[0.8rem] font-medium text-ink">
+                      {entry.action}
                     </td>
-                    <td className="px-5 py-3.5 font-mono text-xs text-muted">{shortId(entry.actorUserId)}</td>
-                    <td className="px-5 py-3.5 font-mono text-xs text-muted">{shortId(entry.hospitalId)}</td>
+                    <td className="whitespace-nowrap px-5 py-3.5 text-muted">
+                      {entry.resourceType}{' '}
+                      <span className="font-mono text-xs">{shortId(entry.resourceId)}</span>
+                    </td>
+                    <td className="px-5 py-3.5 font-mono text-xs text-muted">
+                      {shortId(entry.actorUserId)}
+                    </td>
+                    <td className="px-5 py-3.5 font-mono text-xs text-muted">
+                      {shortId(entry.hospitalId)}
+                    </td>
                     <td className="px-5 py-3.5">
-                      <Badge tone={entry.outcome === 'SUCCESS' ? 'success' : entry.outcome === 'DENIED' ? 'warning' : 'danger'}>
+                      <Badge
+                        tone={
+                          entry.outcome === 'SUCCESS'
+                            ? 'success'
+                            : entry.outcome === 'DENIED'
+                              ? 'warning'
+                              : 'danger'
+                        }
+                      >
                         {entry.outcome}
                       </Badge>
                     </td>
-                    <td className="px-5 py-3.5 font-mono text-xs text-muted">{entry.correlationId.slice(0, 13)}…</td>
+                    <td className="px-5 py-3.5 font-mono text-xs text-muted">
+                      {entry.correlationId.slice(0, 13)}…
+                    </td>
                   </tr>
                 ))}
               </tbody>

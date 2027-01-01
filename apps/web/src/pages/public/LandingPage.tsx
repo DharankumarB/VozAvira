@@ -38,7 +38,11 @@ function Section({
     <section
       id={id}
       className={`scroll-mt-24 ${
-        tone === 'lavender' ? 'bg-lavender dark:bg-white/[0.04]' : tone === 'dark' ? 'bg-midnight text-white' : ''
+        tone === 'lavender'
+          ? 'bg-lavender dark:bg-white/[0.04]'
+          : tone === 'dark'
+            ? 'bg-midnight text-white'
+            : ''
       }`}
     >
       <div className="mx-auto max-w-shell px-4 py-16 sm:px-6 sm:py-20 lg:px-8">
@@ -50,9 +54,15 @@ function Section({
           >
             {eyebrow}
           </p>
-          <h2 className="mt-3 font-display text-3xl font-extrabold tracking-tight text-balance">{title}</h2>
+          <h2 className="mt-3 font-display text-3xl font-extrabold tracking-tight text-balance">
+            {title}
+          </h2>
           {intro ? (
-            <p className={`mt-4 text-base leading-relaxed ${tone === 'dark' ? 'text-white/65' : 'text-muted'}`}>{intro}</p>
+            <p
+              className={`mt-4 text-base leading-relaxed ${tone === 'dark' ? 'text-white/65' : 'text-muted'}`}
+            >
+              {intro}
+            </p>
           ) : null}
         </div>
         <div className="mt-10">{children}</div>
@@ -64,7 +74,11 @@ function Section({
 /** Lightweight, generic interface preview (no people, names or statistics). */
 function ProductPreview() {
   return (
-    <div className="overflow-hidden rounded-2xl border border-line bg-surface shadow-raised" role="img" aria-label="Preview of the VozAvira workspace interface">
+    <div
+      className="overflow-hidden rounded-2xl border border-line bg-surface shadow-raised"
+      role="img"
+      aria-label="Preview of the VozAvira workspace interface"
+    >
       <div className="flex items-center gap-2 border-b border-line bg-lavender/70 px-4 py-3 dark:bg-white/5">
         <span className="h-3 w-3 rounded-full bg-danger/60" aria-hidden="true" />
         <span className="h-3 w-3 rounded-full bg-warning/60" aria-hidden="true" />
@@ -93,27 +107,47 @@ function ProductPreview() {
           <div className="grid grid-cols-3 gap-2 sm:gap-3">
             {[0, 1, 2].map((i) => (
               <div key={i} className="rounded-xl border border-line p-3">
-                <div className="h-3 w-2/3 rounded bg-lavender dark:bg-white/10" aria-hidden="true" />
-                <div className="mt-2 h-5 w-1/3 rounded bg-lavender dark:bg-white/10" aria-hidden="true" />
+                <div
+                  className="h-3 w-2/3 rounded bg-lavender dark:bg-white/10"
+                  aria-hidden="true"
+                />
+                <div
+                  className="mt-2 h-5 w-1/3 rounded bg-lavender dark:bg-white/10"
+                  aria-hidden="true"
+                />
               </div>
             ))}
           </div>
           <div className="rounded-xl border border-line p-3">
             <div className="flex items-center justify-between">
-              <div className="h-3.5 w-1/3 rounded bg-lavender dark:bg-white/10" aria-hidden="true" />
+              <div
+                className="h-3.5 w-1/3 rounded bg-lavender dark:bg-white/10"
+                aria-hidden="true"
+              />
               <Badge tone="teal">Organised</Badge>
             </div>
             <div className="mt-3 space-y-2">
               {[0, 1].map((i) => (
                 <div key={i} className="flex items-center gap-3">
-                  <div className="h-8 w-8 rounded-full bg-brand-soft dark:bg-white/10" aria-hidden="true" />
-                  <div className="h-3 flex-1 rounded bg-lavender dark:bg-white/10" aria-hidden="true" />
-                  <div className="h-3 w-10 rounded bg-lavender dark:bg-white/10" aria-hidden="true" />
+                  <div
+                    className="h-8 w-8 rounded-full bg-brand-soft dark:bg-white/10"
+                    aria-hidden="true"
+                  />
+                  <div
+                    className="h-3 flex-1 rounded bg-lavender dark:bg-white/10"
+                    aria-hidden="true"
+                  />
+                  <div
+                    className="h-3 w-10 rounded bg-lavender dark:bg-white/10"
+                    aria-hidden="true"
+                  />
                 </div>
               ))}
             </div>
           </div>
-          <p className="text-[0.7rem] text-muted">Illustrative layout only — no real appointments or patient data.</p>
+          <p className="text-[0.7rem] text-muted">
+            Illustrative layout only — no real appointments or patient data.
+          </p>
         </div>
       </div>
     </div>
@@ -151,14 +185,22 @@ const ROLES = [
     icon: Stethoscope,
     title: 'For Doctors',
     text: 'A dedicated clinical workspace per hospital affiliation, with your professional profile and verification status kept honest — unverified profiles are never shown as verified.',
-    points: ['Per-hospital doctor workspace', 'Professional profile management', 'Clear verification status'],
+    points: [
+      'Per-hospital doctor workspace',
+      'Professional profile management',
+      'Clear verification status',
+    ],
   },
   {
     id: 'hospitals',
     icon: HeartPulse,
     title: 'For Hospitals',
     text: 'Tenant-isolated administration for hospital admins and receptionists: hospital profile, staff and departments belong to one organisation and can never leak into another.',
-    points: ['Strict tenant isolation', 'Staff & department directory', 'Full audit trail of admin actions'],
+    points: [
+      'Strict tenant isolation',
+      'Staff & department directory',
+      'Full audit trail of admin actions',
+    ],
   },
 ];
 
@@ -201,7 +243,9 @@ function FaqItem({ q, a }: { q: string; a: string }) {
           aria-hidden="true"
         />
       </button>
-      {open ? <p className="pb-5 pr-8 text-sm leading-relaxed text-muted sm:text-[0.95rem]">{a}</p> : null}
+      {open ? (
+        <p className="pb-5 pr-8 text-sm leading-relaxed text-muted sm:text-[0.95rem]">{a}</p>
+      ) : null}
     </div>
   );
 }
@@ -236,8 +280,8 @@ export function LandingPage() {
                 Healthcare appointments, made effortless.
               </h1>
               <p className="mt-5 max-w-xl text-lg leading-relaxed text-white/70">
-                Connect with healthcare professionals, manage appointments and experience a more organised healthcare
-                journey with VozAvira.
+                Connect with healthcare professionals, manage appointments and experience a more
+                organised healthcare journey with VozAvira.
               </p>
               <div className="mt-8 flex flex-wrap gap-3">
                 <Link to="/register" className={`${buttonClass('primary', 'lg')} min-h-12`}>
@@ -258,7 +302,8 @@ export function LandingPage() {
                   <Lock className="h-4 w-4 text-care" aria-hidden="true" /> Hospital-level privacy
                 </li>
                 <li className="flex items-center gap-1.5">
-                  <BadgeCheck className="h-4 w-4 text-care" aria-hidden="true" /> Role-based workspaces
+                  <BadgeCheck className="h-4 w-4 text-care" aria-hidden="true" /> Role-based
+                  workspaces
                 </li>
               </ul>
             </div>
@@ -275,8 +320,13 @@ export function LandingPage() {
         >
           <ol className="grid gap-6 md:grid-cols-3">
             {STEPS.map((step) => (
-              <li key={step.num} className="rounded-2xl border border-line bg-surface p-6 shadow-card">
-                <p className="font-display text-sm font-extrabold tracking-widest text-brand">{step.num}</p>
+              <li
+                key={step.num}
+                className="rounded-2xl border border-line bg-surface p-6 shadow-card"
+              >
+                <p className="font-display text-sm font-extrabold tracking-widest text-brand">
+                  {step.num}
+                </p>
                 <h3 className="mt-3 font-display text-lg font-bold text-ink">{step.title}</h3>
                 <p className="mt-2 text-sm leading-relaxed text-muted">{step.text}</p>
               </li>
@@ -285,7 +335,11 @@ export function LandingPage() {
         </Section>
 
         {/* Role benefits */}
-        <Section tone="lavender" eyebrow="Built for everyone in care" title="Purpose-built workspaces for every role">
+        <Section
+          tone="lavender"
+          eyebrow="Built for everyone in care"
+          title="Purpose-built workspaces for every role"
+        >
           <div className="grid gap-6 lg:grid-cols-3">
             {ROLES.map((role) => (
               <article
@@ -300,8 +354,12 @@ export function LandingPage() {
                 <p className="mt-2 text-sm leading-relaxed text-muted">{role.text}</p>
                 <ul className="mt-4 space-y-2">
                   {role.points.map((point) => (
-                    <li key={point} className="flex items-center gap-2 text-sm font-medium text-ink">
-                      <BadgeCheck className="h-4 w-4 shrink-0 text-care" aria-hidden="true" /> {point}
+                    <li
+                      key={point}
+                      className="flex items-center gap-2 text-sm font-medium text-ink"
+                    >
+                      <BadgeCheck className="h-4 w-4 shrink-0 text-care" aria-hidden="true" />{' '}
+                      {point}
                     </li>
                   ))}
                 </ul>
@@ -311,9 +369,11 @@ export function LandingPage() {
           <div className="mt-8 flex flex-wrap items-center gap-3 rounded-2xl border border-dashed border-brand/40 bg-surface px-6 py-5">
             <CalendarDays className="h-6 w-6 shrink-0 text-brand" aria-hidden="true" />
             <p className="min-w-0 flex-1 text-sm text-muted">
-              <span className="font-semibold text-ink">Appointments, live queues &amp; scheduling</span> are in active
-              development for upcoming phases. In Phase 1 they appear as clearly labelled upcoming features — never as
-              mock controls that pretend to work.
+              <span className="font-semibold text-ink">
+                Appointments, live queues &amp; scheduling
+              </span>{' '}
+              are in active development for upcoming phases. In Phase 1 they appear as clearly
+              labelled upcoming features — never as mock controls that pretend to work.
             </p>
             <Badge tone="brand">Upcoming phases</Badge>
           </div>
@@ -343,8 +403,14 @@ export function LandingPage() {
                 text: 'Patients manage only their own profile. Doctors manage only their professional profile. Platform administrators operate the platform — they receive no clinical-record access.',
               },
             ].map((item) => (
-              <article key={item.title} className="rounded-2xl border border-line bg-surface p-6 shadow-card">
-                <item.icon className="h-7 w-7 text-care-dark dark:text-teal-300" aria-hidden="true" />
+              <article
+                key={item.title}
+                className="rounded-2xl border border-line bg-surface p-6 shadow-card"
+              >
+                <item.icon
+                  className="h-7 w-7 text-care-dark dark:text-teal-300"
+                  aria-hidden="true"
+                />
                 <h3 className="mt-4 font-display text-lg font-bold text-ink">{item.title}</h3>
                 <p className="mt-2 text-sm leading-relaxed text-muted">{item.text}</p>
               </article>
@@ -352,8 +418,8 @@ export function LandingPage() {
           </div>
           <p className="mt-6 flex items-center gap-2 text-sm text-muted">
             <Clock3 className="h-4 w-4 shrink-0" aria-hidden="true" />
-            Our privacy programme is being prepared for formal legal review before commercial launch — we do not claim
-            certifications we have not earned.
+            Our privacy programme is being prepared for formal legal review before commercial launch
+            — we do not claim certifications we have not earned.
           </p>
         </Section>
 
@@ -374,7 +440,8 @@ export function LandingPage() {
               Care, without the wait.
             </h2>
             <p className="mx-auto mt-4 max-w-xl text-white/65">
-              Create your patient account and experience VozAvira’s secure, organised foundation today.
+              Create your patient account and experience VozAvira’s secure, organised foundation
+              today.
             </p>
             <div className="mt-8 flex flex-wrap justify-center gap-3">
               <Link to="/register" className={`${buttonClass('primary', 'lg')} min-h-12`}>

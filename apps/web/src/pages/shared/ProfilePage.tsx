@@ -30,13 +30,19 @@ const schema = z.object({
   phone: z
     .string()
     .trim()
-    .refine((value) => value === '' || /^[+0-9][0-9\s().-]{5,24}$/.test(value), 'Enter a valid phone number')
+    .refine(
+      (value) => value === '' || /^[+0-9][0-9\s().-]{5,24}$/.test(value),
+      'Enter a valid phone number',
+    )
     .optional(),
   preferredLanguage: z.string().regex(/^[a-z]{2}(-[A-Z]{2})?$/, 'Use a language code such as en'),
   profileImageUrl: z
     .string()
     .trim()
-    .refine((value) => value === '' || /^https?:\/\/\S+$/.test(value), 'Enter a valid URL or leave blank')
+    .refine(
+      (value) => value === '' || /^https?:\/\/\S+$/.test(value),
+      'Enter a valid URL or leave blank',
+    )
     .optional(),
 });
 type Values = z.infer<typeof schema>;
@@ -97,7 +103,10 @@ export function ProfilePage() {
 
       <div className="grid gap-6 lg:grid-cols-[1.5fr_1fr]">
         <Card>
-          <CardHeader title="Personal information" description="Only these fields can be edited — roles and account status are managed by administrators." />
+          <CardHeader
+            title="Personal information"
+            description="Only these fields can be edited — roles and account status are managed by administrators."
+          />
           <form
             className="space-y-4 px-5 pb-6 pt-4 sm:px-6"
             noValidate
@@ -107,17 +116,29 @@ export function ProfilePage() {
             }}
           >
             {notice ? (
-              <p role="status" className="rounded-lg border border-care/40 bg-care-soft px-4 py-3 text-sm font-medium text-care-dark dark:text-teal-200">
+              <p
+                role="status"
+                className="rounded-lg border border-care/40 bg-care-soft px-4 py-3 text-sm font-medium text-care-dark dark:text-teal-200"
+              >
                 {notice}
               </p>
             ) : null}
             {serverError ? (
-              <p role="alert" className="rounded-lg border border-danger/30 bg-danger-soft px-4 py-3 text-sm font-medium text-danger dark:text-red-300">
+              <p
+                role="alert"
+                className="rounded-lg border border-danger/30 bg-danger-soft px-4 py-3 text-sm font-medium text-danger dark:text-red-300"
+              >
                 {serverError}
               </p>
             ) : null}
 
-            <TextField label="Full name" required error={errors.fullName?.message} autoComplete="name" {...register('fullName')} />
+            <TextField
+              label="Full name"
+              required
+              error={errors.fullName?.message}
+              autoComplete="name"
+              {...register('fullName')}
+            />
             <TextField
               label="Email address"
               value={profile.email}
@@ -133,7 +154,11 @@ export function ProfilePage() {
               autoComplete="tel"
               {...register('phone')}
             />
-            <SelectField label="Preferred language" error={errors.preferredLanguage?.message} {...register('preferredLanguage')}>
+            <SelectField
+              label="Preferred language"
+              error={errors.preferredLanguage?.message}
+              {...register('preferredLanguage')}
+            >
               {languageOptions.map((lang) => (
                 <option key={lang.code} value={lang.code}>
                   {lang.label}
@@ -149,10 +174,16 @@ export function ProfilePage() {
               {...register('profileImageUrl')}
             />
             <div className="flex flex-wrap items-center gap-3 pt-1">
-              <Button type="submit" loading={isSubmitting || mutation.isPending} disabled={!isDirty}>
+              <Button
+                type="submit"
+                loading={isSubmitting || mutation.isPending}
+                disabled={!isDirty}
+              >
                 Save changes
               </Button>
-              {!isDirty ? <span className="text-sm text-muted">Make a change to enable saving.</span> : null}
+              {!isDirty ? (
+                <span className="text-sm text-muted">Make a change to enable saving.</span>
+              ) : null}
             </div>
           </form>
         </Card>
@@ -176,13 +207,19 @@ export function ProfilePage() {
               <div className="flex items-center justify-between gap-3">
                 <dt className="text-muted">Account</dt>
                 <dd>
-                  <Badge tone={profile.accountStatus === 'ACTIVE' ? 'success' : 'danger'}>{profile.accountStatus}</Badge>
+                  <Badge tone={profile.accountStatus === 'ACTIVE' ? 'success' : 'danger'}>
+                    {profile.accountStatus}
+                  </Badge>
                 </dd>
               </div>
               <div className="flex items-center justify-between gap-3">
                 <dt className="text-muted">Member since</dt>
                 <dd className="font-medium text-ink">
-                  {new Date(profile.createdAt).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })}
+                  {new Date(profile.createdAt).toLocaleDateString(undefined, {
+                    year: 'numeric',
+                    month: 'short',
+                    day: 'numeric',
+                  })}
                 </dd>
               </div>
             </dl>
@@ -198,7 +235,9 @@ export function ProfilePage() {
 
           <Card className="px-5 py-5 sm:px-6">
             <h2 className="font-display text-lg font-bold text-ink">Your roles</h2>
-            <p className="mt-1 text-sm text-muted">Resolved by the server on every request — they cannot be changed from here.</p>
+            <p className="mt-1 text-sm text-muted">
+              Resolved by the server on every request — they cannot be changed from here.
+            </p>
             <ul className="mt-3 flex flex-wrap gap-2">
               {profile.effectiveRoles.map((role) => (
                 <li key={role}>
@@ -209,7 +248,10 @@ export function ProfilePage() {
             {profile.memberships.length > 0 ? (
               <ul className="mt-4 space-y-2 text-sm">
                 {profile.memberships.map((m) => (
-                  <li key={m.id} className="flex items-center justify-between gap-3 rounded-lg bg-lavender px-3 py-2 dark:bg-white/5">
+                  <li
+                    key={m.id}
+                    className="flex items-center justify-between gap-3 rounded-lg bg-lavender px-3 py-2 dark:bg-white/5"
+                  >
                     <span className="min-w-0 truncate font-medium text-ink">{m.hospitalName}</span>
                     <span className="shrink-0 text-xs font-semibold text-muted">
                       {m.role.replace('_', ' ')} · {m.status}

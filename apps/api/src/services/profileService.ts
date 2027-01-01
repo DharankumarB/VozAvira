@@ -20,7 +20,9 @@ export class ProfileService {
     const aggregate = await this.repo.updateProfile(actor.userId, {
       ...(input.fullName !== undefined ? { fullName: input.fullName } : {}),
       ...(input.phone !== undefined ? { phone: input.phone } : {}),
-      ...(input.preferredLanguage !== undefined ? { preferredLanguage: input.preferredLanguage } : {}),
+      ...(input.preferredLanguage !== undefined
+        ? { preferredLanguage: input.preferredLanguage }
+        : {}),
       ...(input.profileImageUrl !== undefined ? { profileImageUrl: input.profileImageUrl } : {}),
     });
     await writeAudit(this.repo, this.logger, {
@@ -41,12 +43,22 @@ export class ProfileService {
     return toPreferences(actor.aggregate.preferences);
   }
 
-  async updatePreferences(actor: AuthenticatedUser, input: UpdatePreferencesInput, correlationId: string) {
+  async updatePreferences(
+    actor: AuthenticatedUser,
+    input: UpdatePreferencesInput,
+    correlationId: string,
+  ) {
     const updated = await this.repo.updatePreferences(actor.userId, {
-      ...(input.preferredLanguage !== undefined ? { preferredLanguage: input.preferredLanguage } : {}),
+      ...(input.preferredLanguage !== undefined
+        ? { preferredLanguage: input.preferredLanguage }
+        : {}),
       ...(input.theme !== undefined ? { theme: input.theme } : {}),
-      ...(input.emailNotifications !== undefined ? { emailNotifications: input.emailNotifications } : {}),
-      ...(input.inAppNotifications !== undefined ? { inAppNotifications: input.inAppNotifications } : {}),
+      ...(input.emailNotifications !== undefined
+        ? { emailNotifications: input.emailNotifications }
+        : {}),
+      ...(input.inAppNotifications !== undefined
+        ? { inAppNotifications: input.inAppNotifications }
+        : {}),
     });
     await writeAudit(this.repo, this.logger, {
       actorUserId: actor.userId,

@@ -18,7 +18,10 @@ export function activeMemberships(profile: AuthProfile | null): HospitalMembersh
   return (profile?.memberships ?? []).filter((m) => m.status === 'ACTIVE');
 }
 
-export function membershipForRole(profile: AuthProfile | null, role: 'DOCTOR' | 'RECEPTIONIST' | 'HOSPITAL_ADMIN') {
+export function membershipForRole(
+  profile: AuthProfile | null,
+  role: 'DOCTOR' | 'RECEPTIONIST' | 'HOSPITAL_ADMIN',
+) {
   return activeMemberships(profile).find((m) => m.role === role) ?? null;
 }
 
@@ -44,16 +47,28 @@ export interface AccessibleWorkspace {
 export function accessibleWorkspaces(profile: AuthProfile): AccessibleWorkspace[] {
   const result: AccessibleWorkspace[] = [];
   if (profile.platformRoles.includes('PLATFORM_ADMIN')) {
-    result.push({ key: 'platform', label: 'Platform Administration', path: WORKSPACE_HOME.platform });
+    result.push({
+      key: 'platform',
+      label: 'Platform Administration',
+      path: WORKSPACE_HOME.platform,
+    });
   }
   if (membershipForRole(profile, 'HOSPITAL_ADMIN')) {
-    result.push({ key: 'hospital', label: 'Hospital Administration', path: WORKSPACE_HOME.hospital });
+    result.push({
+      key: 'hospital',
+      label: 'Hospital Administration',
+      path: WORKSPACE_HOME.hospital,
+    });
   }
   if (membershipForRole(profile, 'DOCTOR')) {
     result.push({ key: 'doctor', label: 'Doctor Workspace', path: WORKSPACE_HOME.doctor });
   }
   if (membershipForRole(profile, 'RECEPTIONIST')) {
-    result.push({ key: 'receptionist', label: 'Reception Workspace', path: WORKSPACE_HOME.receptionist });
+    result.push({
+      key: 'receptionist',
+      label: 'Reception Workspace',
+      path: WORKSPACE_HOME.receptionist,
+    });
   }
   result.push({ key: 'patient', label: 'Patient Workspace', path: WORKSPACE_HOME.patient });
   return result;

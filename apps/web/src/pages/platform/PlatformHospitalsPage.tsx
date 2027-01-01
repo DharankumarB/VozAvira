@@ -21,7 +21,10 @@ export function PlatformHospitalsPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Hospitals" description="Every tenant organisation on the platform. Select a hospital in its own workspace to administer it." />
+      <PageHeader
+        title="Hospitals"
+        description="Every tenant organisation on the platform. Select a hospital in its own workspace to administer it."
+      />
 
       <form
         className="flex max-w-md gap-2"
@@ -50,11 +53,18 @@ export function PlatformHospitalsPage() {
       {hospitals.isPending ? (
         <LoadingCards count={2} />
       ) : hospitals.isError ? (
-        <ErrorState message={friendlyErrorMessage(hospitals.error)} onRetry={() => void hospitals.refetch()} />
+        <ErrorState
+          message={friendlyErrorMessage(hospitals.error)}
+          onRetry={() => void hospitals.refetch()}
+        />
       ) : hospitals.data.items.length === 0 ? (
         <EmptyState
           title="No hospitals match"
-          message={search ? `Nothing matches “${search}”. Try a different search.` : 'No hospitals have been onboarded yet.'}
+          message={
+            search
+              ? `Nothing matches “${search}”. Try a different search.`
+              : 'No hospitals have been onboarded yet.'
+          }
         />
       ) : (
         <Card className="overflow-hidden">
@@ -62,11 +72,21 @@ export function PlatformHospitalsPage() {
             <table className="w-full min-w-[40rem] text-left text-sm">
               <thead>
                 <tr className="border-b border-line bg-lavender/60 text-xs uppercase tracking-wide text-muted dark:bg-white/5">
-                  <th scope="col" className="px-5 py-3 font-semibold">Hospital</th>
-                  <th scope="col" className="px-5 py-3 font-semibold">Contact</th>
-                  <th scope="col" className="px-5 py-3 font-semibold">Time zone</th>
-                  <th scope="col" className="px-5 py-3 font-semibold">Status</th>
-                  <th scope="col" className="px-5 py-3 font-semibold">Created</th>
+                  <th scope="col" className="px-5 py-3 font-semibold">
+                    Hospital
+                  </th>
+                  <th scope="col" className="px-5 py-3 font-semibold">
+                    Contact
+                  </th>
+                  <th scope="col" className="px-5 py-3 font-semibold">
+                    Time zone
+                  </th>
+                  <th scope="col" className="px-5 py-3 font-semibold">
+                    Status
+                  </th>
+                  <th scope="col" className="px-5 py-3 font-semibold">
+                    Created
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -79,12 +99,24 @@ export function PlatformHospitalsPage() {
                     <td className="px-5 py-3.5 text-muted">{hospital.contactEmail}</td>
                     <td className="px-5 py-3.5 text-muted">{hospital.timeZone}</td>
                     <td className="px-5 py-3.5">
-                      <Badge tone={hospital.status === 'ACTIVE' ? 'success' : hospital.status === 'ONBOARDING' ? 'info' : 'warning'}>
+                      <Badge
+                        tone={
+                          hospital.status === 'ACTIVE'
+                            ? 'success'
+                            : hospital.status === 'ONBOARDING'
+                              ? 'info'
+                              : 'warning'
+                        }
+                      >
                         {hospital.status}
                       </Badge>
                     </td>
                     <td className="px-5 py-3.5 text-muted">
-                      {new Date(hospital.createdAt).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })}
+                      {new Date(hospital.createdAt).toLocaleDateString(undefined, {
+                        year: 'numeric',
+                        month: 'short',
+                        day: 'numeric',
+                      })}
                     </td>
                   </tr>
                 ))}

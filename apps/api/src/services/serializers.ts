@@ -24,7 +24,10 @@ export function offsetFor(page: number, pageSize: number): number {
  * while roles/memberships always come from the database aggregate resolved
  * server-side on this request.
  */
-export function toAuthProfile(aggregate: UserProfileAggregate, emailVerified: boolean): AuthProfile {
+export function toAuthProfile(
+  aggregate: UserProfileAggregate,
+  emailVerified: boolean,
+): AuthProfile {
   const activeMembershipRoles = aggregate.memberships
     .filter((m) => m.status === 'ACTIVE')
     .map((m) => m.role);
@@ -50,7 +53,10 @@ export function toAuthProfile(aggregate: UserProfileAggregate, emailVerified: bo
       createdAt: m.createdAt.toISOString(),
     })),
     doctorProfiles: aggregate.doctorProfiles.map(toDoctorProfile),
-    effectiveRoles: effectiveRoles({ platformRoles: aggregate.platformRoles, membershipRoles: activeMembershipRoles }),
+    effectiveRoles: effectiveRoles({
+      platformRoles: aggregate.platformRoles,
+      membershipRoles: activeMembershipRoles,
+    }),
     createdAt: aggregate.user.createdAt.toISOString(),
     updatedAt: aggregate.user.updatedAt.toISOString(),
   };

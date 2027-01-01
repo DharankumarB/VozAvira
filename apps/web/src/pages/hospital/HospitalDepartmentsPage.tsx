@@ -81,16 +81,26 @@ export function HospitalDepartmentsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Departments"
-        description={membership ? `Departments at ${membership.hospitalName}. Names are unique within this hospital.` : 'Hospital departments'}
+        description={
+          membership
+            ? `Departments at ${membership.hospitalName}. Names are unique within this hospital.`
+            : 'Hospital departments'
+        }
       />
 
       {notice ? (
-        <p role="status" className="rounded-lg border border-care/40 bg-care-soft px-4 py-3 text-sm font-medium text-care-dark dark:text-teal-200">
+        <p
+          role="status"
+          className="rounded-lg border border-care/40 bg-care-soft px-4 py-3 text-sm font-medium text-care-dark dark:text-teal-200"
+        >
           {notice}
         </p>
       ) : null}
       {serverError ? (
-        <p role="alert" className="rounded-lg border border-danger/30 bg-danger-soft px-4 py-3 text-sm font-medium text-danger dark:text-red-300">
+        <p
+          role="alert"
+          className="rounded-lg border border-danger/30 bg-danger-soft px-4 py-3 text-sm font-medium text-danger dark:text-red-300"
+        >
           {serverError}
         </p>
       ) : null}
@@ -103,24 +113,37 @@ export function HospitalDepartmentsPage() {
       ) : departments.isPending ? (
         <LoadingCards count={2} />
       ) : departments.isError ? (
-        <ErrorState message={friendlyErrorMessage(departments.error)} onRetry={() => void departments.refetch()} />
+        <ErrorState
+          message={friendlyErrorMessage(departments.error)}
+          onRetry={() => void departments.refetch()}
+        />
       ) : (
         <div className="grid gap-6 lg:grid-cols-[1.5fr_1fr]">
           <Card className="overflow-hidden">
             {departments.data.length === 0 ? (
               <div className="px-6 py-10 text-center">
                 <p className="font-medium text-ink">No departments yet</p>
-                <p className="mt-1 text-sm text-muted">Create the hospital’s first department using the form.</p>
+                <p className="mt-1 text-sm text-muted">
+                  Create the hospital’s first department using the form.
+                </p>
               </div>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[30rem] text-left text-sm">
                   <thead>
                     <tr className="border-b border-line bg-lavender/60 text-xs uppercase tracking-wide text-muted dark:bg-white/5">
-                      <th scope="col" className="px-5 py-3 font-semibold">Department</th>
-                      <th scope="col" className="px-5 py-3 font-semibold">Description</th>
-                      <th scope="col" className="px-5 py-3 font-semibold">Status</th>
-                      <th scope="col" className="px-5 py-3 font-semibold">Action</th>
+                      <th scope="col" className="px-5 py-3 font-semibold">
+                        Department
+                      </th>
+                      <th scope="col" className="px-5 py-3 font-semibold">
+                        Description
+                      </th>
+                      <th scope="col" className="px-5 py-3 font-semibold">
+                        Status
+                      </th>
+                      <th scope="col" className="px-5 py-3 font-semibold">
+                        Action
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
@@ -129,14 +152,19 @@ export function HospitalDepartmentsPage() {
                         <td className="px-5 py-3.5 font-medium text-ink">{dept.name}</td>
                         <td className="px-5 py-3.5 text-muted">{dept.description ?? '—'}</td>
                         <td className="px-5 py-3.5">
-                          <Badge tone={dept.status === 'ACTIVE' ? 'success' : 'neutral'}>{dept.status}</Badge>
+                          <Badge tone={dept.status === 'ACTIVE' ? 'success' : 'neutral'}>
+                            {dept.status}
+                          </Badge>
                         </td>
                         <td className="px-5 py-3.5">
                           <Button
                             type="button"
                             variant="secondary"
                             size="sm"
-                            loading={toggleMutation.isPending && toggleMutation.variables?.departmentId === dept.id}
+                            loading={
+                              toggleMutation.isPending &&
+                              toggleMutation.variables?.departmentId === dept.id
+                            }
                             onClick={() =>
                               toggleMutation.mutate({
                                 departmentId: dept.id,
@@ -157,7 +185,10 @@ export function HospitalDepartmentsPage() {
           </Card>
 
           <Card>
-            <CardHeader title="Create department" description="Creation is audited under your hospital." />
+            <CardHeader
+              title="Create department"
+              description="Creation is audited under your hospital."
+            />
             <form
               className="space-y-4 px-5 pb-6 pt-4 sm:px-6"
               noValidate
@@ -166,8 +197,19 @@ export function HospitalDepartmentsPage() {
                 void handleSubmit((values) => createMutation.mutate(values))(event);
               }}
             >
-              <TextField label="Department name" required placeholder="e.g. Cardiology" error={errors.name?.message} {...register('name')} />
-              <TextField label="Description (optional)" placeholder="Short description" error={errors.description?.message} {...register('description')} />
+              <TextField
+                label="Department name"
+                required
+                placeholder="e.g. Cardiology"
+                error={errors.name?.message}
+                {...register('name')}
+              />
+              <TextField
+                label="Description (optional)"
+                placeholder="Short description"
+                error={errors.description?.message}
+                {...register('description')}
+              />
               <Button type="submit" loading={isSubmitting || createMutation.isPending}>
                 <FolderPlus className="h-4 w-4" aria-hidden="true" /> Create department
               </Button>

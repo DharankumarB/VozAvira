@@ -48,10 +48,7 @@ export class AdminService {
     };
   }
 
-  async listAuditLogs(
-    page: PaginationQuery,
-    filters: { hospitalId?: string; action?: string },
-  ) {
+  async listAuditLogs(page: PaginationQuery, filters: { hospitalId?: string; action?: string }) {
     const result = await this.repo.listAuditLogs({
       ...(filters.hospitalId ? { hospitalId: filters.hospitalId } : {}),
       ...(filters.action ? { action: filters.action } : {}),

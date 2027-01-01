@@ -47,17 +47,46 @@ async function main(): Promise<void> {
     });
 
     const people = [
-      { firebaseUid: 'seed-admin-a', email: 'seed-admin-a@example.com', fullName: 'Seed Hospital Admin A', hospitalId: hospitalA.id, role: 'HOSPITAL_ADMIN' as const },
-      { firebaseUid: 'seed-doctor-a', email: 'seed-doctor-a@example.com', fullName: 'Dr Seed A', hospitalId: hospitalA.id, role: 'DOCTOR' as const },
-      { firebaseUid: 'seed-receptionist-a', email: 'seed-receptionist-a@example.com', fullName: 'Seed Receptionist A', hospitalId: hospitalA.id, role: 'RECEPTIONIST' as const },
-      { firebaseUid: 'seed-doctor-b', email: 'seed-doctor-b@example.com', fullName: 'Dr Seed B', hospitalId: hospitalB.id, role: 'DOCTOR' as const },
+      {
+        firebaseUid: 'seed-admin-a',
+        email: 'seed-admin-a@example.com',
+        fullName: 'Seed Hospital Admin A',
+        hospitalId: hospitalA.id,
+        role: 'HOSPITAL_ADMIN' as const,
+      },
+      {
+        firebaseUid: 'seed-doctor-a',
+        email: 'seed-doctor-a@example.com',
+        fullName: 'Dr Seed A',
+        hospitalId: hospitalA.id,
+        role: 'DOCTOR' as const,
+      },
+      {
+        firebaseUid: 'seed-receptionist-a',
+        email: 'seed-receptionist-a@example.com',
+        fullName: 'Seed Receptionist A',
+        hospitalId: hospitalA.id,
+        role: 'RECEPTIONIST' as const,
+      },
+      {
+        firebaseUid: 'seed-doctor-b',
+        email: 'seed-doctor-b@example.com',
+        fullName: 'Dr Seed B',
+        hospitalId: hospitalB.id,
+        role: 'DOCTOR' as const,
+      },
     ];
 
     for (const person of people) {
       const user = await prisma.user.upsert({
         where: { firebaseUid: person.firebaseUid },
         update: {},
-        create: { firebaseUid: person.firebaseUid, email: person.email, fullName: person.fullName, accountStatus: 'ACTIVE' },
+        create: {
+          firebaseUid: person.firebaseUid,
+          email: person.email,
+          fullName: person.fullName,
+          accountStatus: 'ACTIVE',
+        },
       });
       await prisma.patientProfile.upsert({
         where: { userId: user.id },
@@ -72,7 +101,12 @@ async function main(): Promise<void> {
       await prisma.hospitalMembership.upsert({
         where: { userId_hospitalId: { userId: user.id, hospitalId: person.hospitalId } },
         update: {},
-        create: { userId: user.id, hospitalId: person.hospitalId, role: person.role, status: 'ACTIVE' },
+        create: {
+          userId: user.id,
+          hospitalId: person.hospitalId,
+          role: person.role,
+          status: 'ACTIVE',
+        },
       });
       if (person.role === 'DOCTOR') {
         await prisma.doctorProfile.upsert({
@@ -101,7 +135,9 @@ async function main(): Promise<void> {
       });
     }
 
-    console.log('Seed complete (synthetic development data only; seeded identities cannot sign in).');
+    console.log(
+      'Seed complete (synthetic development data only; seeded identities cannot sign in).',
+    );
   } finally {
     await prisma.$disconnect();
   }

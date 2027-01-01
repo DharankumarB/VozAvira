@@ -22,7 +22,9 @@ export interface TestContext {
   repo: InMemoryVozAviraRepository;
   verifier: AuthVerifier;
   /** Mint a token and sync the identity (the real registration→sync path). */
-  syncUser: (payload: FakeTokenPayload) => Promise<{ profile: Record<string, unknown>; token: string }>;
+  syncUser: (
+    payload: FakeTokenPayload,
+  ) => Promise<{ profile: Record<string, unknown>; token: string }>;
   tokenFor: (payload: FakeTokenPayload) => string;
 }
 

@@ -54,7 +54,9 @@ export function PublicHeader() {
         <div className="hidden items-center gap-2 lg:flex">
           {status === 'ready' && workspacePath ? (
             <>
-              <span className="hidden text-sm text-muted xl:block">Signed in as {profile?.fullName}</span>
+              <span className="hidden text-sm text-muted xl:block">
+                Signed in as {profile?.fullName}
+              </span>
               <Link to={workspacePath} className={buttonClass('primary', 'md')}>
                 Open workspace
               </Link>
@@ -82,12 +84,20 @@ export function PublicHeader() {
           aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
           onClick={() => setMobileOpen((open) => !open)}
         >
-          {mobileOpen ? <X className="h-6 w-6" aria-hidden="true" /> : <Menu className="h-6 w-6" aria-hidden="true" />}
+          {mobileOpen ? (
+            <X className="h-6 w-6" aria-hidden="true" />
+          ) : (
+            <Menu className="h-6 w-6" aria-hidden="true" />
+          )}
         </button>
       </div>
 
       {mobileOpen ? (
-        <nav id="mobile-nav" aria-label="Mobile" className="border-t border-line bg-surface px-4 py-3 lg:hidden">
+        <nav
+          id="mobile-nav"
+          aria-label="Mobile"
+          className="border-t border-line bg-surface px-4 py-3 lg:hidden"
+        >
           <ul className="flex flex-col">
             {NAV_ITEMS.map((item) => (
               <li key={item.label}>

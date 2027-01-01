@@ -75,9 +75,20 @@ export function createApiRouter(deps: {
   const admin = createAdminController(services.adminService, config, authVerifier);
 
   const authenticated = authenticate(authVerifier, repo);
-  const personalMw: RequestHandler[] = [authenticated, requireAccountActive({ allowSuspended: true })];
-  const tenantMw: RequestHandler[] = [authenticated, requireAccountActive(), requireVerifiedEmail()];
-  const platformMw: RequestHandler[] = [authenticated, requireAccountActive(), requireVerifiedEmail()];
+  const personalMw: RequestHandler[] = [
+    authenticated,
+    requireAccountActive({ allowSuspended: true }),
+  ];
+  const tenantMw: RequestHandler[] = [
+    authenticated,
+    requireAccountActive(),
+    requireVerifiedEmail(),
+  ];
+  const platformMw: RequestHandler[] = [
+    authenticated,
+    requireAccountActive(),
+    requireVerifiedEmail(),
+  ];
 
   router.get('/openapi.json', (_req, res) => {
     res.json(openApiSpec);
@@ -93,9 +104,21 @@ export function createApiRouter(deps: {
 
   // --- personal profile & preferences (suspended allowed; verification not required) ---
   router.get('/profile', ...personalMw, profile.getProfile);
-  router.patch('/profile', ...personalMw, validate({ body: updateProfileSchema }), requirePermission('profile.update'), profile.updateProfile);
+  router.patch(
+    '/profile',
+    ...personalMw,
+    validate({ body: updateProfileSchema }),
+    requirePermission('profile.update'),
+    profile.updateProfile,
+  );
   router.get('/preferences', ...personalMw, profile.getPreferences);
-  router.patch('/preferences', ...personalMw, validate({ body: updatePreferencesSchema }), requirePermission('preferences.update'), profile.updatePreferences);
+  router.patch(
+    '/preferences',
+    ...personalMw,
+    validate({ body: updatePreferencesSchema }),
+    requirePermission('preferences.update'),
+    profile.updatePreferences,
+  );
 
   // --- hospital tenant surface (verified + active accounts only) ---
   router.get('/hospitals/mine', ...tenantMw, hospitals.listMine);
@@ -120,7 +143,11 @@ export function createApiRouter(deps: {
     ...tenantMw,
     validate({ params: hospitalParams, query: hospitalStaffQuerySchema }),
     requireAnyPermission(['hospital.staff.read.own', 'platform.hospitals.read']),
-    requireHospitalAccess(repo, { roles: ['HOSPITAL_ADMIN'], allowPlatformAdmin: true, readOnly: true }),
+    requireHospitalAccess(repo, {
+      roles: ['HOSPITAL_ADMIN'],
+      allowPlatformAdmin: true,
+      readOnly: true,
+    }),
     hospitals.listStaff,
   );
   router.get(
@@ -175,7 +202,12 @@ export function createApiRouter(deps: {
   );
 
   // --- platform administration ---
-  router.get('/admin/overview', ...platformMw, requirePermission('platform.overview.read'), admin.overview);
+  router.get(
+    '/admin/overview',
+    ...platformMw,
+    requirePermission('platform.overview.read'),
+    admin.overview,
+  );
   router.get(
     '/admin/hospitals',
     ...platformMw,
@@ -197,7 +229,12 @@ export function createApiRouter(deps: {
     requirePermission('platform.audit.read'),
     admin.auditLogs,
   );
-  router.get('/admin/system-health', ...platformMw, requirePermission('platform.overview.read'), admin.systemHealth);
+  router.get(
+    '/admin/system-health',
+    ...platformMw,
+    requirePermission('platform.overview.read'),
+    admin.systemHealth,
+  );
 
   return router;
 }

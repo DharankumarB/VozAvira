@@ -89,16 +89,25 @@ export function SettingsPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Settings" description="Preferences and account security for your VozAvira workspace." />
+      <PageHeader
+        title="Settings"
+        description="Preferences and account security for your VozAvira workspace."
+      />
 
       {preferences.isPending ? (
         <LoadingCards count={2} />
       ) : preferences.isError ? (
-        <ErrorState message={friendlyErrorMessage(preferences.error)} onRetry={() => void preferences.refetch()} />
+        <ErrorState
+          message={friendlyErrorMessage(preferences.error)}
+          onRetry={() => void preferences.refetch()}
+        />
       ) : (
         <div className="grid gap-6 lg:grid-cols-[1.5fr_1fr]">
           <Card>
-            <CardHeader title="Preferences" description="Saved to your account and applied across devices where you sign in." />
+            <CardHeader
+              title="Preferences"
+              description="Saved to your account and applied across devices where you sign in."
+            />
             <form
               className="space-y-4 px-5 pb-6 pt-4 sm:px-6"
               noValidate
@@ -108,23 +117,38 @@ export function SettingsPage() {
               }}
             >
               {notice ? (
-                <p role="status" className="rounded-lg border border-care/40 bg-care-soft px-4 py-3 text-sm font-medium text-care-dark dark:text-teal-200">
+                <p
+                  role="status"
+                  className="rounded-lg border border-care/40 bg-care-soft px-4 py-3 text-sm font-medium text-care-dark dark:text-teal-200"
+                >
                   {notice}
                 </p>
               ) : null}
               {error ? (
-                <p role="alert" className="rounded-lg border border-danger/30 bg-danger-soft px-4 py-3 text-sm font-medium text-danger dark:text-red-300">
+                <p
+                  role="alert"
+                  className="rounded-lg border border-danger/30 bg-danger-soft px-4 py-3 text-sm font-medium text-danger dark:text-red-300"
+                >
                   {error}
                 </p>
               ) : null}
-              <SelectField label="Preferred language" error={errors.preferredLanguage?.message} {...register('preferredLanguage')}>
+              <SelectField
+                label="Preferred language"
+                error={errors.preferredLanguage?.message}
+                {...register('preferredLanguage')}
+              >
                 {LANGUAGES.map((lang) => (
                   <option key={lang.code} value={lang.code}>
                     {lang.label}
                   </option>
                 ))}
               </SelectField>
-              <SelectField label="Theme" hint="System follows your device appearance." error={errors.theme?.message} {...register('theme')}>
+              <SelectField
+                label="Theme"
+                hint="System follows your device appearance."
+                error={errors.theme?.message}
+                {...register('theme')}
+              >
                 <option value="SYSTEM">System</option>
                 <option value="LIGHT">Light</option>
                 <option value="DARK">Dark</option>
@@ -134,11 +158,15 @@ export function SettingsPage() {
                 <CheckboxField label="Email notifications" {...register('emailNotifications')} />
                 <CheckboxField label="In-app notifications" {...register('inAppNotifications')} />
                 <p className="text-xs text-muted">
-                  Notification delivery itself arrives with the notifications module in a later phase; these toggles
-                  store your choices now.
+                  Notification delivery itself arrives with the notifications module in a later
+                  phase; these toggles store your choices now.
                 </p>
               </fieldset>
-              <Button type="submit" loading={isSubmitting || mutation.isPending} disabled={!isDirty}>
+              <Button
+                type="submit"
+                loading={isSubmitting || mutation.isPending}
+                disabled={!isDirty}
+              >
                 Save preferences
               </Button>
             </form>
@@ -149,10 +177,12 @@ export function SettingsPage() {
               <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-brand-soft text-brand-dark dark:text-brand-light">
                 <KeyRound className="h-5 w-5" aria-hidden="true" />
               </span>
-              <h2 className="mt-3 font-display text-lg font-bold text-ink">Password &amp; security</h2>
+              <h2 className="mt-3 font-display text-lg font-bold text-ink">
+                Password &amp; security
+              </h2>
               <p className="mt-1 text-sm text-muted">
-                Passwords are managed by Firebase Authentication — VozAvira never sees or stores them. Use a reset
-                email if you want to change yours.
+                Passwords are managed by Firebase Authentication — VozAvira never sees or stores
+                them. Use a reset email if you want to change yours.
               </p>
               <div className="mt-3 flex items-center justify-between rounded-lg bg-lavender px-3 py-2 text-sm dark:bg-white/5">
                 <span className="text-muted">Email verification</span>
@@ -165,19 +195,34 @@ export function SettingsPage() {
                 )}
               </div>
               {resetNotice ? (
-                <p role="status" className="mt-3 text-sm font-medium text-care-dark dark:text-teal-200">
+                <p
+                  role="status"
+                  className="mt-3 text-sm font-medium text-care-dark dark:text-teal-200"
+                >
                   {resetNotice}
                 </p>
               ) : null}
-              <Button type="button" variant="secondary" className="mt-4 w-full" onClick={() => void onResetPassword()}>
+              <Button
+                type="button"
+                variant="secondary"
+                className="mt-4 w-full"
+                onClick={() => void onResetPassword()}
+              >
                 Email me a password reset link
               </Button>
             </Card>
 
             <Card className="px-5 py-5 sm:px-6">
               <h2 className="font-display text-lg font-bold text-ink">Session</h2>
-              <p className="mt-1 text-sm text-muted">Sign out on this device. Your session can be revoked by an administrator if needed.</p>
-              <Button type="button" variant="danger" className="mt-4 w-full" onClick={() => void onSignOut()}>
+              <p className="mt-1 text-sm text-muted">
+                Sign out on this device. Your session can be revoked by an administrator if needed.
+              </p>
+              <Button
+                type="button"
+                variant="danger"
+                className="mt-4 w-full"
+                onClick={() => void onSignOut()}
+              >
                 <LogOut className="h-4 w-4" aria-hidden="true" /> Sign out
               </Button>
             </Card>
