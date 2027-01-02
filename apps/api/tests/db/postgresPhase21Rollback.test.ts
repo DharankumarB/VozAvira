@@ -125,7 +125,7 @@ async function assertApprovalRolledBack(fixture: SeededApplication, organization
   expect(approveAudits).toBe(0);
 
   const lifecycleEvents = await prisma.hospitalLifecycleEvent.count({
-    where: { actorId: fixture.reviewerId, hospitalId: { not: null } },
+    where: { actorId: fixture.reviewerId },
   });
   // No lifecycle event may exist for this (non-created) hospital: events are
   // keyed by hospital, and no hospital was created for this application.

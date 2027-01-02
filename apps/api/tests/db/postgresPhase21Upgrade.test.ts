@@ -57,7 +57,7 @@ async function insertLegacyFixture(): Promise<void> {
 
   await raw(
     `INSERT INTO "User" ("id", "firebaseUid", "email", "fullName", "accountStatus", "createdAt", "updatedAt")
-     VALUES ($1, $2, $3, $4, 'ACTIVE', now(), now())`,
+     VALUES ($1::uuid, $2::text, $3::text, $4::text, 'ACTIVE', now(), now())`,
     ids.adminUser,
     'uid-legacy-admin',
     'legacy.admin@example.test',
@@ -65,25 +65,25 @@ async function insertLegacyFixture(): Promise<void> {
   );
   await raw(
     `INSERT INTO "User" ("id", "firebaseUid", "email", "fullName", "accountStatus", "createdAt", "updatedAt")
-     VALUES ($1, $2, $3, $4, 'ACTIVE', now(), now())`,
+     VALUES ($1::uuid, $2::text, $3::text, $4::text, 'ACTIVE', now(), now())`,
     ids.memberUser,
     'uid-legacy-member',
     'legacy.member@example.test',
     'Legacy Member',
   );
   await raw(
-    `INSERT INTO "PatientProfile" ("id", "userId", "createdAt", "updatedAt") VALUES ($1, $2, now(), now())`,
+    `INSERT INTO "PatientProfile" ("id", "userId", "createdAt", "updatedAt") VALUES ($1::uuid, $2::uuid, now(), now())`,
     ids.patientProfile,
     ids.memberUser,
   );
   await raw(
-    `INSERT INTO "PlatformRoleAssignment" ("id", "userId", "role", "createdAt") VALUES ($1, $2, 'PLATFORM_ADMIN', now())`,
+    `INSERT INTO "PlatformRoleAssignment" ("id", "userId", "role", "createdAt") VALUES ($1::uuid, $2::uuid, 'PLATFORM_ADMIN', now())`,
     ids.platformRole,
     ids.adminUser,
   );
   await raw(
     `INSERT INTO "Hospital" ("id", "name", "slug", "contactEmail", "contactPhone", "address", "timeZone", "status", "createdAt", "updatedAt")
-     VALUES ($1, $2, $3, $4, $5, $6, $7, 'ACTIVE', now(), now())`,
+     VALUES ($1::uuid, $2::text, $3::text, $4::text, $5::text, $6::text, $7::text, 'ACTIVE', now(), now())`,
     ids.hospitalActive,
     'Legacy General Hospital',
     slug,
@@ -94,7 +94,7 @@ async function insertLegacyFixture(): Promise<void> {
   );
   await raw(
     `INSERT INTO "Hospital" ("id", "name", "slug", "contactEmail", "timeZone", "status", "createdAt", "updatedAt")
-     VALUES ($1, $2, $3, $4, $5, 'ONBOARDING', now(), now())`,
+     VALUES ($1::uuid, $2::text, $3::text, $4::text, $5::text, 'ONBOARDING', now(), now())`,
     ids.hospitalOnboarding,
     'Legacy Onboarding Hospital',
     `legacy-onboarding-${uniqueSuffix()}`,
@@ -103,28 +103,28 @@ async function insertLegacyFixture(): Promise<void> {
   );
   await raw(
     `INSERT INTO "HospitalMembership" ("id", "userId", "hospitalId", "role", "status", "createdAt", "updatedAt")
-     VALUES ($1, $2, $3, 'HOSPITAL_ADMIN', 'ACTIVE', now(), now())`,
+     VALUES ($1::uuid, $2::uuid, $3::uuid, 'HOSPITAL_ADMIN', 'ACTIVE', now(), now())`,
     ids.membershipAdmin,
     ids.adminUser,
     ids.hospitalActive,
   );
   await raw(
     `INSERT INTO "HospitalMembership" ("id", "userId", "hospitalId", "role", "status", "createdAt", "updatedAt")
-     VALUES ($1, $2, $3, 'DOCTOR', 'ACTIVE', now(), now())`,
+     VALUES ($1::uuid, $2::uuid, $3::uuid, 'DOCTOR', 'ACTIVE', now(), now())`,
     ids.membershipDoctor,
     ids.memberUser,
     ids.hospitalActive,
   );
   await raw(
     `INSERT INTO "Department" ("id", "hospitalId", "name", "status", "createdAt", "updatedAt")
-     VALUES ($1, $2, $3, 'ACTIVE', now(), now())`,
+     VALUES ($1::uuid, $2::uuid, $3::text, 'ACTIVE', now(), now())`,
     ids.department,
     ids.hospitalActive,
     'Legacy General Medicine',
   );
   await raw(
     `INSERT INTO "DoctorProfile" ("id", "userId", "hospitalId", "displayName", "verificationStatus", "createdAt", "updatedAt")
-     VALUES ($1, $2, $3, $4, 'UNVERIFIED', now(), now())`,
+     VALUES ($1::uuid, $2::uuid, $3::uuid, $4::text, 'UNVERIFIED', now(), now())`,
     ids.doctorProfile,
     ids.memberUser,
     ids.hospitalActive,
@@ -132,7 +132,7 @@ async function insertLegacyFixture(): Promise<void> {
   );
   await raw(
     `INSERT INTO "AuditLog" ("id", "actorUserId", "hospitalId", "action", "resourceType", "resourceId", "correlationId", "outcome", "createdAt")
-     VALUES ($1, $2, $3, $4, $5, $6, $7, 'SUCCESS', now())`,
+     VALUES ($1::uuid, $2::uuid, $3::uuid, $4::text, $5::text, $6::uuid, $7::text, 'SUCCESS', now())`,
     ids.audit,
     ids.adminUser,
     ids.hospitalActive,
@@ -205,7 +205,7 @@ describe('Phase 1 → 2.1 upgrade migration on real PostgreSQL', () => {
     });
 
     const active = await prisma.$queryRawUnsafe<LegacyHospitalRow[]>(
-      `SELECT "id", "name", "slug", "status"::text AS "status", "contactEmail" FROM "Hospital" WHERE "id" = $1`,
+      `SELECT "id", "name", "slug", "status"::text AS "status", "contactEmail" FROM "Hospital" WHERE "id" = $1::uuid`,
       ids.hospitalActive,
     );
     expect(active[0]).toMatchObject({
@@ -217,7 +217,7 @@ describe('Phase 1 → 2.1 upgrade migration on real PostgreSQL', () => {
     });
 
     const onboarding = await prisma.$queryRawUnsafe<Array<{ status: string }>>(
-      `SELECT "status"::text AS "status" FROM "Hospital" WHERE "id" = $1`,
+      `SELECT "status"::text AS "status" FROM "Hospital" WHERE "id" = $1::uuid`,
       ids.hospitalOnboarding,
     );
     expect(onboarding[0]?.status).toBe('ONBOARDING');
@@ -229,7 +229,7 @@ describe('Phase 1 → 2.1 upgrade migration on real PostgreSQL', () => {
               "stateRegion", "postalCode", "country", "website", "registrationReference", "description",
               "onboardingSource", "approvedAt", "approvedById", "statusChangedAt", "statusChangedById",
               "lifecycleVersion"
-       FROM "Hospital" WHERE "id" = $1`,
+       FROM "Hospital" WHERE "id" = $1::uuid`,
       ids.hospitalActive,
     )) as Array<Record<string, unknown>>;
     const row = rows[0] ?? {};
@@ -270,7 +270,7 @@ describe('Phase 1 → 2.1 upgrade migration on real PostgreSQL', () => {
     });
 
     const audit = await prisma.$queryRawUnsafe<Array<Record<string, unknown>>>(
-      `SELECT "action", "previousState", "newState", "reason" FROM "AuditLog" WHERE "id" = $1`,
+      `SELECT "action", "previousState", "newState", "reason" FROM "AuditLog" WHERE "id" = $1::uuid`,
       ids.audit,
     );
     expect(audit[0]).toMatchObject({
@@ -287,7 +287,7 @@ describe('Phase 1 → 2.1 upgrade migration on real PostgreSQL', () => {
        FROM "HospitalMembership" m
        JOIN "Hospital" h ON h."id" = m."hospitalId"
        JOIN "User" u ON u."id" = m."userId"
-       WHERE m."id" = $1`,
+       WHERE m."id" = $1::uuid`,
       ids.membershipDoctor,
     );
     expect(joined[0]).toMatchObject({
