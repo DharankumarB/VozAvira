@@ -131,16 +131,22 @@ test.describe('receptionist & hospital admin journeys', () => {
     await loginViaUi(page, admin.email, admin.password);
     await expect(page).toHaveURL(/\/hospital\/overview/);
     // Sidebar nav labels are hidden on mobile (drawer closed); assert the
-    // visible Doctors stat card in the page content instead.
+    // visible stat card in the page content instead.
     await expect(page.getByRole('heading', { name: /hospital overview/i })).toBeVisible();
-    await expect(page.getByText('Doctors', { exact: true }).last()).toBeVisible();
+    await expect(page.getByText('Active doctors')).toBeVisible();
 
     await page.goto('/hospital/departments');
     const deptName = `E2E Dept ${Date.now()}`;
-    await page.getByLabel(/department name/i).fill(deptName);
+    // Creation happens in a dialog opened from the page action button.
     await page.getByRole('button', { name: /create department/i }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByLabel(/department name/i).fill(deptName);
+    await dialog.getByRole('button', { name: /create department/i }).click();
     await expect(page.getByText('Department created.')).toBeVisible();
-    await expect(page.getByRole('cell', { name: deptName })).toBeVisible();
+    // Find it through the page's own server-side search (viewport- and
+    // pagination-independent listing proof).
+    await page.getByLabel(/search departments/i).fill(deptName);
+    await expect(page.getByText(deptName).first()).toBeVisible();
 
     await page.goto('/hospital/doctors');
     await expect(page.getByText('e2e.doctor.a@vozavira.test')).toBeVisible();

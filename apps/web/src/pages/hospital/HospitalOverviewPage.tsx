@@ -1,9 +1,18 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowRight, Building2, FolderTree, Stethoscope, Users, UserCog } from 'lucide-react';
+import {
+  Archive,
+  ArrowRight,
+  Building2,
+  FolderTree,
+  MailPlus,
+  PauseCircle,
+  Stethoscope,
+  Users,
+} from 'lucide-react';
 import { useAuth } from '@/providers/AuthContext';
-import { fetchHospital } from '@/services/api';
+import { fetchHospital, fetchStaffSummary } from '@/services/api';
 import { Badge, Card, CardHeader, StatCard } from '@/components/ui/Card';
 import { EmptyState, ErrorState, LoadingCards, PageHeader } from '@/components/ui/States';
 import { friendlyErrorMessage } from '@/utils/authErrors';
@@ -26,6 +35,14 @@ export function HospitalOverviewPage() {
   const hospital = useQuery({
     queryKey: ['hospital', hospitalId],
     queryFn: () => fetchHospital(hospitalId as string),
+    enabled: Boolean(hospitalId),
+    retry: false,
+  });
+
+  // Phase 2.2 live aggregates (real counts from the staff/invitation tables).
+  const summary = useQuery({
+    queryKey: ['staff-summary', hospitalId],
+    queryFn: () => fetchStaffSummary(hospitalId as string),
     enabled: Boolean(hospitalId),
     retry: false,
   });
@@ -59,27 +76,76 @@ export function HospitalOverviewPage() {
         />
       ) : (
         <>
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <StatCard
-              label="Doctors"
-              value={String(hospital.data.membershipCounts?.DOCTOR ?? 0)}
-              icon={<Stethoscope className="h-5 w-5" aria-hidden="true" />}
-            />
-            <StatCard
-              label="Receptionists"
-              value={String(hospital.data.membershipCounts?.RECEPTIONIST ?? 0)}
-              icon={<Users className="h-5 w-5" aria-hidden="true" />}
-            />
-            <StatCard
-              label="Hospital admins"
-              value={String(hospital.data.membershipCounts?.HOSPITAL_ADMIN ?? 0)}
-              icon={<UserCog className="h-5 w-5" aria-hidden="true" />}
-            />
-            <StatCard
-              label="Active departments"
-              value={String(hospital.data.departmentCount ?? 0)}
-              icon={<FolderTree className="h-5 w-5" aria-hidden="true" />}
-            />
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            <Link
+              to="/hospital/departments"
+              className="rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+            >
+              <StatCard
+                label="Active departments"
+                value={String(
+                  summary.data?.activeDepartments ?? hospital.data.departmentCount ?? 0,
+                )}
+                icon={<FolderTree className="h-5 w-5" aria-hidden="true" />}
+              />
+            </Link>
+            <Link
+              to="/hospital/departments?status=ARCHIVED"
+              className="rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+            >
+              <StatCard
+                label="Archived departments"
+                value={String(summary.data?.archivedDepartments ?? 0)}
+                icon={<Archive className="h-5 w-5" aria-hidden="true" />}
+              />
+            </Link>
+            <Link
+              to="/hospital/staff?role=DOCTOR&status=ACTIVE"
+              className="rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+            >
+              <StatCard
+                label="Active doctors"
+                value={String(
+                  summary.data?.activeDoctors ?? hospital.data.membershipCounts?.DOCTOR ?? 0,
+                )}
+                icon={<Stethoscope className="h-5 w-5" aria-hidden="true" />}
+              />
+            </Link>
+            <Link
+              to="/hospital/staff?role=RECEPTIONIST&status=ACTIVE"
+              className="rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+            >
+              <StatCard
+                label="Active receptionists"
+                value={String(
+                  summary.data?.activeReceptionists ??
+                    hospital.data.membershipCounts?.RECEPTIONIST ??
+                    0,
+                )}
+                icon={<Users className="h-5 w-5" aria-hidden="true" />}
+              />
+            </Link>
+            <Link
+              to="/hospital/staff?status=SUSPENDED"
+              className="rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+            >
+              <StatCard
+                label="Suspended memberships"
+                value={String(summary.data?.suspendedStaff ?? 0)}
+                icon={<PauseCircle className="h-5 w-5" aria-hidden="true" />}
+              />
+            </Link>
+            <Link
+              to="/hospital/invitations?status=PENDING"
+              className="rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+            >
+              <StatCard
+                label="Pending invitations"
+                value={String(summary.data?.pendingInvitations ?? 0)}
+                hint="Unexpired; not counted as staff"
+                icon={<MailPlus className="h-5 w-5" aria-hidden="true" />}
+              />
+            </Link>
           </div>
 
           <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
@@ -131,9 +197,9 @@ export function HospitalOverviewPage() {
               <CardHeader title="Administration shortcuts" />
               <ul className="space-y-2 px-5 pb-6 pt-4 sm:px-6">
                 {[
-                  { to: '/hospital/doctors', label: 'Manage doctor memberships' },
+                  { to: '/hospital/staff', label: 'Staff directory & lifecycle' },
+                  { to: '/hospital/invitations', label: 'Invite staff (secure links)' },
                   { to: '/hospital/departments', label: 'Manage departments' },
-                  { to: '/hospital/receptionists', label: 'Manage receptionists' },
                   { to: '/hospital/profile', label: 'Edit hospital profile' },
                 ].map((item) => (
                   <li key={item.to}>

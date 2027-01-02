@@ -13,6 +13,8 @@ const envSchema = z.object({
   CORS_ALLOWED_ORIGINS: z.string().default('http://localhost:5173'),
   RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(60_000),
   RATE_LIMIT_MAX: z.coerce.number().int().positive().default(300),
+  STAFF_INVITATION_TTL_HOURS: z.coerce.number().int().min(1).max(8760).default(72),
+  STAFF_INVITATION_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(60),
   FIREBASE_SERVICE_ACCOUNT_PATH: z.string().optional(),
   FIREBASE_PROJECT_ID: z.string().optional(),
   FIREBASE_CLIENT_EMAIL: z.string().optional(),
@@ -27,6 +29,10 @@ export interface AppConfig {
   corsAllowedOrigins: string[];
   rateLimitWindowMs: number;
   rateLimitMax: number;
+  /** Invitation lifetime in milliseconds (server-configured only; default 72h). */
+  staffInvitationTtlMs: number;
+  /** Per-window cap for invitation endpoints (preview/create/accept/rotate/decline). In-memory limiter: see docs/SECURITY.md. */
+  staffInvitationRateLimitMax: number;
   firebase: {
     serviceAccountPath?: string;
     projectId?: string;
@@ -79,6 +85,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     corsAllowedOrigins,
     rateLimitWindowMs: data.RATE_LIMIT_WINDOW_MS,
     rateLimitMax: data.RATE_LIMIT_MAX,
+    staffInvitationTtlMs: data.STAFF_INVITATION_TTL_HOURS * 3_600_000,
+    staffInvitationRateLimitMax: data.STAFF_INVITATION_RATE_LIMIT_MAX,
     firebase: {
       ...(data.FIREBASE_SERVICE_ACCOUNT_PATH
         ? { serviceAccountPath: data.FIREBASE_SERVICE_ACCOUNT_PATH }

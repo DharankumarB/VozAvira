@@ -20,7 +20,10 @@ vi.mock('@/services/api', () => mockApiModule());
 
 function renderGuarded(
   profileOverrides: Parameters<typeof makeProfile>[0],
-  opts: { requireVerified?: boolean } = {},
+  opts: {
+    requireVerified?: boolean;
+    allowInactiveMembershipRoles?: ('DOCTOR' | 'RECEPTIONIST')[];
+  } = {},
 ) {
   mockAuthState.currentUser = fakeAuthUser();
   mockApi.syncProfile.mockResolvedValue(makeProfile(profileOverrides));
@@ -29,7 +32,11 @@ function renderGuarded(
       <Route
         path="/doctor/overview"
         element={
-          <RequireAuth roles={['DOCTOR']} requireVerified={opts.requireVerified ?? true}>
+          <RequireAuth
+            roles={['DOCTOR']}
+            requireVerified={opts.requireVerified ?? true}
+            allowInactiveMembershipRoles={opts.allowInactiveMembershipRoles}
+          >
             <div>DOCTOR HOME</div>
           </RequireAuth>
         }
@@ -97,6 +104,47 @@ describe('RequireAuth route guards (session restoration + role checks)', () => {
   it('rejects a patient from the doctor workspace (403)', async () => {
     renderGuarded({ effectiveRoles: ['PATIENT'] });
     expect(await screen.findByText('FORBIDDEN PAGE')).toBeInTheDocument();
+  });
+
+  it('still rejects a suspended doctor when inactive memberships are not admitted', async () => {
+    renderGuarded({
+      effectiveRoles: ['PATIENT'],
+      memberships: [
+        {
+          id: 'm1',
+          hospitalId: 'h1',
+          hospitalName: 'City General',
+          hospitalSlug: 'city-general',
+          hospitalStatus: 'ACTIVE',
+          role: 'DOCTOR',
+          status: 'SUSPENDED',
+          createdAt: '2027-01-01T00:00:00.000Z',
+        },
+      ],
+    });
+    expect(await screen.findByText('FORBIDDEN PAGE')).toBeInTheDocument();
+  });
+
+  it('admits a suspended doctor to the shell when inactive memberships are allowed (Phase 2.2 restricted state)', async () => {
+    renderGuarded(
+      {
+        effectiveRoles: ['PATIENT'],
+        memberships: [
+          {
+            id: 'm1',
+            hospitalId: 'h1',
+            hospitalName: 'City General',
+            hospitalSlug: 'city-general',
+            hospitalStatus: 'ACTIVE',
+            role: 'DOCTOR',
+            status: 'SUSPENDED',
+            createdAt: '2027-01-01T00:00:00.000Z',
+          },
+        ],
+      },
+      { allowInactiveMembershipRoles: ['DOCTOR'] },
+    );
+    expect(await screen.findByText('DOCTOR HOME')).toBeInTheDocument();
   });
 
   it('gates unverified doctors to email verification', async () => {

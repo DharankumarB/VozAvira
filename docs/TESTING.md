@@ -4,18 +4,18 @@
 
 | Suite                | Location                                  | Engine                          | Tests | Needs external services? |
 | -------------------- | ----------------------------------------- | ------------------------------- | ----- | ------------------------ |
-| Shared contracts     | `packages/shared/tests/*.test.ts` | Vitest                          | 30    | No                       |
-| API unit + integration | `apps/api/tests/unit`, `tests/integration` | Vitest + Supertest (in-memory repo, fake token verifier) | 100 | No |
-| Migration proof      | `apps/api/tests/db/migration.test.ts`     | Vitest + PGlite (embedded PostgreSQL) | 6 | No server needed |
-| Prisma-over-TCP      | `apps/api/tests/db/prisma.integration.test.ts` + `postgresPhase21{Rollback,Upgrade}.test.ts` | Vitest + real Prisma Client against isolated throwaway databases | 25 (4 + 15 + 6) | Yes: `TEST_DATABASE_URL` (fail-closed) |
-| Web component        | `apps/web/src/**/*.test.tsx`              | Vitest + React Testing Library  | 48    | No                       |
-| Web e2e              | `apps/web/tests/e2e/*.spec.ts`            | Playwright (chromium + mobile-chrome projects) | 70 listed | Yes: API + PostgreSQL + Auth emulator |
+| Shared contracts     | `packages/shared/tests/*.test.ts` | Vitest                          | 41    | No                       |
+| API unit + integration | `apps/api/tests/unit`, `tests/integration` | Vitest + Supertest (in-memory repo, fake token verifier) | 120 | No |
+| Migration proof      | `apps/api/tests/db/migration.test.ts`     | Vitest + PGlite (embedded PostgreSQL) | 11 | No server needed |
+| Prisma-over-TCP      | `apps/api/tests/db/prisma.integration.test.ts` + `postgresPhase21{Rollback,Upgrade}.test.ts` + `postgresPhase22{Rollback,Concurrency,Upgrade}.test.ts` | Vitest + real Prisma Client against isolated throwaway databases | 68 (4 + 15 + 6 + 16 + 17 + 10) | Yes: `TEST_DATABASE_URL` (fail-closed) |
+| Web component        | `apps/web/src/**/*.test.tsx`              | Vitest + React Testing Library  | 64    | No                       |
+| Web e2e              | `apps/web/tests/e2e/*.spec.ts`            | Playwright (chromium + mobile-chrome projects) | 104 listed | Yes: API + PostgreSQL + Auth emulator |
 
 Run everything that needs no services:
 
 ```bash
-npm run test            # shared + API + web (178 tests)
-npm run test:db --workspace=@vozavira/api   # +6 migration proofs
+npm run test            # shared + API + web (225 tests)
+npm run test:db --workspace=@vozavira/api   # +11 migration proofs
 ```
 
 ## What each suite proves
@@ -156,6 +156,72 @@ failure-injection tests remain supplementary unit-level evidence.
   suites grew; no Phase 1 assertion was weakened or removed (the only
   changed expectations are two error-code assertions in the new Phase 2.1
   suite documenting that permission checks run before the tenant guard).
+
+## Phase 2.2 additions
+
+- **Shared (41)** — department/membership/invitation state machines,
+  normalizers, token-shape schemas, permission invariants (15 new
+  permissions, hospital-admin only), strict invitee schemas.
+- **API integration (120)** — 20 tests in
+  `tests/integration/staffManagement.test.ts` (16 Phase 2.2 + 4
+  Phase 2.2.1) plus tenancy/health updates: department
+  conflicts/guards, assignment rules, lifecycle gating, invitation
+  lifecycle (fragment-only link shape, digest ≠ raw token persisted,
+  email binding, transactional inviter re-checks, smuggled-role
+  rejection), restricted-workspace denial for suspended/revoked
+  memberships on a pre-existing session token (patient workspace and
+  other hospitals unaffected), raw-token log-capture/redactor
+  assertions, and rollback on injected transactional-audit failure.
+- **PGlite migration proof (11)** — Phase 2.2 block applies all
+  migrations chunk-by-chunk exactly as the PostgreSQL harness splits
+  them, proves the `INACTIVE → ARCHIVED` rename, normalized-name
+  backfill on legacy rows, loud failure on legacy normalized
+  collisions, `pendingKey` uniqueness + CHECK sync, and composite-FK
+  cross-tenant rejection.
+- **Real-PostgreSQL Phase 2.2 suites (CI `database` job, executed
+  green — see `PHASE_2_2_REPORT.md` §3)** —
+  `postgresPhase22Rollback.test.ts` (16): deterministic trigger
+  failures at audit/membership/profile/claim write steps prove every
+  multi-write operation (department create/update/archive, invitation
+  create/rotate/revoke, acceptance provisioning + claim + audit,
+  assignment joins, suspend/reactivate/revoke) leaves zero partial
+  writes. `postgresPhase22Concurrency.test.ts` (17): paired races
+  (double-accept, accept-vs-decline/rotate/revoke/hospital-suspension/
+  inviter-loss/department-archive, dual-role concurrent accepts,
+  duplicate department/invitation creation, archive-vs-assign/invite,
+  double-suspend, suspend-vs-revoke, double-rotate, stale versions,
+  expired-token races) assert exactly one winner and consistent
+  persisted state. `postgresPhase22Upgrade.test.ts` (10): real
+  2.1.2 → 2.2 upgrade preserving legacy users/hospitals/memberships/
+  departments/profiles/applications/events/audits, normalization
+  backfill, enum rename, composite-FK and pendingKey enforcement,
+  loud failure on legacy normalized collisions, zero drift. All
+  create/drop their own throwaway databases and fail closed without
+  `TEST_DATABASE_URL`; they do not execute in the authoring sandbox
+  (no PostgreSQL server or Prisma engines) — CI execution is the proof.
+- **Web RTL (64)** — 11 Phase 2.2 tests (invitation acceptance incl.
+  fragment capture/stripping and no-storage assertions, departments
+  archive blocking, staff suspend gating/admin exclusion), 2
+  `RequireAuth` tests for the inactive-membership workspace admission,
+  and 3 `DoctorOverviewPage` restricted-workspace tests (suspended /
+  revoked minimal display with no profile fetch; active control).
+- **Playwright J1–J21 (`staff-management.spec.ts`, 42 executions)** —
+  department CRUD/archive guard, one-time fragment links (never
+  rendered twice, stripped from URL, single-use), expiry distinct
+  state (fixture aged via direct test-DB update, mirroring
+  global-setup seeding), email mismatch with unconsumed link,
+  unverified-invitee state with unconsumed link (J19, added by the
+  Phase 2.2.2 audit), rotate/revoke kill-old-link, decline,
+  suspend↔reactivate visibility from both admin and staff sides
+  including mid-session suspension on reload (J20, audit-added),
+  permanent revocation, department reassignment with the doctor ≥1
+  rule, archive+restore success end-to-end (J18, audit-added),
+  cross-tenant UI+API isolation, overview counts moving with real
+  activity, and no horizontal overflow on hospital admin pages at
+  375px measured after data load (J21, audit-added — caught a real
+  `sr-only`-in-table-header layout defect, fixed). Listed locally
+  (112 total); executed in CI `e2e` job: **111 passed / 1 skipped /
+  0 failed** (Phase 2.2.2 audit verification run `53300397886`).
 
 ## Honest limitations
 

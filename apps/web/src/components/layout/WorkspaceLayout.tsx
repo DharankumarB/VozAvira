@@ -14,6 +14,7 @@ import {
   LifeBuoy,
   ListOrdered,
   LogOut,
+  MailPlus,
   MailWarning,
   Menu,
   PanelLeftClose,
@@ -73,9 +74,11 @@ const NAV_BY_WORKSPACE: Record<WorkspaceKey, NavItem[]> = {
   hospital: [
     { to: '/hospital/overview', label: 'Overview', icon: Gauge },
     { to: '/hospital/profile', label: 'Hospital Profile', icon: Building2 },
+    { to: '/hospital/staff', label: 'Staff Directory', icon: Users },
     { to: '/hospital/doctors', label: 'Doctors', icon: Stethoscope },
+    { to: '/hospital/receptionists', label: 'Receptionists', icon: UserRound },
     { to: '/hospital/departments', label: 'Departments', icon: FolderTree },
-    { to: '/hospital/receptionists', label: 'Receptionists', icon: Users },
+    { to: '/hospital/invitations', label: 'Staff Invitations', icon: MailPlus },
     { to: '/hospital/appointments', label: 'Appointments', icon: CalendarDays },
     { to: '/hospital/queue', label: 'Queue Management', icon: ListOrdered },
     { to: '/hospital/analytics', label: 'Analytics', icon: BarChart3 },
@@ -396,7 +399,7 @@ export function WorkspaceLayout({
 
         <main
           id="workspace-main"
-          className="mx-auto w-full max-w-shell flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8"
+          className="mx-auto w-full min-w-0 max-w-shell flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8"
         >
           {children}
         </main>

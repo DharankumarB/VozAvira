@@ -29,10 +29,31 @@ export interface ApiMockFns {
   fetchHospital: MockFn;
   updateHospital: MockFn;
   fetchStaff: MockFn;
+  fetchStaffMember: MockFn;
+  fetchStaffSummary: MockFn;
+  fetchOwnMembership: MockFn;
+  assignStaffDepartments: MockFn;
+  suspendStaffMember: MockFn;
+  reactivateStaffMember: MockFn;
+  revokeStaffMember: MockFn;
+  fetchStaffHistory: MockFn;
   provisionMembership: MockFn;
   fetchDepartments: MockFn;
+  fetchDepartment: MockFn;
   createDepartment: MockFn;
   updateDepartment: MockFn;
+  archiveDepartment: MockFn;
+  restoreDepartment: MockFn;
+  fetchDepartmentHistory: MockFn;
+  fetchStaffInvitations: MockFn;
+  createStaffInvitation: MockFn;
+  fetchStaffInvitation: MockFn;
+  rotateStaffInvitation: MockFn;
+  revokeStaffInvitation: MockFn;
+  fetchStaffInvitationHistory: MockFn;
+  previewStaffInvitation: MockFn;
+  acceptStaffInvitation: MockFn;
+  declineStaffInvitation: MockFn;
   fetchDoctorProfile: MockFn;
   updateDoctorProfile: MockFn;
   fetchAdminOverview: MockFn;
@@ -94,10 +115,31 @@ function registry(): MockRegistry {
         fetchHospital: fn(),
         updateHospital: fn(),
         fetchStaff: fn(),
+        fetchStaffMember: fn(),
+        fetchStaffSummary: fn(),
+        fetchOwnMembership: fn(),
+        assignStaffDepartments: fn(),
+        suspendStaffMember: fn(),
+        reactivateStaffMember: fn(),
+        revokeStaffMember: fn(),
+        fetchStaffHistory: fn(),
         provisionMembership: fn(),
         fetchDepartments: fn(),
+        fetchDepartment: fn(),
         createDepartment: fn(),
         updateDepartment: fn(),
+        archiveDepartment: fn(),
+        restoreDepartment: fn(),
+        fetchDepartmentHistory: fn(),
+        fetchStaffInvitations: fn(),
+        createStaffInvitation: fn(),
+        fetchStaffInvitation: fn(),
+        rotateStaffInvitation: fn(),
+        revokeStaffInvitation: fn(),
+        fetchStaffInvitationHistory: fn(),
+        previewStaffInvitation: fn(),
+        acceptStaffInvitation: fn(),
+        declineStaffInvitation: fn(),
         fetchDoctorProfile: fn(),
         updateDoctorProfile: fn(),
         fetchAdminOverview: fn(),
@@ -174,7 +216,7 @@ const emptyStats = {
 export function resetApiMocks(): void {
   for (const fn of Object.values(mockApi)) fn.mockReset();
   mockApi.fetchMyHospitals.mockResolvedValue([]);
-  mockApi.fetchDepartments.mockResolvedValue([]);
+  mockApi.fetchDepartments.mockResolvedValue(emptyList);
   mockApi.fetchMyHospitalApplications.mockResolvedValue(emptyList);
   mockApi.fetchAdminHospitalApplications.mockResolvedValue(emptyList);
   mockApi.fetchAdminHospitalApplicationStats.mockResolvedValue(emptyStats);

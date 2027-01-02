@@ -7,6 +7,7 @@ import {
   MIGRATION_PHASE1,
   MIGRATION_PHASE21,
   MIGRATION_PHASE212,
+  MIGRATION_PHASE22,
   applyMigration,
   createTestDatabase,
   databaseUrlFor,
@@ -178,6 +179,9 @@ describe('Phase 1 → 2.1 upgrade migration on real PostgreSQL', () => {
   it('applies the Phase 2.1 migration over populated Phase 1 data without error', async () => {
     await applyMigration(prisma, MIGRATION_PHASE21);
     await applyMigration(prisma, MIGRATION_PHASE212);
+    // Phase 2.2 migration on top: legacy-data preservation assertions
+    // below must hold through the CURRENT schema (see the drift check).
+    await applyMigration(prisma, MIGRATION_PHASE22);
     const tables = await prisma.$queryRawUnsafe<Array<{ tablename: string }>>(
       `SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename IN
        ('HospitalApplication', 'HospitalApplicationEvent', 'HospitalApplicationRevision', 'HospitalLifecycleEvent')

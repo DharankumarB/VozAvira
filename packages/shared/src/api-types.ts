@@ -9,6 +9,7 @@ import type {
   MembershipStatus,
   OrganizationType,
   PlatformRole,
+  StaffInvitationStatus,
   ThemePreference,
 } from './roles.js';
 import type { ApiErrorBody } from './errors.js';
@@ -251,6 +252,12 @@ export interface HospitalLifecycleEventSummary {
   createdAt: string;
 }
 
+export interface StaffDepartmentRef {
+  id: string;
+  name: string;
+  status: DepartmentStatus;
+}
+
 export interface StaffMemberSummary {
   membershipId: string;
   userId: string;
@@ -259,15 +266,95 @@ export interface StaffMemberSummary {
   role: MembershipRole;
   status: MembershipStatus;
   accountStatus: AccountStatus;
+  /** Phase 2.2 department assignments (belong to THIS membership/hospital). */
+  departments: StaffDepartmentRef[];
+  /** Doctors only; null for other roles. Membership ≠ verification. */
+  verificationStatus: DoctorVerificationStatus | null;
+  lifecycleVersion: number;
+  suspendedAt: string | null;
+  revokedAt: string | null;
   joinedAt: string;
+}
+
+/** Phase 2.2 invitation view. Never carries token material or digests. */
+export interface StaffInvitationSummary {
+  id: string;
+  hospitalId: string;
+  invitedEmail: string;
+  role: MembershipRole;
+  status: StaffInvitationStatus;
+  departmentIds: string[];
+  departments: StaffDepartmentRef[];
+  expiresAt: string;
+  version: number;
+  tokenVersion: number;
+  invitedById: string;
+  acceptedById: string | null;
+  acceptedMembershipId: string | null;
+  acceptedAt: string | null;
+  declinedAt: string | null;
+  revokedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** One-time creation/rotation result: the ONLY response carrying a raw token (as a path fragment). */
+export interface StaffInvitationLinkResult {
+  invitation: StaffInvitationSummary;
+  /** Relative path for the browser, e.g. /staff/invitation#token=… — prepend the app origin. */
+  invitationPath: string;
+}
+
+/** Minimal invitee preview (POST-only; never creates anything). */
+export interface StaffInvitationPreview {
+  hospitalName: string;
+  invitedRole: MembershipRole;
+  departments: Array<{ id: string; name: string }>;
+  expiresAt: string;
+}
+
+export interface AcceptInvitationResult {
+  membershipId: string;
+  hospitalId: string;
+  role: MembershipRole;
+  status: MembershipStatus;
+}
+
+export interface StaffSummaryCounts {
+  activeDepartments: number;
+  archivedDepartments: number;
+  activeDoctors: number;
+  activeReceptionists: number;
+  suspendedStaff: number;
+  pendingInvitations: number;
+}
+
+export interface OwnMembershipSummary {
+  membershipId: string;
+  hospitalId: string;
+  hospitalName: string;
+  role: MembershipRole;
+  status: MembershipStatus;
+  lifecycleVersion: number;
+  departments: StaffDepartmentRef[];
+  /** Doctors only; UNVERIFIED is the honest default, never auto-verified. */
+  verificationStatus: DoctorVerificationStatus | null;
 }
 
 export interface DepartmentSummary {
   id: string;
   hospitalId: string;
   name: string;
+  code: string | null;
   description: string | null;
+  location: string | null;
   status: DepartmentStatus;
+  version: number;
+  createdById: string | null;
+  archivedAt: string | null;
+  archivedById: string | null;
+  /** Assignments held by ACTIVE/SUSPENDED memberships (archive-guard relevant). */
+  staffCount: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -300,6 +387,9 @@ export interface AuditLogSummary {
   resourceId: string | null;
   correlationId: string;
   outcome: 'SUCCESS' | 'FAILURE' | 'DENIED';
+  previousState: string | null;
+  newState: string | null;
+  reason: string | null;
   createdAt: string;
 }
 

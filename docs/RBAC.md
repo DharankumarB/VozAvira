@@ -117,3 +117,45 @@ are platform-only operations (docs/HOSPITAL_LIFECYCLE.md). The only new
 privilege-granting path is approval, which atomically creates the
 applicant’s initial `HOSPITAL_ADMIN` membership — there is still no API to
 register privileged roles directly.
+
+## Phase 2.2 additions (departments, staff, invitations)
+
+Fifteen new permissions, granted **only** to `HOSPITAL_ADMIN` (never
+to `PLATFORM_ADMIN`; the Phase 2.2 hospital routes have no platform
+bypass). Every permission additionally requires an ACTIVE membership
+in the path hospital via the tenant guard — permission alone never
+grants cross-tenant access (see `docs/TENANT_ISOLATION.md`).
+
+| Permission | Surface |
+|---|---|
+| `hospital.departments.create` | create department |
+| `hospital.departments.update` | edit department |
+| `hospital.departments.archive` | archive department |
+| `hospital.departments.restore` | restore department |
+| `hospital.departments.history.read` | department audit history |
+| `hospital.staff.read` | staff directory, detail, counts |
+| `hospital.staff.departments.manage` | replace department assignments |
+| `hospital.staff.suspend` | suspend membership |
+| `hospital.staff.reactivate` | reactivate membership |
+| `hospital.staff.revoke` | revoke membership (permanent in 2.2) |
+| `hospital.staff.history.read` | membership audit history |
+| `hospital.staffInvitations.read` | list/get invitations + history |
+| `hospital.staffInvitations.create` | create invitation (one-time link issued) |
+| `hospital.staffInvitations.rotate` | rotate invitation link |
+| `hospital.staffInvitations.revoke` | revoke invitation |
+
+Notes:
+
+- Permissions resolve from ACTIVE memberships only. Suspension
+  therefore removes staff-data access immediately, server-side; the
+  frontend's suspended/revoked workspace views are display-only
+  restricted states (`docs/MEMBERSHIP_LIFECYCLE.md`).
+- `GET /hospitals/:hospitalId/my-membership` requires no permission —
+  any ACTIVE member may read their own membership record.
+- Invitee endpoints (`POST /staff-invitations/*`) are capability
+  surfaces bound to the caller's verified email, not permission
+  surfaces (`docs/STAFF_INVITATIONS.md`).
+- Still no API grants privileged roles directly: hospital admins
+  arrive via Phase 2.1 approval provisioning or operator paths;
+  doctors/receptionists arrive via invitations or operator
+  provisioning.

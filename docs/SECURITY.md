@@ -101,6 +101,45 @@ authorized (permission + tenant membership) by the API.
   previous/new state, bounded reasons and correlation ids — no passwords,
   tokens, raw payloads, or medical data.
 
+## Phase 2.2 controls (departments, staff, invitations)
+
+- **Invitation tokens are never stored raw.** Only SHA-256 digests are
+  persisted (unique column); raw tokens exist only in memory in the
+  issuing request and in the one-time `/staff/invitation#token=…`
+  fragment returned to the admin. Fragments are not sent to servers or
+  logs, the web page strips the fragment from the URL immediately
+  (`history.replaceState`), nothing is written to web storage, and the
+  invitee API accepts tokens only in POST bodies under strict schemas.
+- **Acceptance is identity-bound, not link-bound alone.** Preview,
+  accept and decline require an authenticated caller with a verified
+  email; acceptance compares the normalized verified email to the
+  invitation's and re-checks, inside the claiming transaction, that
+  the account and hospital are active, the issuing admin is still an
+  ACTIVE `HOSPITAL_ADMIN`, no membership pre-exists, and invited
+  departments are not archived. The claim is bound to the presented
+  digest (`status=PENDING AND tokenDigest=presented`) under a row
+  lock, so rotation/accept/decline races resolve to exactly one
+  terminal state.
+- **Transactional audit scope (precise).** Phase 2.2 sensitive
+  mutations — department create/update/archive/restore, department
+  assignment, membership suspend/reactivate/revoke, invitation
+  create/rotate/revoke/accept/decline — write their audit row in the
+  same database transaction as the change (repository `$transaction`
+  methods). The best-effort `writeAudit` helper is never used for
+  these operations. Audit rows carry ids, states, bounded reasons and
+  correlation ids — never tokens, digests, or clinical payloads.
+- **Tenant integrity at the schema level.** Assignment/invitation join
+  tables enforce composite `(id, hospitalId)` foreign keys, making
+  cross-tenant references impossible in the database itself;
+  department name/code uniqueness is enforced on normalized columns.
+  Duplicate-create races degrade to the stable specific conflict codes
+  (`DEPARTMENT_NAME_CONFLICT`, `DEPARTMENT_CODE_CONFLICT`,
+  `INVITATION_ALREADY_PENDING`), never partial writes.
+- **Rate limiting.** Invitation surfaces sit behind a stricter per-IP
+  limiter (`STAFF_INVITATION_RATE_LIMIT_MAX`, default 60/min,
+  `429 RATE_LIMITED`) in addition to the general limiter. The store is
+  in-memory per process (Phase 2.4); see limitations below.
+
 ## Known limitations / required before real data
 
 - **No independent security audit or penetration test has been performed.**
@@ -110,8 +149,10 @@ authorized (permission + tenant membership) by the API.
   App Check, breach-password protection, MFA for admins) is an operator
   responsibility — see docs/DEPLOYMENT.md checklist. MFA is not yet enforced
   by the application.
-- Account status changes and role revocation are operator actions (DB/CLI)
-  in Phase 1; admin UIs plus step-up authentication are future phases.
+- Global account-status changes and privileged-role grants remain
+  operator actions (DB/CLI). Phase 2.2 adds a hospital-admin UI only
+  for doctor/receptionist membership lifecycle; step-up authentication
+  is a future phase.
 - Tokens are standard Firebase ID tokens (1 h). There is no custom
   server-side session store; revocation relies on Firebase (`TOKEN_REVOKED`
   surfaces when the Admin SDK reports it).

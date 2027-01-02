@@ -8,6 +8,7 @@ import type {
   MembershipStatus,
   OrganizationType,
   PlatformRole,
+  StaffInvitationStatus,
   ThemePreference,
 } from '@vozavira/shared';
 
@@ -79,6 +80,12 @@ export interface MembershipRecord {
   status: MembershipStatus;
   createdAt: Date;
   updatedAt: Date;
+  // Phase 2.2 membership lifecycle metadata.
+  lifecycleVersion: number;
+  suspendedAt: Date | null;
+  suspendedById: string | null;
+  revokedAt: Date | null;
+  revokedById: string | null;
 }
 
 export interface MembershipWithHospital extends MembershipRecord {
@@ -101,10 +108,83 @@ export interface DepartmentRecord {
   id: string;
   hospitalId: string;
   name: string;
+  normalizedName: string;
+  code: string | null;
+  normalizedCode: string | null;
   description: string | null;
+  location: string | null;
   status: DepartmentStatus;
+  version: number;
+  createdById: string | null;
+  archivedById: string | null;
+  archivedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
+}
+
+/** Department plus the count of ACTIVE/SUSPENDED staff assignments. */
+export interface DepartmentRow extends DepartmentRecord {
+  staffCount: number;
+}
+
+export interface StaffDepartmentRefRecord {
+  id: string;
+  name: string;
+  status: DepartmentStatus;
+}
+
+/** Phase 2.2 staff invitation. tokenDigest is the SHA-256 of the raw token;
+ *  the raw token itself never reaches the database or logs. */
+export interface StaffInvitationRecord {
+  id: string;
+  hospitalId: string;
+  invitedEmail: string;
+  normalizedEmail: string;
+  role: MembershipRole;
+  status: StaffInvitationStatus;
+  tokenDigest: Buffer;
+  pendingKey: string | null;
+  tokenVersion: number;
+  version: number;
+  expiresAt: Date;
+  invitedById: string;
+  acceptedById: string | null;
+  acceptedMembershipId: string | null;
+  acceptedAt: Date | null;
+  declinedAt: Date | null;
+  revokedAt: Date | null;
+  revokedById: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface StaffInvitationRow extends StaffInvitationRecord {
+  departments: StaffDepartmentRefRecord[];
+}
+
+export interface MembershipDepartmentRecord {
+  id: string;
+  membershipId: string;
+  departmentId: string;
+  hospitalId: string;
+  createdAt: Date;
+}
+
+export interface InvitationDepartmentRecord {
+  id: string;
+  invitationId: string;
+  departmentId: string;
+  hospitalId: string;
+  createdAt: Date;
+}
+
+export interface StaffCountsRecord {
+  activeDepartments: number;
+  archivedDepartments: number;
+  activeDoctors: number;
+  activeReceptionists: number;
+  suspendedStaff: number;
+  pendingInvitations: number;
 }
 
 export interface AuditLogRecord {
@@ -215,6 +295,10 @@ export interface HospitalLifecycleEventRecord {
 
 export interface StaffRow extends MembershipRecord {
   user: UserRecord;
+  /** Assignments of THIS membership (tenant-safe join). */
+  departments: StaffDepartmentRefRecord[];
+  /** Doctors only; null otherwise. Never implies verification. */
+  verificationStatus: DoctorVerificationStatus | null;
 }
 
 export interface AdminUserRow extends UserRecord {

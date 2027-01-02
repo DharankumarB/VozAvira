@@ -1,18 +1,6 @@
-import type {
-  CreateDepartmentInput,
-  PaginationQuery,
-  ProvisionMembershipInput,
-  UpdateDepartmentInput,
-  UpdateHospitalInput,
-} from '@vozavira/shared';
+import type { ProvisionMembershipInput, UpdateHospitalInput } from '@vozavira/shared';
 import type { VozAviraRepository } from '../repositories/types.js';
-import {
-  offsetFor,
-  paginationMeta,
-  toDepartment,
-  toHospitalSummary,
-  toStaffMember,
-} from './serializers.js';
+import { toHospitalSummary } from './serializers.js';
 import { writeAudit } from './audit.js';
 import { conflict, isUniqueViolation, notFound } from '../utils/errors.js';
 import type { Logger } from '../utils/logger.js';
@@ -71,90 +59,6 @@ export class HospitalService {
     } catch (error) {
       if (isUniqueViolation(error))
         throw conflict('A hospital with the same unique value already exists.');
-      throw error;
-    }
-  }
-
-  async listStaff(
-    actor: AuthenticatedUser,
-    hospitalId: string,
-    page: PaginationQuery,
-    role?: 'DOCTOR' | 'RECEPTIONIST' | 'HOSPITAL_ADMIN',
-  ) {
-    const result = await this.repo.listStaff(hospitalId, {
-      ...(role ? { role } : {}),
-      skip: offsetFor(page.page, page.pageSize),
-      take: page.pageSize,
-    });
-    return {
-      items: result.items.map(toStaffMember),
-      meta: paginationMeta(page.page, page.pageSize, result.total),
-    };
-  }
-
-  async listDepartments(hospitalId: string) {
-    const departments = await this.repo.listDepartments(hospitalId);
-    return departments.map(toDepartment);
-  }
-
-  async createDepartment(
-    actor: AuthenticatedUser,
-    hospitalId: string,
-    input: CreateDepartmentInput,
-    correlationId: string,
-  ) {
-    try {
-      const created = await this.repo.createDepartment({
-        hospitalId,
-        name: input.name,
-        description: input.description ?? null,
-      });
-      await writeAudit(this.repo, this.logger, {
-        actorUserId: actor.userId,
-        hospitalId,
-        action: 'hospital.department.create',
-        resourceType: 'department',
-        resourceId: created.id,
-        correlationId,
-        outcome: 'SUCCESS',
-      });
-      return toDepartment(created);
-    } catch (error) {
-      if (isUniqueViolation(error)) {
-        throw conflict('A department with this name already exists in this hospital.');
-      }
-      throw error;
-    }
-  }
-
-  async updateDepartment(
-    actor: AuthenticatedUser,
-    hospitalId: string,
-    departmentId: string,
-    input: UpdateDepartmentInput,
-    correlationId: string,
-  ) {
-    try {
-      const updated = await this.repo.updateDepartment(hospitalId, departmentId, {
-        ...(input.name !== undefined ? { name: input.name } : {}),
-        ...(input.description !== undefined ? { description: input.description } : {}),
-        ...(input.status !== undefined ? { status: input.status } : {}),
-      });
-      if (!updated) throw notFound('Department was not found in this hospital.');
-      await writeAudit(this.repo, this.logger, {
-        actorUserId: actor.userId,
-        hospitalId,
-        action: 'hospital.department.update',
-        resourceType: 'department',
-        resourceId: updated.id,
-        correlationId,
-        outcome: 'SUCCESS',
-      });
-      return toDepartment(updated);
-    } catch (error) {
-      if (isUniqueViolation(error)) {
-        throw conflict('A department with this name already exists in this hospital.');
-      }
       throw error;
     }
   }

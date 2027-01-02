@@ -193,7 +193,15 @@ describe('tenant isolation (Hospital A vs Hospital B)', () => {
       .set('Authorization', bearer(w.tokens.adminA!))
       .send({ name: 'Cardiology' });
     expect(duplicate.status).toBe(409);
-    expect(duplicate.body.error.code).toBe('CONFLICT');
+    expect(duplicate.body.error.code).toBe('DEPARTMENT_NAME_CONFLICT');
+
+    // Normalized duplicates also conflict (case/whitespace-insensitive).
+    const normalizedDuplicate = await request(w.ctx.app)
+      .post(`/api/v1/hospitals/${w.hospitalA}/departments`)
+      .set('Authorization', bearer(w.tokens.adminA!))
+      .send({ name: '  cardiology ' });
+    expect(normalizedDuplicate.status).toBe(409);
+    expect(normalizedDuplicate.body.error.code).toBe('DEPARTMENT_NAME_CONFLICT');
 
     // Same name in the OTHER hospital is a different tenant namespace — created by B's admin.
     const inB = await request(w.ctx.app)

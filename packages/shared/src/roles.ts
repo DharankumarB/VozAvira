@@ -47,7 +47,13 @@ export const DOCTOR_VERIFICATION_STATUSES = [
 ] as const;
 export type DoctorVerificationStatus = (typeof DOCTOR_VERIFICATION_STATUSES)[number];
 
-export const DEPARTMENT_STATUSES = ['ACTIVE', 'INACTIVE'] as const;
+/**
+ * Phase 2.2 department lifecycle: ACTIVE ⇄ ARCHIVED (non-destructive).
+ * The Phase 1 `INACTIVE` value existed only as a display toggle; the 2.2
+ * migration maps legacy INACTIVE rows to ARCHIVED (no departments are
+ * deleted or merged).
+ */
+export const DEPARTMENT_STATUSES = ['ACTIVE', 'ARCHIVED'] as const;
 export type DepartmentStatus = (typeof DEPARTMENT_STATUSES)[number];
 
 export const THEME_PREFERENCES = ['SYSTEM', 'LIGHT', 'DARK'] as const;
@@ -146,6 +152,87 @@ export function canTransitionHospitalLifecycle(
   to: HospitalLifecycleStatus,
 ): boolean {
   return HOSPITAL_LIFECYCLE_TRANSITIONS[from].includes(to);
+}
+
+export const STAFF_INVITATION_STATUSES = [
+  'PENDING',
+  'ACCEPTED',
+  'DECLINED',
+  'REVOKED',
+  'EXPIRED',
+] as const;
+export type StaffInvitationStatus = (typeof STAFF_INVITATION_STATUSES)[number];
+
+/** Roles a hospital administrator may invite in Phase 2.2. */
+export const INVITABLE_ROLES = ['DOCTOR', 'RECEPTIONIST'] as const;
+export type InvitableRole = (typeof INVITABLE_ROLES)[number];
+
+/**
+ * Invitation state machine (Phase 2.2). Terminal states never reactivate;
+ * re-inviting always creates a new invitation with a new token.
+ */
+export const STAFF_INVITATION_TRANSITIONS: Record<
+  StaffInvitationStatus,
+  readonly StaffInvitationStatus[]
+> = {
+  PENDING: ['ACCEPTED', 'DECLINED', 'REVOKED', 'EXPIRED'],
+  ACCEPTED: [],
+  DECLINED: [],
+  REVOKED: [],
+  EXPIRED: [],
+};
+
+export function canTransitionStaffInvitation(
+  from: StaffInvitationStatus,
+  to: StaffInvitationStatus,
+): boolean {
+  return STAFF_INVITATION_TRANSITIONS[from].includes(to);
+}
+
+/** Membership lifecycle (Phase 2.2): REVOKED is terminal for ordinary workflows. */
+export const MEMBERSHIP_LIFECYCLE_TRANSITIONS: Record<
+  MembershipStatus,
+  readonly MembershipStatus[]
+> = {
+  ACTIVE: ['SUSPENDED', 'REVOKED'],
+  SUSPENDED: ['ACTIVE', 'REVOKED'],
+  REVOKED: [],
+};
+
+export function canTransitionMembership(from: MembershipStatus, to: MembershipStatus): boolean {
+  return MEMBERSHIP_LIFECYCLE_TRANSITIONS[from].includes(to);
+}
+
+/** Department lifecycle (Phase 2.2): ACTIVE ⇄ ARCHIVED, non-destructive. */
+export const DEPARTMENT_LIFECYCLE_TRANSITIONS: Record<
+  DepartmentStatus,
+  readonly DepartmentStatus[]
+> = {
+  ACTIVE: ['ARCHIVED'],
+  ARCHIVED: ['ACTIVE'],
+};
+
+export function canTransitionDepartment(from: DepartmentStatus, to: DepartmentStatus): boolean {
+  return DEPARTMENT_LIFECYCLE_TRANSITIONS[from].includes(to);
+}
+
+/**
+ * Documented normalization policies (Phase 2.2):
+ * - Emails: trim + lowercase ONLY (no provider-specific alias stripping).
+ * - Department names: trim, collapse internal whitespace to one space,
+ *   lowercase — used for uniqueness/search; display name keeps author case.
+ * - Department codes: trim + uppercase.
+ */
+export function normalizeEmail(value: string): string {
+  return value.trim().toLowerCase();
+}
+
+export function normalizeDepartmentName(value: string): string {
+  return value.trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
+export function normalizeDepartmentCode(value: string): string {
+  return value.trim().toUpperCase();
 }
 
 export function isPlatformRole(value: unknown): value is PlatformRole {

@@ -162,3 +162,92 @@ writes are transactional (see docs/SECURITY.md).
 
 The OpenAPI machine-readable spec at `GET /openapi.json` includes the
 Phase 2.1 paths and schemas.
+
+## Phase 2.2 endpoints: departments, staff & invitations
+
+All hospital-scoped routes require an ACTIVE `HOSPITAL_ADMIN`
+membership in the path hospital plus the listed permission (see
+`docs/RBAC.md`); responses use the standard `{ data }` / `{ data, meta }`
+envelope and stable error codes below. Full request/response schemas
+are in the OpenAPI document at `GET /openapi.json`.
+
+### Departments
+
+| Method & path | Permission | Notes |
+|---|---|---|
+| `GET /hospitals/:hospitalId/departments` | `hospital.departments.read.own` | paginated; `search`, `status` (`ACTIVE|ARCHIVED`) |
+| `GET /hospitals/:hospitalId/departments/:departmentId` | `hospital.departments.read.own` | tenant-scoped 404 |
+| `POST /hospitals/:hospitalId/departments` | `hospital.departments.create` | `201`; normalized name/code uniqueness |
+| `PUT /hospitals/:hospitalId/departments/:departmentId` | `hospital.departments.update` | requires `expectedVersion` |
+| `POST /hospitals/:hospitalId/departments/:departmentId/archive` | `hospital.departments.archive` | version-checked; dependency-guarded |
+| `POST /hospitals/:hospitalId/departments/:departmentId/restore` | `hospital.departments.restore` | version-checked |
+| `GET /hospitals/:hospitalId/departments/:departmentId/history` | `hospital.departments.history.read` | audit rows |
+
+### Staff directory & membership lifecycle
+
+| Method & path | Permission | Notes |
+|---|---|---|
+| `GET /hospitals/:hospitalId/staff/summary` | `hospital.staff.read` | overview counts (registered before `/:membershipId`) |
+| `GET /hospitals/:hospitalId/my-membership` | any ACTIVE member | own membership incl. departments/verification |
+| `GET /hospitals/:hospitalId/staff` | `hospital.staff.read` | paginated; `search`, `role`, `status`, `departmentId` |
+| `GET /hospitals/:hospitalId/staff/:membershipId` | `hospital.staff.read` | full record with assignment/lifecycle trails |
+| `PUT /hospitals/:hospitalId/staff/:membershipId/departments` | `hospital.staff.departments.manage` | `{ departmentIds, expectedVersion }`; doctors ≥ 1 |
+| `POST /hospitals/:hospitalId/staff/:membershipId/suspend` | `hospital.staff.suspend` | `{ expectedVersion, reason }` |
+| `POST /hospitals/:hospitalId/staff/:membershipId/reactivate` | `hospital.staff.reactivate` | re-checks account ACTIVE |
+| `POST /hospitals/:hospitalId/staff/:membershipId/revoke` | `hospital.staff.revoke` | permanent in Phase 2.2 |
+| `GET /hospitals/:hospitalId/staff/:membershipId/history` | `hospital.staff.history.read` | audit rows |
+
+### Staff invitations (admin surface)
+
+| Method & path | Permission | Notes |
+|---|---|---|
+| `GET /hospitals/:hospitalId/staff-invitations` | `hospital.staffInvitations.read` | paginated; `search`, `status`; lazy expiry applied |
+| `POST /hospitals/:hospitalId/staff-invitations` | `hospital.staffInvitations.create` | returns `{ invitation, invitationPath }` — raw token appears only here, once |
+| `GET /hospitals/:hospitalId/staff-invitations/:invitationId` | `hospital.staffInvitations.read` | never exposes the digest |
+| `POST /hospitals/:hospitalId/staff-invitations/:invitationId/rotate` | `hospital.staffInvitations.rotate` | new token + fresh TTL; old link dies immediately |
+| `POST /hospitals/:hospitalId/staff-invitations/:invitationId/revoke` | `hospital.staffInvitations.revoke` | `{ expectedVersion, reason }` |
+| `GET /hospitals/:hospitalId/staff-invitations/:invitationId/history` | `hospital.staffInvitations.read` | audit rows |
+
+### Staff invitations (invitee surface)
+
+Authenticated + verified email required; the token is accepted **only**
+in the POST body (strict schemas reject it anywhere else):
+
+| Method & path | Notes |
+|---|---|
+| `POST /staff-invitations/preview` | `{ token }` → hospital name, role, departments, expiry |
+| `POST /staff-invitations/accept` | `{ token }` → `{ membershipId, hospitalId, role, status }`; bound to verified email |
+| `POST /staff-invitations/decline` | `{ token }` → terminal DECLINED |
+
+All invitation surfaces additionally sit behind the stricter
+per-IP invitation rate limiter (`429 RATE_LIMITED`).
+
+### Phase 2.2 error codes
+
+| Code | HTTP | Meaning |
+|---|---|---|
+| `DEPARTMENT_NOT_FOUND` | 404 | Department missing in this hospital |
+| `DEPARTMENT_NAME_CONFLICT` | 409 | Normalized department name already exists in this hospital |
+| `DEPARTMENT_CODE_CONFLICT` | 409 | Normalized department code already exists in this hospital |
+| `DEPARTMENT_VERSION_CONFLICT` | 409 | Stale `expectedVersion` (optimistic concurrency) |
+| `DEPARTMENT_INVALID_TRANSITION` | 409 | Archive/restore attempted from the wrong status |
+| `DEPARTMENT_ARCHIVED` | 409 | Archived department edited or assigned to |
+| `DEPARTMENT_IN_USE` | 409 | Archive blocked by live assignments/pending invitations (counts in message) |
+| `MEMBERSHIP_NOT_FOUND` | 404 | Staff membership missing in this hospital |
+| `MEMBERSHIP_VERSION_CONFLICT` | 409 | Stale `expectedVersion` |
+| `INVALID_MEMBERSHIP_TRANSITION` | 409 | Lifecycle state machine forbids the transition |
+| `MEMBERSHIP_REVOKED` | 409 | Membership (or re-invitation target) is revoked; permanent in 2.2 |
+| `MEMBERSHIP_INACTIVE` | 403 | Caller's membership in this hospital is not ACTIVE |
+| `STAFF_ROLE_NOT_MANAGEABLE` | 403 | Administrator (or own) membership targeted via staff management |
+| `CROSS_TENANT_ASSIGNMENT` | 409 | Department id belongs to another hospital |
+| `INVITATION_NOT_FOUND` | 404 | Invitation missing in this hospital (admin surface) |
+| `INVITATION_INVALID` | 404 | Unknown, revoked, consumed or superseded token (invitee surface) |
+| `INVITATION_EXPIRED` | 409 | Invitation TTL elapsed |
+| `INVITATION_NOT_PENDING` | 409 | Invitation already in a terminal state |
+| `INVITATION_VERSION_CONFLICT` | 409 | Stale `expectedVersion` |
+| `INVITATION_EMAIL_MISMATCH` | 403 | Verified email ≠ invited email; invitation untouched |
+| `INVITATION_ALREADY_PENDING` | 409 | Unexpired PENDING invitation exists for email+role |
+| `INVITING_ADMIN_INELIGIBLE` | 409 | Issuing admin no longer an ACTIVE hospital admin at acceptance |
+
+The OpenAPI machine-readable spec at `GET /openapi.json` includes the
+Phase 2.2 paths and schemas.

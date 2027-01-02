@@ -8,6 +8,7 @@ import {
   MIGRATION_PHASE1,
   MIGRATION_PHASE21,
   MIGRATION_PHASE212,
+  MIGRATION_PHASE22,
   applyMigration,
   clearInjectedFailure,
   createTestDatabase,
@@ -137,6 +138,10 @@ beforeAll(async () => {
   await applyMigration(prisma, MIGRATION_PHASE1);
   await applyMigration(prisma, MIGRATION_PHASE21);
   await applyMigration(prisma, MIGRATION_PHASE212);
+  // Phase 2.2: the generated client now expects the 2.2 columns
+  // (e.g. HospitalMembership.lifecycleVersion); apply the migration so
+  // this suite runs against the current schema like every other suite.
+  await applyMigration(prisma, MIGRATION_PHASE22);
   service = new HospitalLifecycleService(
     new PrismaVozAviraRepository(prisma),
     createLogger('silent'),

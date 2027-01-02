@@ -1,5 +1,19 @@
 import type {
+  AcceptInvitationResult,
   AdminHospitalApplicationDetail,
+  AssignDepartmentsInput,
+  CreateDepartmentInput,
+  CreateStaffInvitationInput,
+  DepartmentArchiveInput,
+  DepartmentRestoreInput,
+  MembershipTransitionInput,
+  OwnMembershipSummary,
+  RevokeStaffInvitationInput,
+  RotateStaffInvitationInput,
+  StaffInvitationLinkResult,
+  StaffInvitationPreview,
+  StaffInvitationSummary,
+  StaffSummaryCounts,
   AdminUserSummary,
   ApproveApplicationResult,
   AuditLogSummary,
@@ -27,7 +41,7 @@ import type {
   UserPreferences,
   WithdrawHospitalApplicationInput,
 } from '@vozavira/shared';
-import { apiGet, apiGetList, apiPatch, apiPost } from './apiClient';
+import { apiGet, apiGetList, apiPatch, apiPost, apiPut } from './apiClient';
 
 /**
  * Domain API services. Every function maps to a real backend endpoint
@@ -79,10 +93,78 @@ export function fetchStaff(
   params: {
     page?: number;
     pageSize?: number;
+    search?: string;
     role?: 'DOCTOR' | 'RECEPTIONIST' | 'HOSPITAL_ADMIN';
+    status?: 'ACTIVE' | 'SUSPENDED' | 'REVOKED';
+    departmentId?: string;
   } = {},
 ) {
   return apiGetList<StaffMemberSummary>(`/hospitals/${hospitalId}/staff`, { query: params });
+}
+
+export function fetchStaffMember(
+  hospitalId: string,
+  membershipId: string,
+): Promise<StaffMemberSummary> {
+  return apiGet<StaffMemberSummary>(`/hospitals/${hospitalId}/staff/${membershipId}`);
+}
+
+export function fetchStaffSummary(hospitalId: string): Promise<StaffSummaryCounts> {
+  return apiGet<StaffSummaryCounts>(`/hospitals/${hospitalId}/staff/summary`);
+}
+
+export function fetchOwnMembership(hospitalId: string): Promise<OwnMembershipSummary> {
+  return apiGet<OwnMembershipSummary>(`/hospitals/${hospitalId}/my-membership`);
+}
+
+export function assignStaffDepartments(
+  hospitalId: string,
+  membershipId: string,
+  input: AssignDepartmentsInput,
+): Promise<StaffMemberSummary> {
+  return apiPut<StaffMemberSummary>(
+    `/hospitals/${hospitalId}/staff/${membershipId}/departments`,
+    input,
+  );
+}
+
+export function suspendStaffMember(
+  hospitalId: string,
+  membershipId: string,
+  input: MembershipTransitionInput,
+): Promise<StaffMemberSummary> {
+  return apiPost<StaffMemberSummary>(
+    `/hospitals/${hospitalId}/staff/${membershipId}/suspend`,
+    input,
+  );
+}
+
+export function reactivateStaffMember(
+  hospitalId: string,
+  membershipId: string,
+  input: MembershipTransitionInput,
+): Promise<StaffMemberSummary> {
+  return apiPost<StaffMemberSummary>(
+    `/hospitals/${hospitalId}/staff/${membershipId}/reactivate`,
+    input,
+  );
+}
+
+export function revokeStaffMember(
+  hospitalId: string,
+  membershipId: string,
+  input: MembershipTransitionInput,
+): Promise<StaffMemberSummary> {
+  return apiPost<StaffMemberSummary>(
+    `/hospitals/${hospitalId}/staff/${membershipId}/revoke`,
+    input,
+  );
+}
+
+export function fetchStaffHistory(hospitalId: string, membershipId: string, page = 1) {
+  return apiGetList<AuditLogSummary>(`/hospitals/${hospitalId}/staff/${membershipId}/history`, {
+    query: { page, pageSize: 20 },
+  });
 }
 
 export function provisionMembership(
@@ -92,13 +174,30 @@ export function provisionMembership(
   return apiPost<StaffMemberSummary>(`/hospitals/${hospitalId}/memberships`, input);
 }
 
-export function fetchDepartments(hospitalId: string): Promise<DepartmentSummary[]> {
-  return apiGet<DepartmentSummary[]>(`/hospitals/${hospitalId}/departments`);
+export function fetchDepartments(
+  hospitalId: string,
+  params: {
+    page?: number;
+    pageSize?: number;
+    search?: string;
+    status?: 'ACTIVE' | 'ARCHIVED';
+  } = {},
+) {
+  return apiGetList<DepartmentSummary>(`/hospitals/${hospitalId}/departments`, {
+    query: params,
+  });
+}
+
+export function fetchDepartment(
+  hospitalId: string,
+  departmentId: string,
+): Promise<DepartmentSummary> {
+  return apiGet<DepartmentSummary>(`/hospitals/${hospitalId}/departments/${departmentId}`);
 }
 
 export function createDepartment(
   hospitalId: string,
-  input: { name: string; description?: string | null },
+  input: CreateDepartmentInput,
 ): Promise<DepartmentSummary> {
   return apiPost<DepartmentSummary>(`/hospitals/${hospitalId}/departments`, input);
 }
@@ -109,6 +208,35 @@ export function updateDepartment(
   input: UpdateDepartmentInput,
 ): Promise<DepartmentSummary> {
   return apiPatch<DepartmentSummary>(`/hospitals/${hospitalId}/departments/${departmentId}`, input);
+}
+
+export function archiveDepartment(
+  hospitalId: string,
+  departmentId: string,
+  input: DepartmentArchiveInput,
+): Promise<DepartmentSummary> {
+  return apiPost<DepartmentSummary>(
+    `/hospitals/${hospitalId}/departments/${departmentId}/archive`,
+    input,
+  );
+}
+
+export function restoreDepartment(
+  hospitalId: string,
+  departmentId: string,
+  input: DepartmentRestoreInput,
+): Promise<DepartmentSummary> {
+  return apiPost<DepartmentSummary>(
+    `/hospitals/${hospitalId}/departments/${departmentId}/restore`,
+    input,
+  );
+}
+
+export function fetchDepartmentHistory(hospitalId: string, departmentId: string, page = 1) {
+  return apiGetList<AuditLogSummary>(
+    `/hospitals/${hospitalId}/departments/${departmentId}/history`,
+    { query: { page, pageSize: 20 } },
+  );
 }
 
 export function fetchDoctorProfile(hospitalId: string): Promise<DoctorProfileSummary> {
@@ -298,4 +426,81 @@ export function fetchAdminAuditLogs(
 
 export function fetchSystemHealth(): Promise<SystemHealth> {
   return apiGet<SystemHealth>('/admin/system-health');
+}
+
+// --- Phase 2.2: secure staff invitations ---
+
+export function fetchStaffInvitations(
+  hospitalId: string,
+  params: {
+    page?: number;
+    pageSize?: number;
+    status?: 'PENDING' | 'ACCEPTED' | 'DECLINED' | 'REVOKED' | 'EXPIRED';
+    search?: string;
+  } = {},
+) {
+  return apiGetList<StaffInvitationSummary>(`/hospitals/${hospitalId}/staff-invitations`, {
+    query: params,
+  });
+}
+
+export function createStaffInvitation(
+  hospitalId: string,
+  input: CreateStaffInvitationInput,
+): Promise<StaffInvitationLinkResult> {
+  return apiPost<StaffInvitationLinkResult>(`/hospitals/${hospitalId}/staff-invitations`, input);
+}
+
+export function fetchStaffInvitation(
+  hospitalId: string,
+  invitationId: string,
+): Promise<StaffInvitationSummary> {
+  return apiGet<StaffInvitationSummary>(
+    `/hospitals/${hospitalId}/staff-invitations/${invitationId}`,
+  );
+}
+
+export function rotateStaffInvitation(
+  hospitalId: string,
+  invitationId: string,
+  input: RotateStaffInvitationInput,
+): Promise<StaffInvitationLinkResult> {
+  return apiPost<StaffInvitationLinkResult>(
+    `/hospitals/${hospitalId}/staff-invitations/${invitationId}/rotate`,
+    input,
+  );
+}
+
+export function revokeStaffInvitation(
+  hospitalId: string,
+  invitationId: string,
+  input: RevokeStaffInvitationInput,
+): Promise<StaffInvitationSummary> {
+  return apiPost<StaffInvitationSummary>(
+    `/hospitals/${hospitalId}/staff-invitations/${invitationId}/revoke`,
+    input,
+  );
+}
+
+export function fetchStaffInvitationHistory(hospitalId: string, invitationId: string, page = 1) {
+  return apiGetList<AuditLogSummary>(
+    `/hospitals/${hospitalId}/staff-invitations/${invitationId}/history`,
+    { query: { page, pageSize: 20 } },
+  );
+}
+
+/**
+ * Invitee surface. Tokens travel only in POST bodies — never query params —
+ * and are kept in page memory by the caller (never web storage).
+ */
+export function previewStaffInvitation(token: string): Promise<StaffInvitationPreview> {
+  return apiPost<StaffInvitationPreview>('/staff-invitations/preview', { token });
+}
+
+export function acceptStaffInvitation(token: string): Promise<AcceptInvitationResult> {
+  return apiPost<AcceptInvitationResult>('/staff-invitations/accept', { token });
+}
+
+export function declineStaffInvitation(token: string): Promise<{ status: 'DECLINED' }> {
+  return apiPost<{ status: 'DECLINED' }>('/staff-invitations/decline', { token });
 }

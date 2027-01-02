@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, screen } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
   fakeAuthUser,
@@ -40,14 +40,16 @@ describe('ProfilePage', () => {
 
   it('loads the authenticated profile into the form', async () => {
     renderWithProviders(<ProfilePage />);
-    expect(await screen.findByLabelText(/full name/i)).toHaveValue('Pat Example');
-    expect(screen.getByLabelText(/email address/i)).toHaveValue('pat@test.io');
+    const nameInput = await screen.findByLabelText(/full name/i);
+    await waitFor(() => expect(nameInput).toHaveValue('Pat Example'));
+    await waitFor(() => expect(screen.getByLabelText(/email address/i)).toHaveValue('pat@test.io'));
   });
 
   it('persists edits through the API and confirms the save', async () => {
     const user = userEvent.setup();
     renderWithProviders(<ProfilePage />);
     const nameInput = await screen.findByLabelText(/full name/i);
+    await waitFor(() => expect(nameInput).not.toBeDisabled());
     await user.clear(nameInput);
     await user.type(nameInput, 'Pat Renamed');
     await user.type(screen.getByLabelText(/phone number/i), '+91 90000 11111');
@@ -61,7 +63,9 @@ describe('ProfilePage', () => {
   it('rejects invalid phone numbers client-side without calling the API', async () => {
     const user = userEvent.setup();
     renderWithProviders(<ProfilePage />);
-    await user.type(await screen.findByLabelText(/phone number/i), 'call-me');
+    const phoneInput = await screen.findByLabelText(/phone number/i);
+    await waitFor(() => expect(phoneInput).not.toBeDisabled());
+    await user.type(phoneInput, 'call-me');
     await user.click(screen.getByRole('button', { name: /save changes/i }));
     expect(await screen.findByText(/enter a valid phone number/i)).toBeInTheDocument();
     expect(mockApi.updateProfile).not.toHaveBeenCalled();
@@ -101,6 +105,7 @@ describe('ProfilePage', () => {
     );
     renderWithProviders(<ProfilePage />);
     const nameInput = await screen.findByLabelText(/full name/i);
+    await waitFor(() => expect(nameInput).not.toBeDisabled());
     await user.clear(nameInput);
     await user.type(nameInput, 'Changed Name');
     await user.click(screen.getByRole('button', { name: /save changes/i }));

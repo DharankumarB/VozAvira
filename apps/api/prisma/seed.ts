@@ -1,4 +1,5 @@
 import { PrismaClient } from '@prisma/client';
+import { normalizeDepartmentName } from '@vozavira/shared';
 
 /**
  * Synthetic DEVELOPMENT seed only.
@@ -127,15 +128,27 @@ async function main(): Promise<void> {
       }
     }
 
+    // Phase 2.2: uniqueness is on the NORMALIZED name (the old
+    // hospitalId+name unique was removed); normalizedName is required.
     for (const dept of [
       { hospitalId: hospitalA.id, name: 'General Medicine (seed)' },
       { hospitalId: hospitalA.id, name: 'Pediatrics (seed)' },
       { hospitalId: hospitalB.id, name: 'Cardiology (seed)' },
     ]) {
       await prisma.department.upsert({
-        where: { hospitalId_name: { hospitalId: dept.hospitalId, name: dept.name } },
+        where: {
+          hospitalId_normalizedName: {
+            hospitalId: dept.hospitalId,
+            normalizedName: normalizeDepartmentName(dept.name),
+          },
+        },
         update: {},
-        create: { ...dept, status: 'ACTIVE' },
+        create: {
+          hospitalId: dept.hospitalId,
+          name: dept.name,
+          normalizedName: normalizeDepartmentName(dept.name),
+          status: 'ACTIVE',
+        },
       });
     }
 

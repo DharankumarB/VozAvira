@@ -18,11 +18,19 @@ export function RequireAuth({
   roles,
   requireVerified = false,
   allowDisabled = false,
+  allowInactiveMembershipRoles,
 }: {
   children: ReactNode;
   roles?: AppRole[] | undefined;
   requireVerified?: boolean | undefined;
   allowDisabled?: boolean | undefined;
+  /**
+   * Phase 2.2: roles whose SUSPENDED/REVOKED memberships may still enter
+   * the workspace shell so the pages can render the explicit restricted
+   * state. The API still rejects every data call (MEMBERSHIP_INACTIVE);
+   * this guard remains a UX layer only.
+   */
+  allowInactiveMembershipRoles?: readonly ('DOCTOR' | 'RECEPTIONIST')[] | undefined;
 }) {
   const { status, profile, error, signOut } = useAuth();
   const location = useLocation();
@@ -68,7 +76,13 @@ export function RequireAuth({
   }
 
   if (roles && roles.length > 0 && !roles.some((role) => hasEffectiveRole(profile, role))) {
-    return <Navigate to="/403" replace />;
+    const hasInactiveMembership =
+      allowInactiveMembershipRoles?.some((role) =>
+        profile.memberships.some((m) => m.role === role),
+      ) ?? false;
+    if (!hasInactiveMembership) {
+      return <Navigate to="/403" replace />;
+    }
   }
 
   return <>{children}</>;

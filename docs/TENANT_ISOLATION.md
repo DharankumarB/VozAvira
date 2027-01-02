@@ -79,3 +79,36 @@ re-enforced server-side; hiding UI is never the control. Tests cover
 cross-tenant reads, suspended/revoked memberships, suspended/disabled
 denials, credential-stale sessions (restriction applies without re-login),
 and platform write-denial on restricted hospitals.
+
+## Phase 2.2 surfaces (departments, staff, invitations)
+
+- Every hospital-scoped Phase 2.2 route
+  (`/hospitals/:hospitalId/departments…`, `…/staff…`,
+  `…/staff-invitations…`) resolves the caller's membership in the
+  path hospital and requires role `HOSPITAL_ADMIN` with ACTIVE status
+  plus the route permission. There is **no platform-admin bypass** on
+  these routes.
+- All repository queries filter by `hospitalId`; foreign ids answer
+  with tenant-scoped 404s or guard denials without leaking the other
+  tenant's records (journey J15 covers departments and staff counts
+  from hospital B against hospital A).
+- `MembershipDepartment` and `InvitationDepartment` join rows carry
+  `hospitalId` and composite foreign keys to
+  `(Department.id, hospitalId)` and `(HospitalMembership|HospitalStaffInvitation.id, hospitalId)`,
+  so a cross-tenant assignment/invitation row cannot be inserted even
+  by buggy or malicious application code paths.
+- The invitee surface (`POST /staff-invitations/preview|accept|decline`)
+  is the one deliberate exception to path-tenancy: it has no hospital
+  in the path and looks the invitation up by unique token digest. It
+  requires an authenticated account with a verified email; preview
+  returns only hospital name, invited role, department names and
+  expiry; accept binds to the invited normalized email and creates
+  the membership only in the invitation's hospital after re-checks
+  (inviter eligibility, account/hospital status, archived
+  departments). The token is a capability only together with control
+  of the invited mailbox identity.
+- Frontend guards admitting suspended/revoked doctors/receptionists
+  into their workspace shells (`allowInactiveMembershipRoles`) change
+  display only: permission resolution uses ACTIVE memberships, so the
+  API denies their data calls (`MEMBERSHIP_INACTIVE`/generic
+  `FORBIDDEN`). See `docs/MEMBERSHIP_LIFECYCLE.md`.

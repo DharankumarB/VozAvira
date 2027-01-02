@@ -70,6 +70,39 @@ export function friendlyErrorMessage(error: unknown): string {
       return 'No eligible active hospital administrator exists, so this organization cannot be reactivated.';
     case 'ACCOUNT_INACTIVE':
       return 'The applicant account is not active and cannot receive an administrator membership.';
+    case 'DEPARTMENT_NAME_CONFLICT':
+      return 'A department with this name already exists in this hospital.';
+    case 'DEPARTMENT_CODE_CONFLICT':
+      return 'A department with this code already exists in this hospital.';
+    case 'DEPARTMENT_VERSION_CONFLICT':
+    case 'MEMBERSHIP_VERSION_CONFLICT':
+    case 'INVITATION_VERSION_CONFLICT':
+      return 'This record changed since you loaded it. Reload and try again.';
+    case 'DEPARTMENT_INVALID_TRANSITION':
+    case 'DEPARTMENT_ARCHIVED':
+    case 'INVALID_MEMBERSHIP_TRANSITION':
+    case 'INVITATION_NOT_PENDING':
+      return 'That action is not available in the current state. Reload and try again.';
+    case 'MEMBERSHIP_REVOKED':
+      return 'This membership has been revoked and cannot be changed or restored through invitations.';
+    case 'STAFF_ROLE_NOT_MANAGEABLE':
+      return 'Hospital administrator memberships cannot be modified through staff management.';
+    case 'CROSS_TENANT_ASSIGNMENT':
+      return 'One or more departments do not belong to this hospital.';
+    case 'INVITATION_EXPIRED':
+      return 'This invitation has expired. Ask a hospital administrator for a new invitation.';
+    case 'INVITATION_INVALID':
+      return 'This invitation link is invalid or has already been used.';
+    case 'INVITATION_EMAIL_MISMATCH':
+      return 'This invitation was issued for a different email address. Sign in with the invited account.';
+    case 'INVITATION_ALREADY_PENDING':
+      return 'An unexpired invitation for this email and role is already pending. Rotate or revoke it instead.';
+    case 'MEMBERSHIP_ALREADY_EXISTS':
+      return 'This person already has a membership in this hospital.';
+    case 'INVITING_ADMIN_INELIGIBLE':
+      return 'The administrator who issued this invitation is no longer eligible. Ask a current hospital administrator for a new invitation.';
+    case 'EMAIL_VERIFICATION_REQUIRED':
+      return 'Please verify your email address to continue.';
     default:
       return message && message.length < 200 ? message : 'Something went wrong. Please try again.';
   }
