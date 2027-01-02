@@ -410,6 +410,9 @@ test.describe('Phase 2.2 — staff invitations', () => {
     const newLink = await page.getByLabel('Invitation link', { exact: true }).inputValue();
     expect(newLink).toContain('#token=');
 
+    // The rotated-link dialog is modal (account menu unreachable behind
+    // it); reload like J5 does after capturing the link, then sign out.
+    await page.reload();
     await signOutViaUi(page);
     await loginAs(page, email);
     await page.goto(invitation.invitationPath);
