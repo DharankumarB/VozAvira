@@ -48,11 +48,18 @@ shutdown) is preserved and still covered by CI e2e.
 ### `apps/api/vercel.json` (committed)
 
 * `framework: "express"`, function `index.ts` on `nodejs22.x`.
-* `installCommand`: `cd ../.. && npm ci` (workspace root — the monorepo
-  install must happen at the root so `@vozavira/shared` resolves).
-* `buildCommand`: builds `@vozavira/shared`, runs `prisma generate` (with
-  placeholder DATABASE_URL fallbacks so generate never needs a reachable DB),
-  then `tsc` for the API (build-time typecheck of the whole graph).
+* `installCommand`: `cd ../.. && npm ci --include=dev` (workspace root — the
+  monorepo install must happen at the root so `@vozavira/shared` resolves;
+  `--include=dev` is load-bearing: `prisma`/`typescript`/`vite` are
+  devDependencies, and a production-mode install must still provide them —
+  D0.1 audit finding).
+* `buildCommand`: builds `@vozavira/shared`, then runs `prisma generate`
+  (with placeholder DATABASE_URL fallbacks so generate never needs a
+  reachable DB). It deliberately does **not** run the API `tsc` build:
+  `@vercel/node` transpiles the TypeScript entry graph itself, and emitting
+  `dist/server.js` (a listen-based entry) could shadow `index.ts` during
+  entry detection. Type safety is gated by CI's typecheck job instead.
+  `package.json` `main` is `./index.ts` for the same reason.
 * `regions: ["bom1"]` (Mumbai; co-locate the Neon compute in the same AWS
   region family — `ap-south-1` — when provisioning in D1).
 * Security headers on all responses (defence in depth; the app also sets
@@ -60,10 +67,13 @@ shutdown) is preserved and still covered by CI e2e.
   to the one function. No `maxDuration` override: Fluid compute defaults
   (300s) far exceed any current request; every endpoint is a short
   request/response — no streaming, SSE, or background jobs exist.
-* Unverified until first real deploy (D2): exact `framework` slug acceptance
-  in the dashboard/API and function bundling of the workspace symlink. If the
-  slug is rejected, removing the `framework` key falls back to entry-file
-  detection, which is the documented zero-config path.
+* The `framework: "express"` slug is confirmed valid (official vercel.json
+  reference lists it). Entry detection selects the first of
+  `app|index|server.{js,cjs,mjs,ts,cts,mts}` (root or `src/`) that imports
+  `express` — `index.ts` therefore carries an express type import (erased
+  at runtime) in addition to the explicit `functions` pin. Still unverified
+  until the first real deploy (D3): function bundling of the workspace
+  symlink and cold-start behaviour.
 
 ## Frontend: static SPA
 
@@ -108,11 +118,28 @@ dist`, install/build commands mirroring the backend (root install,
 | Environment variables | `VITE_FIREBASE_*` (public staging config), `VITE_API_BASE_URL=https://<backend-origin>/api/v1`. Never any server secret (guarded by test). |
 
 Both projects: attach to the same Git repo/branch rules; enable Vercel's
-automatic deployment **only** when the gated phases approve it (D0 verified
-no GitHub→Vercel integration exists today). Preview deployments get their own
+automatic deployment **only** when the gated phases approve it (D0/D0.1
+verified no GitHub→Vercel integration exists today: no PR check, no
+deployments, no environments on this repo). Preview deployments get their own
 origins — see the preview/CORS/Firebase-domain analysis in
 `DEPLOYMENT_SECURITY.md` before enabling them for environments that must
 actually sign in.
+
+## Release pipeline & staging gate (D0.1)
+
+Vercel does **not** wait for GitHub Actions. Recommended posture (full
+procedure in `RELEASE_RUNBOOK.md`): leave Git auto-deploy **off**; after (1)
+merge with all 7 CI gates green on the exact SHA, (2) controlled migration
+via the direct DB URL, promote/deploy that exact commit on the backend,
+verify `/health` + `/ready`, then deploy the frontend and smoke-test.
+Post-merge CI on `main` is verification, not a trigger — if it fails after a
+manual promotion, roll back per the runbook. Deploy hooks/automation are a
+later phase (D6); nothing is wired today.
+
+**Staging access gate:** do not expose a public staging deployment until the
+D2 access-control decision is recorded (see `DEPLOYMENT_SECURITY.md`):
+frontend Standard Protection (all plans, Vercel Authentication) plus an
+explicit backend-exposure decision. No paid service is assumed.
 
 ## What did NOT change
 

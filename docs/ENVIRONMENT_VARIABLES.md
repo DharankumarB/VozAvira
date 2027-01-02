@@ -43,6 +43,7 @@ auth verifier on protected routes; production refuses to start).
 | `VITE_FIREBASE_APP_ID` | yes² | placeholder | Public identifier. |
 | `VITE_FIREBASE_AUTH_EMULATOR_URL` | no — local/CI only | unset | Never set in deployed builds. |
 | `VITE_API_PROXY_TARGET` | no — local dev only | `http://localhost:4000` | Read by `vite.config.ts` dev server only; irrelevant on Vercel. |
+| `VITE_PUBLIC_APP_ORIGIN` | **yes for stable staging/production** | unset (current origin) | Trusted frontend origin pinned into generated invitation links (D0.1 §7). Origin only (scheme+host[+port]); malformed values are ignored. Set per environment; never hard-code a production URL in source. |
 
 ² `isFirebaseConfigured` requires API key, auth domain, project id, app id to
 be non-empty and non-placeholder; otherwise the UI shows a configuration

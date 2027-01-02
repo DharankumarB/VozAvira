@@ -27,8 +27,36 @@ describe('frontend vercel.json', () => {
     headers?: Array<{ source: string; headers: Array<{ key: string; value: string }> }>;
   };
 
-  it('falls back to index.html for SPA routes', () => {
-    expect(config.rewrites).toContainEqual({ source: '/(.*)', destination: '/index.html' });
+  it('falls back to index.html for SPA routes but never for missing assets (D0.1)', () => {
+    expect(config.rewrites).toHaveLength(1);
+    expect(config.rewrites?.[0]?.destination).toBe('/index.html');
+    const source = config.rewrites?.[0]?.source ?? '';
+    expect(source).toContain('(?!assets/|icons/|');
+    const matcher = new RegExp(`^${source}$`);
+    for (const route of ['/', '/login', '/hospital/staff/abc123', '/staff/invitation']) {
+      expect(matcher.test(route), route).toBe(true);
+    }
+    for (const assetPath of [
+      '/assets/index-AbC123.js',
+      '/assets/missing-old-chunk.js',
+      '/icons/icon-192.png',
+      '/favicon.ico',
+      '/site.webmanifest',
+    ]) {
+      expect(matcher.test(assetPath), assetPath).toBe(false);
+    }
+  });
+
+  it('installs devDependencies (vite/typescript are build-time devDeps)', () => {
+    const raw = JSON.parse(webVercelRaw) as { installCommand?: string };
+    expect(raw.installCommand).toContain('npm ci --include=dev');
+  });
+
+  it('CSP connect-src permits the cross-origin vercel.app backend (D0.1)', () => {
+    const csp = (config.headers ?? [])
+      .flatMap((h) => h.headers)
+      .find((entry) => entry.key === 'Content-Security-Policy')?.value;
+    expect(csp).toContain('https://*.vercel.app');
   });
 
   it('caches hashed assets immutably, HTML shell no-cache, deny framing', () => {

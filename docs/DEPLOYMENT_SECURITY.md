@@ -17,11 +17,10 @@ document covers the deployment-specific deltas and their evidence.
 * Frontend (`apps/web/vercel.json`): strict CSP — `default-src 'self'`,
   `frame-ancestors 'none'`, `object-src 'none'`, `base-uri 'self'`,
   `form-action 'self'`; `connect-src` allows self + Firebase/Google auth
-  endpoints + API origin is same-purpose cross-origin fetch (backend origin
-  must be added to `connect-src` if it differs from a wildcard-friendly
-  pattern — **D2 action**: set `connect-src` to include the exact backend
-  origin(s) for each environment, or keep `https://*.vercel.app` only while
-  staging uses vercel.app subdomains; never `*`). `img-src` allows
+  endpoints + `https://*.vercel.app` for the cross-origin backend (without
+  it, production API calls are CSP-blocked — D0.1 audit finding). **D2
+  action**: once the backend has a custom domain, tighten `connect-src` to
+  that exact origin; never `*`. `img-src` allows
   `lh3.googleusercontent.com` (Google avatars). `style-src 'unsafe-inline'`
   is required by the current CSS-in-JS-free Tailwind inline styles… verify at
   D2 smoke; tighten if the built app allows.
@@ -71,24 +70,70 @@ fact that auth verification itself (Firebase) has provider-side limits.
 **Residual risk accepted for staging; must be revisited before any
 production clinical use.**
 
-## Invitation links (D0 §11 review)
+## Staging access-control plan (D0.1 §9) — deployment gate
+
+Process-local rate limiting does not enforce global limits across serverless
+instances (see above), so staging must not rely on it as an exposure control.
+**Gate: no public staging deployment until these D2 steps are recorded as
+done:** (1) the plan's Deployment Protection capabilities are verified in the
+actual Vercel dashboard; (2) frontend protection enabled; (3) backend
+exposure decision recorded; (4) staging data isolation confirmed (separate
+Neon DB + Firebase project, synthetic data only).
+
+What current official Vercel documentation supports (verify in-dashboard at
+D2; plans change):
+
+* **Standard Protection is available on all plans** with the Vercel
+  Authentication method (team members only). Password Protection is a paid
+  Pro add-on per project and is **not** assumed; Trusted IPs is Enterprise.
+* **Frontend staging project:** enable Standard Protection — browser visits
+  then require Vercel sign-in. This gates the app shell and casual access.
+* **Backend staging project:** do **not** put Vercel Authentication in front
+  of the browser-called API: cross-origin fetches cannot present the
+  protection cookie for another domain, and the automation bypass secret
+  would have to ship in the client bundle (i.e. become public). Accepted
+  staging posture instead: backend URL is reachable, but every data route
+  requires a valid Firebase ID token for the *staging* project (401/403
+  otherwise), staging holds synthetic data only, and `/health`/`/ready`
+  expose only sanitized status. Protecting only the frontend would be
+  insufficient theatre without this backend analysis — hence the explicit
+  recorded decision. Revisit before any production data: custom domain +
+  edge access control (e.g. IP allowlist/WAF per plan) is a production-phase
+  decision, not assumed here.
+* No paid Redis/Upstash or Phase 2.4 work is introduced by this plan.
+
+## Invitation links (D0 §11, revised by D0.1 §7)
 
 Staff invitations carry a fragment token (`#token=…`) — the token never
 reaches a server in the URL path/query and is not logged. The shareable
-absolute link shown to the hospital admin is built in the browser as
-`${window.location.origin}/register/invitation#token=…`
-(`HospitalInvitationsPage.tsx`).
+absolute link is composed client-side by `buildInvitationLink`
+(`apps/web/src/lib/invitationLink.ts`):
 
-Assessment: **accepted as-is, deliberately.** The origin used is the
-deployment the admin is already authenticated on — for preview deployments
-that is precisely correct (a hard-coded production origin would generate
-production links from staging, a worse failure). The hostile-origin scenario
-requires the victim to be signed in on an attacker-controlled origin serving
-a pixel-perfect clone — at which point the session itself is already phished;
-the link origin is not the weak point. Residual hardening (future phase, not
-D0): pin a `VITE_PUBLIC_APP_ORIGIN` per environment and warn when
-`location.origin` differs. No code change in D0; finding recorded here and in
-the D0 report.
+* **Trusted-origin pinning (required for stable environments):** when
+  `VITE_PUBLIC_APP_ORIGIN` is set for the deployment, links always use that
+  origin (path/query suffixes stripped, non-http(s) values ignored). Set it
+  per environment (staging/production frontends) — it is build-time config,
+  not a hard-coded URL in source beyond the env value itself.
+* **Fallback:** when unset (local dev, CI, previews), the current browser
+  origin is used. The origin can never be supplied by an API request
+  parameter or influenced by backend Host/forwarded headers, because the
+  backend only returns a relative `invitationPath` and the browser composes
+  the absolute link from build-time config + `location`.
+* **Preview boundary:** a link generated on a preview deployment resolves
+  invitees against that preview frontend origin; with pinning, even
+  previews generate stable-environment links. Preview *builds* ship only
+  public config (`VITE_FIREBASE_*`, API URL) — they never receive Admin
+  credentials or database secrets, which exist solely in the backend
+  project's env. Enforceable environment boundaries are therefore:
+  per-environment Firebase project + Neon database + backend env vars, and
+  the pinned origin per frontend build (see `ENVIRONMENT_VARIABLES.md`).
+* Token handling (unchanged, test-verified): fragment-only transport,
+  stripped from the visible URL after capture, never written to
+  localStorage/sessionStorage, raw tokens never logged; verified-email and
+  single-use enforcement remain server-side.
+
+Coding note: the original D0 accepted `window.location.origin`
+unconditionally; D0.1 hardened this to the pinned-origin design above.
 
 ## Secrets & environment isolation
 

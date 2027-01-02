@@ -51,6 +51,21 @@ export interface AppConfig {
   isProduction: boolean;
 }
 
+/**
+ * True when the URL's *hostname* is a pooled endpoint (Neon's PgBouncer
+ * host looks like `ep-<id>-pooler.<region>.aws.neon.tech`). Scoped to the
+ * first DNS label of the hostname only — matching anywhere in the raw URL
+ * could false-positive on userinfo or database-name text (D0.1 audit).
+ */
+function isPooledDatabaseHost(databaseUrl: string): boolean {
+  try {
+    const firstLabel = new URL(databaseUrl).hostname.split('.')[0] ?? '';
+    return firstLabel.endsWith('-pooler');
+  } catch {
+    return false;
+  }
+}
+
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   const parsed = envSchema.safeParse(env);
   if (!parsed.success) {
@@ -78,7 +93,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     if (!data.DATABASE_URL) {
       throw new Error('DATABASE_URL is required in production.');
     }
-    if (data.DATABASE_URL.includes('-pooler.') && !data.DATABASE_URL_UNPOOLED) {
+    if (isPooledDatabaseHost(data.DATABASE_URL) && !data.DATABASE_URL_UNPOOLED) {
       // Pooled runtime URL (Neon PgBouncer) without a direct URL: Prisma
       // migrations must not run through the transaction-mode pooler
       // (advisory locks/session state break). Fail closed at startup —

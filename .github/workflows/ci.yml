@@ -61,10 +61,17 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build:shared
-      - run: npm run test:shared
-      - run: npm run test:api
-      - run: npm run test:db --workspace=@vozavira/api
-      - run: npm run test:web
+      - run: npm run test:shared -- --reporter=default --reporter=json --outputFile.json=/tmp/shared-results.json
+      - run: npm run test:api -- --reporter=default --reporter=json --outputFile.json=/tmp/api-results.json
+      - run: npm run test:db --workspace=@vozavira/api -- --reporter=default --reporter=json --outputFile.json=/tmp/pglite-results.json
+      - run: npm run test:web -- --reporter=default --reporter=json --outputFile.json=/tmp/web-results.json
+      - name: Report test counts (D0.1)
+        if: always()
+        run: |
+          node scripts/report-test-counts.mjs /tmp/shared-results.json shared vitest
+          node scripts/report-test-counts.mjs /tmp/api-results.json api vitest
+          node scripts/report-test-counts.mjs /tmp/pglite-results.json pglite vitest
+          node scripts/report-test-counts.mjs /tmp/web-results.json web vitest
 
   database:
     name: Database (migrate, drift, seed, Prisma suite)
@@ -131,9 +138,12 @@ jobs:
         env:
           ALLOW_SEED: 'true'
       - name: Prisma-over-TCP integration suite
-        run: npm run test:db:prisma --workspace=@vozavira/api
+        run: npm run test:db:prisma --workspace=@vozavira/api -- --reporter=default --reporter=json --outputFile.json=/tmp/postgres-results.json
         env:
           TEST_DATABASE_URL: postgresql://vozavira:vozavira@localhost:5432/vozavira
+      - name: Report test counts (D0.1)
+        if: always()
+        run: node scripts/report-test-counts.mjs /tmp/postgres-results.json real-postgres vitest
 
   build:
     name: Production builds
@@ -242,7 +252,11 @@ jobs:
           # The services above are mandatory in CI: a failed seed must fail
           # the job instead of silently skipping every workspace journey.
           E2E_REQUIRE_SEED: '1'
-        run: npm run test:e2e
+          PLAYWRIGHT_JSON_OUTPUT_NAME: /tmp/e2e-results.json
+        run: npm run test:e2e -- --add-reporter=json
+      - name: Report test counts (D0.1)
+        if: always()
+        run: node scripts/report-test-counts.mjs /tmp/e2e-results.json playwright playwright
       - name: Upload Playwright report on failure
         if: failure()
         uses: actions/upload-artifact@v4

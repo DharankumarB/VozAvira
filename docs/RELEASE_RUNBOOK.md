@@ -7,14 +7,26 @@ this against any live system.
 
 ## Release pipeline (per environment, in order)
 
+**Automation reality (D0.1 §10):** Vercel does **not** wait for GitHub
+Actions. If Vercel Git auto-deploy were enabled, a merge would deploy
+immediately, in parallel with — not after — CI. Prepared posture: keep
+auto-deploy **off** and promote exact commits manually (step 3) only after
+the gates below pass. Deploy hooks and any GitHub-Actions→Vercel wiring are
+a separate, explicitly approved automation phase (D6); none exists today and
+none is created by D0/D0.1. Post-merge CI on `main` then serves as
+independent verification of the promoted commit; if it fails, roll back
+(deployments are immutable — promote the previous deployment).
+
 1. **Gate**: PR merged to the deploy branch; all 7 CI jobs green on the exact
    head (typecheck, unit/integration, real-PostgreSQL + drift check, prod
-   builds, dependency audit, web RTL, Playwright e2e).
+   builds, dependency audit, web RTL, Playwright e2e). Record the exact SHA
+   being promoted; never promote `latest`/`main` by name.
 2. **Migrate** (operator workstation, direct DB URL):
    `DATABASE_URL_UNPOOLED=<direct-url> npm run db:migrate:deploy --workspace=@vozavira/api`
    then `prisma migrate status` via the same env. Never put migration in a
    Vercel build command or deploy hook.
-3. **Deploy backend** (`vozavira-backend`): promote/deploy the merged commit.
+3. **Deploy backend** (`vozavira-backend`): deploy/promote the exact gated
+   SHA from step 1 (not a same-named branch tip that may have moved).
    Watch the first cold-start logs for config failures (field-named errors,
    no values). Smoke:
    * `GET /api/v1/health` → 200 `{status:"ok"}` (no DB needed).

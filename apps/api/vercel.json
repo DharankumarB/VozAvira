@@ -1,8 +1,8 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "express",
-  "installCommand": "cd ../.. && npm ci",
-  "buildCommand": "cd ../.. && npm run build:shared && DATABASE_URL=${DATABASE_URL:-postgresql://build:build@localhost:5432/build} DATABASE_URL_UNPOOLED=${DATABASE_URL_UNPOOLED:-postgresql://build:build@localhost:5432/build} npm run db:generate --workspace=@vozavira/api && cd apps/api && npm run build",
+  "installCommand": "cd ../.. && npm ci --include=dev",
+  "buildCommand": "cd ../.. && npm run build:shared && DATABASE_URL=${DATABASE_URL:-postgresql://build:build@localhost:5432/build} DATABASE_URL_UNPOOLED=${DATABASE_URL_UNPOOLED:-postgresql://build:build@localhost:5432/build} npm run db:generate --workspace=@vozavira/api",
   "functions": {
     "index.ts": {
       "runtime": "nodejs22.x"

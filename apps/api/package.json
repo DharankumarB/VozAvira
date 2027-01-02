@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "description": "VozAvira API — Express + TypeScript + Prisma. Authoritative authentication/authorization boundary.",
-  "main": "./dist/server.js",
+  "main": "./index.ts",
   "engines": {
     "node": ">=20.0.0"
   },

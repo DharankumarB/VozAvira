@@ -10,6 +10,12 @@ interface ImportMetaEnv {
   /** Local dev/e2e only — e.g. http://localhost:9099. Never set in production. */
   readonly VITE_FIREBASE_AUTH_EMULATOR_URL?: string;
   readonly VITE_API_BASE_URL?: string;
+  /**
+   * Trusted frontend origin for generated invitation links (D0.1 §7).
+   * Set per environment (e.g. https://staging.example.com) so links always
+   * land on the intended deployment; unset = current origin (local/preview).
+   */
+  readonly VITE_PUBLIC_APP_ORIGIN?: string;
 }
 
 interface ImportMeta {
