@@ -1,8 +1,11 @@
 import { Link } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import { Activity, ArrowRight, CalendarDays, ClipboardCheck, UserPlus } from 'lucide-react';
 import { useAuth } from '@/providers/AuthContext';
 import { Badge, Card, CardHeader } from '@/components/ui/Card';
 import { EmptyState, PageHeader } from '@/components/ui/States';
+import { fetchOwnMembership } from '@/services/api';
+import { DepartmentChips, MembershipStatusBadge } from '@/components/hospital/staffUi';
 import { membershipForRole } from '@/utils/workspace';
 
 const SHORTCUTS = [
@@ -34,8 +37,21 @@ const SHORTCUTS = [
 
 export function ReceptionistOverviewPage() {
   const { profile } = useAuth();
-  if (!profile) return null;
   const membership = membershipForRole(profile, 'RECEPTIONIST');
+  const hospitalId = membership?.hospitalId ?? null;
+
+  // Phase 2.2: own membership incl. department assignments (tenant-scoped).
+  const ownMembership = useQuery({
+    queryKey: ['own-membership', hospitalId],
+    queryFn: () => fetchOwnMembership(hospitalId as string),
+    enabled: Boolean(hospitalId),
+    retry: false,
+  });
+  const inactiveMembership =
+    !membership &&
+    profile?.memberships.find((m) => m.role === 'RECEPTIONIST' && m.status !== 'ACTIVE');
+
+  if (!profile) return null;
   const firstName = profile.fullName.split(/\s+/)[0] ?? profile.fullName;
 
   return (
@@ -45,10 +61,23 @@ export function ReceptionistOverviewPage() {
         description="Your reception workspace. Appointment, walk-in and queue operations arrive in their dedicated phases."
       />
 
-      {!membership ? (
+      {!membership && inactiveMembership ? (
+        <EmptyState
+          title={
+            inactiveMembership.status === 'SUSPENDED'
+              ? 'Your membership is suspended'
+              : 'Your membership was revoked'
+          }
+          message={
+            inactiveMembership.status === 'SUSPENDED'
+              ? `Your receptionist membership at ${inactiveMembership.hospitalName} is suspended, so this workspace is unavailable right now. Your department assignments are retained; your patient workspace and other hospitals are unaffected.`
+              : `Your receptionist membership at ${inactiveMembership.hospitalName} was revoked and cannot be restored through a new invitation in this phase.`
+          }
+        />
+      ) : !membership ? (
         <EmptyState
           title="No hospital affiliation yet"
-          message="Your receptionist account is not linked to a hospital. Ask your hospital administrator to provision your membership."
+          message="Your receptionist account is not linked to a hospital. Ask your hospital administrator to invite you."
         />
       ) : (
         <>
@@ -57,8 +86,27 @@ export function ReceptionistOverviewPage() {
               <h2 className="font-display text-lg font-bold text-ink">Hospital affiliation</h2>
               <p className="mt-3 font-medium text-ink">{membership.hospitalName}</p>
               <p className="text-sm text-muted">
-                Role: Receptionist · {membership.hospitalStatus} · Membership {membership.status}
+                Role: Receptionist · {membership.hospitalStatus} ·{' '}
+                {ownMembership.data ? (
+                  <MembershipStatusBadge status={ownMembership.data.status} />
+                ) : (
+                  <>Membership {membership.status}</>
+                )}
               </p>
+              <div className="mt-3">
+                <p className="text-xs font-semibold uppercase tracking-wide text-muted">
+                  Your departments
+                </p>
+                {ownMembership.isPending ? (
+                  <p className="mt-1 text-sm text-muted">Loading…</p>
+                ) : ownMembership.data ? (
+                  <div className="mt-1.5">
+                    <DepartmentChips departments={ownMembership.data.departments} />
+                  </div>
+                ) : (
+                  <p className="mt-1 text-sm text-muted">Unassigned</p>
+                )}
+              </div>
             </Card>
             <Card className="px-6 py-6">
               <h2 className="font-display text-lg font-bold text-ink">Account</h2>

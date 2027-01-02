@@ -2,9 +2,10 @@ import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowRight, BadgeCheck, CalendarClock, Stethoscope } from 'lucide-react';
 import { useAuth } from '@/providers/AuthContext';
-import { fetchDoctorProfile } from '@/services/api';
+import { fetchDoctorProfile, fetchOwnMembership } from '@/services/api';
 import { Badge, Card, CardHeader } from '@/components/ui/Card';
 import { EmptyState, ErrorState, LoadingCards, PageHeader } from '@/components/ui/States';
+import { DepartmentChips, MembershipStatusBadge } from '@/components/hospital/staffUi';
 import { friendlyErrorMessage } from '@/utils/authErrors';
 import { useActiveHospital } from '@/hooks/useActiveHospital';
 import { membershipForRole } from '@/utils/workspace';
@@ -22,6 +23,18 @@ export function DoctorOverviewPage() {
     retry: false,
   });
 
+  // Phase 2.2: own membership incl. department assignments (tenant-scoped).
+  // A suspended membership is rejected by the API (MEMBERSHIP_INACTIVE) and
+  // rendered as an explicit restricted state below.
+  const ownMembership = useQuery({
+    queryKey: ['own-membership', hospitalId],
+    queryFn: () => fetchOwnMembership(hospitalId as string),
+    enabled: Boolean(hospitalId),
+    retry: false,
+  });
+  const inactiveMembership =
+    !membership && profile?.memberships.find((m) => m.role === 'DOCTOR' && m.status !== 'ACTIVE');
+
   if (!profile) return null;
   const firstName = profile.fullName.split(/\s+/)[0] ?? profile.fullName;
 
@@ -32,10 +45,23 @@ export function DoctorOverviewPage() {
         description="Your doctor workspace for your hospital affiliation. Schedules and patient lists arrive with the appointments phase."
       />
 
-      {!membership ? (
+      {!membership && inactiveMembership ? (
+        <EmptyState
+          title={
+            inactiveMembership.status === 'SUSPENDED'
+              ? 'Your membership is suspended'
+              : 'Your membership was revoked'
+          }
+          message={
+            inactiveMembership.status === 'SUSPENDED'
+              ? `Your doctor membership at ${inactiveMembership.hospitalName} is suspended, so this workspace is unavailable right now. Your department assignments are retained. Your patient workspace and other hospitals are unaffected — contact a ${inactiveMembership.hospitalName} administrator if you believe this is an error.`
+              : `Your doctor membership at ${inactiveMembership.hospitalName} was revoked. Revoked memberships cannot be restored through a new invitation in this phase. Contact the hospital if you believe this is an error.`
+          }
+        />
+      ) : !membership ? (
         <EmptyState
           title="No hospital affiliation yet"
-          message="Your doctor account is not linked to a hospital. Ask a hospital administrator to provision your membership — doctors cannot self-assign hospital access."
+          message="Your doctor account is not linked to a hospital. Ask a hospital administrator to invite you — doctors cannot self-assign hospital access."
         />
       ) : doctorProfile.isPending ? (
         <LoadingCards count={2} />
@@ -78,10 +104,34 @@ export function DoctorOverviewPage() {
             <Card className="px-6 py-6">
               <h2 className="font-display text-lg font-bold text-ink">Hospital affiliation</h2>
               <p className="mt-3 font-medium text-ink">{membership.hospitalName}</p>
-              <p className="text-sm text-muted">Role: Doctor · Membership {membership.status}</p>
+              <p className="text-sm text-muted">
+                Role: Doctor ·{' '}
+                {ownMembership.data ? (
+                  <MembershipStatusBadge status={ownMembership.data.status} />
+                ) : (
+                  <>Membership {membership.status}</>
+                )}
+              </p>
+              <div className="mt-3">
+                <p className="text-xs font-semibold uppercase tracking-wide text-muted">
+                  Your departments
+                </p>
+                {ownMembership.isPending ? (
+                  <p className="mt-1 text-sm text-muted">Loading…</p>
+                ) : ownMembership.data ? (
+                  <div className="mt-1.5">
+                    <DepartmentChips departments={ownMembership.data.departments} />
+                  </div>
+                ) : (
+                  <p className="mt-1 text-sm text-muted">
+                    Unassigned — ask an administrator to assign you.
+                  </p>
+                )}
+              </div>
               <p className="mt-3 text-sm text-muted">
                 You only see data for hospitals where you hold an active membership. Other hospitals
-                are invisible to this workspace.
+                are invisible to this workspace. An active membership does not verify your
+                professional credentials.
               </p>
             </Card>
 

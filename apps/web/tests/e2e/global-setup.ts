@@ -142,9 +142,19 @@ export default async function globalSetup(_config: FullConfig): Promise<void> {
       }
 
       await prisma.department.upsert({
-        where: { hospitalId_name: { hospitalId: hospitalA.id, name: 'E2E General Medicine' } },
+        where: {
+          hospitalId_normalizedName: {
+            hospitalId: hospitalA.id,
+            normalizedName: 'e2e general medicine',
+          },
+        },
         update: {},
-        create: { hospitalId: hospitalA.id, name: 'E2E General Medicine', status: 'ACTIVE' },
+        create: {
+          hospitalId: hospitalA.id,
+          name: 'E2E General Medicine',
+          normalizedName: 'e2e general medicine',
+          status: 'ACTIVE',
+        },
       });
 
       writeMarker({

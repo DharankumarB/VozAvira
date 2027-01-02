@@ -118,10 +118,32 @@ const HospitalProfilePage = lazy(() =>
   import('@/pages/hospital/HospitalProfilePage').then((m) => ({ default: m.HospitalProfilePage })),
 );
 const HospitalDoctorsPage = lazy(() =>
-  import('@/pages/hospital/StaffListPage').then((m) => ({ default: m.HospitalDoctorsPage })),
+  import('@/pages/hospital/HospitalStaffPage').then((m) => ({ default: m.HospitalDoctorsPage })),
 );
 const HospitalReceptionistsPage = lazy(() =>
-  import('@/pages/hospital/StaffListPage').then((m) => ({ default: m.HospitalReceptionistsPage })),
+  import('@/pages/hospital/HospitalStaffPage').then((m) => ({
+    default: m.HospitalReceptionistsPage,
+  })),
+);
+const HospitalStaffDirectoryPage = lazy(() =>
+  import('@/pages/hospital/HospitalStaffPage').then((m) => ({
+    default: m.HospitalStaffDirectoryPage,
+  })),
+);
+const HospitalStaffDetailPage = lazy(() =>
+  import('@/pages/hospital/HospitalStaffPage').then((m) => ({
+    default: m.HospitalStaffDetailPage,
+  })),
+);
+const HospitalInvitationsPage = lazy(() =>
+  import('@/pages/hospital/HospitalInvitationsPage').then((m) => ({
+    default: m.HospitalInvitationsPage,
+  })),
+);
+const StaffInvitationAcceptPage = lazy(() =>
+  import('@/pages/hospital/StaffInvitationAcceptPage').then((m) => ({
+    default: m.StaffInvitationAcceptPage,
+  })),
 );
 const HospitalDepartmentsPage = lazy(() =>
   import('@/pages/hospital/HospitalDepartmentsPage').then((m) => ({
@@ -271,6 +293,10 @@ export function AppRouter() {
           }
         />
         <Route path="/403" element={<ForbiddenPage />} />
+        {/* Phase 2.2: invitation links land here; the page handles its own
+            auth states so the fragment token is captured before any guard
+            redirect could destroy it. */}
+        <Route path="/staff/invitation" element={<StaffInvitationAcceptPage />} />
         {/* Phase 2.1: public entry — unauthenticated → login, unverified → verify flow */}
         <Route
           path="/register-your-organization"
@@ -543,6 +569,30 @@ export function AppRouter() {
           element={
             <Workspace workspace="hospital" roles={['HOSPITAL_ADMIN']} requireVerified>
               <HospitalReceptionistsPage />
+            </Workspace>
+          }
+        />
+        <Route
+          path="/hospital/staff"
+          element={
+            <Workspace workspace="hospital" roles={['HOSPITAL_ADMIN']} requireVerified>
+              <HospitalStaffDirectoryPage />
+            </Workspace>
+          }
+        />
+        <Route
+          path="/hospital/staff/:membershipId"
+          element={
+            <Workspace workspace="hospital" roles={['HOSPITAL_ADMIN']} requireVerified>
+              <HospitalStaffDetailPage />
+            </Workspace>
+          }
+        />
+        <Route
+          path="/hospital/invitations"
+          element={
+            <Workspace workspace="hospital" roles={['HOSPITAL_ADMIN']} requireVerified>
+              <HospitalInvitationsPage />
             </Workspace>
           }
         />
