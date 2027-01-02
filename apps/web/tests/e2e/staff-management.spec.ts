@@ -253,6 +253,47 @@ test.describe('Phase 2.2 — departments', () => {
       /cannot be archived yet/i,
     );
   });
+
+  test('J18: admin archives an unused department and restores it (non-destructive)', async ({
+    page,
+    request,
+  }) => {
+    const headers = await adminAHeaders(request);
+    const department = await apiCreateDepartment(request, headers, uniq('ArchiveMe'));
+
+    await loginAs(page, ADMIN_A);
+    await page.goto('/hospital/departments');
+    await page.getByLabel(/search departments/i).fill(department.name);
+    const row = page.locator('tr', { hasText: department.name });
+    await expect(row).toBeVisible();
+
+    await row.getByRole('button', { name: /^archive$/i }).click();
+    await confirmSensitiveDialog(page, 'Archive department', {
+      reason: 'Consolidating services during e2e journey.',
+      checkbox: true,
+    });
+    await expect(page.getByText(/department archived/i)).toBeVisible();
+    await expect(row).toContainText('ARCHIVED');
+    await expect(row.getByRole('button', { name: /^edit$/i })).toBeDisabled();
+
+    await row.getByRole('button', { name: /^restore$/i }).click();
+    await confirmSensitiveDialog(page, 'Restore department', {
+      reason: 'Service reopened during e2e journey.',
+      checkbox: true,
+    });
+    await expect(page.getByText(/department restored to active/i)).toBeVisible();
+    await expect(row).toContainText('ACTIVE');
+
+    // Persisted end state (not just the notice): ACTIVE again, version moved.
+    const res = await request.get(
+      `${API_BASE}/hospitals/${hospitalAId}/departments/${department.id}`,
+      { headers },
+    );
+    expect(res.status()).toBe(200);
+    const body = (await res.json()) as { data: { status: string; version: number } };
+    expect(body.data.status).toBe('ACTIVE');
+    expect(body.data.version).toBeGreaterThan(1);
+  });
 });
 
 test.describe('Phase 2.2 — staff invitations', () => {
@@ -365,6 +406,38 @@ test.describe('Phase 2.2 — staff invitations', () => {
     await page.goto(invitation.invitationPath);
     await page.getByRole('button', { name: /accept invitation/i }).click();
     await page.waitForURL(/\/doctor\/overview/, { timeout: 20_000 });
+  });
+
+  test('J19: an unverified invitee sees the distinct verify-email state and the link stays usable', async ({
+    page,
+    request,
+  }) => {
+    const headers = await adminAHeaders(request);
+    const email = inviteeEmail();
+    const invitation = await apiCreateInvitation(request, headers, {
+      email,
+      role: 'RECEPTIONIST',
+      departmentIds: [],
+    });
+    // The account exists and is backend-synced, but the email is NOT verified.
+    const first = await signUpOrIn(request, email, E2E_PASSWORD);
+    await syncWithBackend(request, first.idToken);
+
+    await loginAs(page, email);
+    await page.goto(invitation.invitationPath);
+    await expect(page.getByRole('heading', { name: /verify your email first/i })).toBeVisible();
+    await expect(page.getByRole('button', { name: /accept invitation/i })).toHaveCount(0);
+
+    // The unverified visit must not consume the invitation: after email
+    // verification the very same link accepts.
+    await page.goto('/patient/overview');
+    await expect(page.getByLabel('Account menu')).toBeVisible();
+    await signOutViaUi(page);
+    await markEmailVerified(request, first.localId);
+    await loginAs(page, email);
+    await page.goto(invitation.invitationPath);
+    await page.getByRole('button', { name: /accept invitation/i }).click();
+    await page.waitForURL(/\/receptionist\/overview/, { timeout: 20_000 });
   });
 
   test('J9: a doctor invitation without a department is rejected in the dialog', async ({
@@ -615,6 +688,54 @@ test.describe('Phase 2.2 — membership lifecycle & assignments', () => {
     );
     await expect(dialog2.getByRole('button', { name: /save assignments/i })).toBeDisabled();
   });
+
+  test('J20: an already-signed-in doctor sees the restricted state on reload after suspension, with no department data', async ({
+    page,
+    request,
+  }) => {
+    const headers = await adminAHeaders(request);
+    const department = await apiCreateDepartment(request, headers, uniq('MidSessionDept'));
+    const email = inviteeEmail();
+    const invitation = await apiCreateInvitation(request, headers, {
+      email,
+      role: 'DOCTOR',
+      departmentIds: [department.id],
+    });
+    await createVerifiedUser(request, email);
+    await loginAs(page, email);
+    await page.goto(invitation.invitationPath);
+    await page.getByRole('button', { name: /accept invitation/i }).click();
+    await page.waitForURL(/\/doctor\/overview/, { timeout: 20_000 });
+    await expect(page.getByText(department.name)).toBeVisible();
+
+    // Suspend the membership through the API while the doctor's browser
+    // session stays open (no sign-out on the doctor side).
+    const membershipId = await findMembershipId(request, headers, email);
+    const detailRes = await request.get(
+      `${API_BASE}/hospitals/${hospitalAId}/staff/${membershipId}`,
+      { headers },
+    );
+    expect(detailRes.status(), `staff detail failed: ${await detailRes.text()}`).toBe(200);
+    const detail = (await detailRes.json()) as { data: { lifecycleVersion: number } };
+    const suspendRes = await request.post(
+      `${API_BASE}/hospitals/${hospitalAId}/staff/${membershipId}/suspend`,
+      {
+        headers,
+        data: {
+          expectedVersion: detail.data.lifecycleVersion,
+          reason: 'Credentials under review during e2e journey.',
+        },
+      },
+    );
+    expect(suspendRes.status(), `suspend failed: ${await suspendRes.text()}`).toBe(200);
+
+    // Reload re-syncs the profile server-side: the workspace must collapse
+    // to the minimal restricted display and expose no department data.
+    await page.reload();
+    await expect(page.getByText(/membership is suspended/i)).toBeVisible();
+    await expect(page.getByText(department.name)).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: /hospital affiliation/i })).toHaveCount(0);
+  });
 });
 
 test.describe('Phase 2.2 — isolation & overview', () => {
@@ -679,5 +800,30 @@ test.describe('Phase 2.2 — isolation & overview', () => {
     const after = (await summary()).data;
     expect(after.activeDepartments).toBe(before.activeDepartments + 1);
     expect(after.pendingInvitations).toBe(before.pendingInvitations + 1);
+  });
+});
+
+test.describe('Phase 2.2 — responsive admin pages', () => {
+  test('J21: hospital admin pages have no horizontal overflow at 375px', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 800 });
+    await loginAs(page, ADMIN_A);
+
+    const pages: Array<{ path: string; heading: RegExp }> = [
+      { path: '/hospital/departments', heading: /departments/i },
+      { path: '/hospital/staff', heading: /staff directory/i },
+      { path: '/hospital/invitations', heading: /staff invitations/i },
+    ];
+    for (const { path, heading } of pages) {
+      await page.goto(path);
+      await expect(page.getByRole('heading', { name: heading }).first()).toBeVisible();
+      const overflow = await page.evaluate(() => {
+        const doc = document.documentElement;
+        return { scrollWidth: doc.scrollWidth, clientWidth: doc.clientWidth };
+      });
+      expect(
+        overflow.scrollWidth,
+        `horizontal overflow at ${path} (${overflow.scrollWidth} > ${overflow.clientWidth})`,
+      ).toBeLessThanOrEqual(overflow.clientWidth + 1);
+    }
   });
 });

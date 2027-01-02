@@ -376,6 +376,36 @@ describe('real PostgreSQL Phase 2.2 transactional rollback', () => {
     expect(department.archivedAt).toBeNull();
   });
 
+  it('restore rolls back when the audit insert fails (department stays ARCHIVED)', async () => {
+    const fixture = await seedHospital();
+    const departmentId = await seedDepartment(fixture);
+    const archived = await departments.archive(
+      fixture.admin,
+      fixture.hospitalId,
+      departmentId,
+      { expectedVersion: 1, reason: REASON },
+      'corr-restore-seed-archive',
+    );
+    expect(archived.status).toBe('ARCHIVED');
+    expect(archived.version).toBe(2);
+
+    await injectFailure(prisma, { table: 'AuditLog', event: 'INSERT' });
+    await expect(
+      departments.restore(
+        fixture.admin,
+        fixture.hospitalId,
+        departmentId,
+        { expectedVersion: 2, reason: REASON },
+        'corr-restore-fail',
+      ),
+    ).rejects.toBeTruthy();
+
+    const department = await prisma.department.findUniqueOrThrow({ where: { id: departmentId } });
+    expect(department.status).toBe('ARCHIVED');
+    expect(department.version).toBe(2);
+    expect(department.archivedAt).not.toBeNull();
+  });
+
   it('invitation creation rolls back when the audit insert fails (no pendingKey residue)', async () => {
     const fixture = await seedHospital();
     const email = `reception-${uniqueSuffix()}@example.test`;
@@ -434,6 +464,44 @@ describe('real PostgreSQL Phase 2.2 transactional rollback', () => {
     expect(invitation.status).toBe('PENDING');
     expect(invitation.pendingKey).not.toBeNull();
     expect(invitation.version).toBe(created.invitation.version);
+  });
+
+  it('invitation decline rolls back when the audit insert fails (stays PENDING and usable)', async () => {
+    const fixture = await seedHospital();
+    const email = `decline-${uniqueSuffix()}@example.test`;
+    const invitee = await seedInvitee(email);
+    const created = await invitations.create(
+      fixture.admin,
+      fixture.hospitalId,
+      { email, role: 'RECEPTIONIST', departmentIds: [] },
+      'corr-decline-seed',
+    );
+
+    await injectFailure(prisma, { table: 'AuditLog', event: 'INSERT' });
+    await expect(
+      invitations.decline(
+        inviteeActor(invitee.id, email),
+        tokenFromPath(created.invitationPath),
+        'corr-decline-fail',
+      ),
+    ).rejects.toBeTruthy();
+
+    const invitation = await prisma.hospitalStaffInvitation.findUniqueOrThrow({
+      where: { id: created.invitation.id },
+    });
+    expect(invitation.status).toBe('PENDING');
+    expect(invitation.pendingKey).not.toBeNull();
+    expect(invitation.declinedAt).toBeNull();
+    expect(invitation.version).toBe(created.invitation.version);
+
+    // The rolled-back decline left the invitation fully usable.
+    await clearInjectedFailure(prisma, 'AuditLog');
+    const declined = await invitations.decline(
+      inviteeActor(invitee.id, email),
+      tokenFromPath(created.invitationPath),
+      'corr-decline-ok-after-fail',
+    );
+    expect(declined.status).toBe('DECLINED');
   });
 
   it('department creation rolls back when the audit insert fails (no department row)', async () => {
