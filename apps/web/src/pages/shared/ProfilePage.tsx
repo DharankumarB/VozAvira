@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -57,19 +57,45 @@ export function ProfilePage() {
     register,
     handleSubmit,
     reset,
+    getValues,
     formState: { errors, isSubmitting, isDirty },
   } = useForm<Values>({ resolver: zodResolver(schema), mode: 'onTouched' });
 
+  // Seed the form from the server profile, but never wipe in-progress edits
+  // when a background profile refresh lands (auth-state can re-emit the same
+  // user with a fresh profile object while the user is typing). Fields stay
+  // disabled until the first seed has run, so an edit cannot race the seed
+  // effect; later refreshes compare LIVE form values (not the isDirty
+  // captured when the effect was scheduled) before deciding to re-seed.
+  const seededForUserRef = useRef<string | null>(null);
+  const seededValuesRef = useRef<Values | null>(null);
+  const [formSeeded, setFormSeeded] = useState(false);
   useEffect(() => {
-    if (profile) {
-      reset({
-        fullName: profile.fullName,
-        phone: profile.phone ?? '',
-        preferredLanguage: profile.preferredLanguage,
-        profileImageUrl: profile.profileImageUrl ?? '',
-      });
+    if (!profile) return;
+    const next: Values = {
+      fullName: profile.fullName,
+      phone: profile.phone ?? '',
+      preferredLanguage: profile.preferredLanguage,
+      profileImageUrl: profile.profileImageUrl ?? '',
+    };
+    const isNewUser = seededForUserRef.current !== profile.id;
+    const lastSeeded = seededValuesRef.current;
+    const current = getValues();
+    const userEdited =
+      lastSeeded !== null &&
+      (current.fullName !== lastSeeded.fullName ||
+        current.phone !== lastSeeded.phone ||
+        current.preferredLanguage !== lastSeeded.preferredLanguage ||
+        current.profileImageUrl !== lastSeeded.profileImageUrl);
+    if (userEdited && !isNewUser) {
+      setFormSeeded(true);
+      return;
     }
-  }, [profile, reset]);
+    seededForUserRef.current = profile.id;
+    seededValuesRef.current = next;
+    reset(next);
+    setFormSeeded(true);
+  }, [profile, reset, getValues]);
 
   const mutation = useMutation({
     mutationFn: (values: Values) =>
@@ -79,7 +105,17 @@ export function ProfilePage() {
         preferredLanguage: values.preferredLanguage,
         profileImageUrl: values.profileImageUrl ? values.profileImageUrl : null,
       }),
-    onSuccess: async () => {
+    onSuccess: async (saved) => {
+      // Saved values become the new clean defaults, then refresh the shared
+      // profile state (the effect above re-seeds because the form is clean).
+      const savedValues: Values = {
+        fullName: saved.fullName,
+        phone: saved.phone ?? '',
+        preferredLanguage: saved.preferredLanguage,
+        profileImageUrl: saved.profileImageUrl ?? '',
+      };
+      seededValuesRef.current = savedValues;
+      reset(savedValues);
       await refreshProfile();
       await queryClient.invalidateQueries({ queryKey: ['auth-profile'] });
       setNotice('Profile saved.');
@@ -137,6 +173,7 @@ export function ProfilePage() {
               required
               error={errors.fullName?.message}
               autoComplete="name"
+              disabled={!formSeeded}
               {...register('fullName')}
             />
             <TextField
@@ -152,11 +189,13 @@ export function ProfilePage() {
               placeholder="+91 90000 12345"
               error={errors.phone?.message}
               autoComplete="tel"
+              disabled={!formSeeded}
               {...register('phone')}
             />
             <SelectField
               label="Preferred language"
               error={errors.preferredLanguage?.message}
+              disabled={!formSeeded}
               {...register('preferredLanguage')}
             >
               {languageOptions.map((lang) => (
@@ -171,13 +210,14 @@ export function ProfilePage() {
               placeholder="https://…"
               hint="Leave blank to remove your photo."
               error={errors.profileImageUrl?.message}
+              disabled={!formSeeded}
               {...register('profileImageUrl')}
             />
             <div className="flex flex-wrap items-center gap-3 pt-1">
               <Button
                 type="submit"
                 loading={isSubmitting || mutation.isPending}
-                disabled={!isDirty}
+                disabled={!isDirty || !formSeeded}
               >
                 Save changes
               </Button>

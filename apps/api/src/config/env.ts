@@ -64,6 +64,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     if (!data.DATABASE_URL) {
       throw new Error('DATABASE_URL is required in production.');
     }
+    if (data.FIREBASE_AUTH_EMULATOR_HOST) {
+      // Emulator mode skips signature verification in the Admin SDK, so it
+      // must never be reachable from a production configuration. Fail at
+      // startup instead of silently trusting emulator-issued tokens.
+      throw new Error('FIREBASE_AUTH_EMULATOR_HOST must not be set in production.');
+    }
   }
 
   return {

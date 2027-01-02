@@ -18,7 +18,8 @@ import {
  *  3. Grants roles/memberships directly in the test database via Prisma
  *     (the same server-side provisioning paths operators use — never HTTP).
  * If the emulator/API/database are unreachable, writes { seeded: false }
- * so landing-only specs still run and workspace specs skip with a reason.
+ * so landing-only specs still run and workspace specs skip with a reason —
+ * unless E2E_REQUIRE_SEED=1 (CI), where a seed failure fails the run.
  */
 
 const USERS = {
@@ -51,11 +52,15 @@ export default async function globalSetup(_config: FullConfig): Promise<void> {
 
     const profiles: Partial<Record<UserKey, { id: string }>> = {};
     for (const [key, user] of Object.entries(USERS)) {
-      const { idToken } = await signUpOrIn(api, user.email, E2E_PASSWORD);
+      const { idToken, localId } = await signUpOrIn(api, user.email, E2E_PASSWORD);
+      let token = idToken;
       if (key !== 'doctorUnverified') {
-        await markEmailVerified(api, idToken);
+        await markEmailVerified(api, localId);
+        // Sign in again so the token used for sync carries email_verified=true
+        // (claims are baked in at issuance; the pre-update token does not).
+        token = (await signUpOrIn(api, user.email, E2E_PASSWORD)).idToken;
       }
-      const profile = await syncWithBackend(api, idToken);
+      const profile = await syncWithBackend(api, token);
       profiles[key as UserKey] = { id: String(profile.id) };
     }
 
@@ -169,6 +174,12 @@ export default async function globalSetup(_config: FullConfig): Promise<void> {
       seeded: false,
       reason: error instanceof Error ? error.message : 'unknown seed failure',
     });
+    if (process.env.E2E_REQUIRE_SEED === '1') {
+      // CI provisions the emulator, API and database above, so a seed
+      // failure there is a real test failure — never a silent skip of the
+      // workspace journeys.
+      throw error instanceof Error ? error : new Error(String(error));
+    }
   } finally {
     await api.dispose();
   }

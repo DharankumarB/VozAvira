@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { screen } from '@testing-library/react';
+import { act, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
   fakeAuthUser,
@@ -11,6 +11,7 @@ import {
   resetApiMocks,
 } from '@/test/mockAuth';
 import { renderWithProviders } from '@/test/renderWithProviders';
+import { useAuth } from '@/providers/AuthContext';
 import { ProfilePage } from './ProfilePage';
 
 vi.mock('@/lib/firebase', () => mockFirebaseModule());
@@ -64,6 +65,30 @@ describe('ProfilePage', () => {
     await user.click(screen.getByRole('button', { name: /save changes/i }));
     expect(await screen.findByText(/enter a valid phone number/i)).toBeInTheDocument();
     expect(mockApi.updateProfile).not.toHaveBeenCalled();
+  });
+
+  it('preserves in-progress edits when the profile refreshes in the background', async () => {
+    const user = userEvent.setup();
+    let refreshProfileFn: (() => Promise<unknown>) | null = null;
+    function Probe() {
+      refreshProfileFn = useAuth().refreshProfile;
+      return null;
+    }
+    renderWithProviders(
+      <>
+        <Probe />
+        <ProfilePage />
+      </>,
+    );
+    const phone = await screen.findByLabelText(/phone number/i);
+    await user.type(phone, '+91 90000 22222');
+    // A background refresh returns the pre-edit server profile (same user).
+    mockApi.fetchMe.mockResolvedValue(makeProfile({ phone: null }));
+    await act(async () => {
+      await refreshProfileFn?.();
+    });
+    expect(phone).toHaveValue('+91 90000 22222');
+    expect(screen.getByRole('button', { name: /save changes/i })).toBeEnabled();
   });
 
   it('shows server validation errors returned by the API', async () => {

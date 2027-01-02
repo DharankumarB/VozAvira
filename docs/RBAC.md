@@ -61,17 +61,19 @@ Notes:
 
 ## Granting roles (operator runbooks)
 
-1. **First platform admin** — `npm run bootstrap:admin` (interactive CLI in
-   `apps/api/src/scripts/bootstrapPlatformAdmin.ts`). Run it once per
-   environment with the target user already synced (they sign in once, or the
-   script resolves them by email after their first sync). The grant is
-   audited. There is intentionally no API for this.
+1. **First platform admin** — `npm run bootstrap:admin`
+   (`apps/api/src/scripts/bootstrapPlatformAdmin.ts`). Run it once per
+   environment with the target user already synced (they sign in once first)
+   and `BOOTSTRAP_ADMIN_FIREBASE_UID` set to their Firebase UID; the script
+   resolves users by UID, not email. The grant is audited. There is
+   intentionally no API for this.
 2. **Hospital memberships** — a hospital admin (or platform admin) calls
    `POST /api/v1/hospitals/:hospitalId/memberships` with
    `{ email, role }` where role ∈ `DOCTOR | RECEPTIONIST | HOSPITAL_ADMIN`.
    The target must already exist as a synced user (they register first as a
-   patient). The operation is idempotent, transactional, audited, and —
-   for `DOCTOR` — atomically creates an `UNVERIFIED` `DoctorProfile`.
+   patient). Membership creation is transactional — for `DOCTOR` it atomically
+   creates an `UNVERIFIED` `DoctorProfile` — and the operation is audited
+   (best-effort: audit-write failures are logged, not rolled back).
    CLI equivalent: `npm run provision:staff --workspace=@vozavira/api`.
 3. **Doctor verification** — Phase 1 has no verification endpoint at all;
    `verificationStatus` stays `UNVERIFIED` and can only be changed by direct,
@@ -80,4 +82,4 @@ Notes:
 
 Revoking access = set membership/account status (operator DB action in
 Phase 1; admin UIs for status changes are a later phase). Every grant/change
-path above writes an `AuditLog` row.
+path above attempts to write an `AuditLog` row.

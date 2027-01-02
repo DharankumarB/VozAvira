@@ -96,8 +96,10 @@ the tested migration — see `apps/api/tests/db/migration.test.ts`.
 - Write schemas are `.strict()` Zod objects: unknown fields (including
   attempted `role`, `hospitalId`, `status` mass-assignment) fail validation.
 - Audit events (provisioning, department changes, profile updates, bootstrap)
-  are written transactionally with payloads minimized — no clinical content
-  exists in Phase 1, and secrets/PII fields are never copied into audit rows.
+  are recorded after successful mutations with payloads minimized — no clinical
+  content exists in Phase 1, and secrets/PII fields are never copied into audit
+  rows. Writes are best-effort: failures are logged with the correlation ID
+  instead of silently rolled into the already-completed operation.
 
 Full reference: [docs/API.md](API.md) and the live OpenAPI document at
 `GET /api/v1/openapi.json`.

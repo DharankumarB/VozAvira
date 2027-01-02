@@ -47,14 +47,18 @@ test.describe('patient journey', () => {
     await page.reload();
     await expect(page).toHaveURL(/\/patient\/overview/);
 
-    // Profile update persists across reload.
+    // Profile update persists across reload. The number is unique per
+    // attempt: both Playwright projects share one seeded database, so a
+    // fixed number saved by the chromium run (or a prior retry) would make
+    // the mobile fill a no-op and leave Save disabled (form not dirty).
+    const phoneNumber = `+91 90000 ${String(Date.now()).slice(-5)}`;
     await page.goto('/patient/profile');
     const phone = page.getByLabel(/phone number/i);
-    await phone.fill('+91 90000 42424');
+    await phone.fill(phoneNumber);
     await page.getByRole('button', { name: /save changes/i }).click();
     await expect(page.getByText('Profile saved.')).toBeVisible();
     await page.reload();
-    await expect(page.getByLabel(/phone number/i)).toHaveValue('+91 90000 42424');
+    await expect(page.getByLabel(/phone number/i)).toHaveValue(phoneNumber);
 
     // Upcoming modules are honest, not simulated.
     await page.goto('/patient/appointments');
@@ -77,16 +81,21 @@ test.describe('doctor journey', () => {
     const doctor = users['e2e.doctor.a@vozavira.test']!;
     await loginViaUi(page, doctor.email, doctor.password);
     await expect(page).toHaveURL(/\/doctor\/overview/);
-    await expect(page.getByText(/e2e city general/i).first()).toBeVisible();
+    // The topbar hospital name is hidden below the md breakpoint; assert the
+    // visible Hospital affiliation card in the page content instead.
+    await expect(page.getByRole('heading', { name: /hospital affiliation/i })).toBeVisible();
+    await expect(page.getByText(/e2e city general/i).last()).toBeVisible();
 
     await page.goto('/doctor/profile');
     await expect(page.getByText(/verification status/i)).toBeVisible();
     const specialization = page.getByLabel(/specialization/i);
-    await specialization.fill('Cardiology (e2e)');
+    // Unique per attempt for the same cross-project reason as the phone test.
+    const specializationValue = `Cardiology (e2e ${Date.now()})`;
+    await specialization.fill(specializationValue);
     await page.getByRole('button', { name: /save professional profile/i }).click();
     await expect(page.getByText('Professional profile saved.')).toBeVisible();
     await page.reload();
-    await expect(page.getByLabel(/specialization/i)).toHaveValue('Cardiology (e2e)');
+    await expect(page.getByLabel(/specialization/i)).toHaveValue(specializationValue);
 
     // Self-verification is impossible in the UI and via the API (covered in API tests).
     await expect(page.getByLabel(/verification status/i)).toHaveCount(0);
@@ -109,7 +118,10 @@ test.describe('receptionist & hospital admin journeys', () => {
     const receptionist = users['e2e.receptionist.a@vozavira.test']!;
     await loginViaUi(page, receptionist.email, receptionist.password);
     await expect(page).toHaveURL(/\/receptionist\/overview/);
-    await expect(page.getByText(/e2e city general/i).first()).toBeVisible();
+    // The topbar hospital name is hidden below the md breakpoint; assert the
+    // visible Hospital affiliation card in the page content instead.
+    await expect(page.getByRole('heading', { name: /hospital affiliation/i })).toBeVisible();
+    await expect(page.getByText(/e2e city general/i).last()).toBeVisible();
     await page.goto('/receptionist/walk-in');
     await expect(page.getByText(/coming in a future phase/i)).toBeVisible();
   });
@@ -118,7 +130,10 @@ test.describe('receptionist & hospital admin journeys', () => {
     const admin = users['e2e.admin.a@vozavira.test']!;
     await loginViaUi(page, admin.email, admin.password);
     await expect(page).toHaveURL(/\/hospital\/overview/);
-    await expect(page.getByText(/doctors/i).first()).toBeVisible();
+    // Sidebar nav labels are hidden on mobile (drawer closed); assert the
+    // visible Doctors stat card in the page content instead.
+    await expect(page.getByRole('heading', { name: /hospital overview/i })).toBeVisible();
+    await expect(page.getByText('Doctors', { exact: true }).last()).toBeVisible();
 
     await page.goto('/hospital/departments');
     const deptName = `E2E Dept ${Date.now()}`;
