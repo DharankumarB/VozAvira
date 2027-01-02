@@ -1,5 +1,11 @@
 import { vi, type Mock } from 'vitest';
-import type { AuthProfile } from '@vozavira/shared';
+import type {
+  AdminHospitalApplicationDetail,
+  AuthProfile,
+  HospitalApplicationSummary,
+  HospitalLifecycleEventSummary,
+  HospitalSummary,
+} from '@vozavira/shared';
 import type { AuthUserLike } from '@/lib/firebase';
 
 /**
@@ -205,6 +211,105 @@ export function fakeAuthUser(overrides: Partial<AuthUserLike> = {}): AuthUserLik
     displayName: 'Pat Example',
     photoURL: null,
     emailVerified: true,
+    ...overrides,
+  };
+}
+
+export function makeApplicationSummary(
+  overrides: Partial<HospitalApplicationSummary> = {},
+): HospitalApplicationSummary {
+  return {
+    id: 'app-1',
+    applicantId: 'user-1',
+    organizationName: 'Test Hospital Alpha',
+    organizationType: 'GENERAL_HOSPITAL',
+    otherTypeDescription: null,
+    contactPersonName: 'Pat Example',
+    contactEmail: 'contact@alpha.example',
+    contactPhone: '+91 90000 11111',
+    addressLine1: '1 Alpha Street',
+    addressLine2: null,
+    city: 'Chennai',
+    stateRegion: 'Tamil Nadu',
+    postalCode: '600001',
+    country: 'India',
+    timeZone: 'Asia/Kolkata',
+    website: null,
+    registrationReference: 'TN-REG-ALPHA-1',
+    description: null,
+    status: 'DRAFT',
+    version: 1,
+    submittedAt: null,
+    reviewedAt: null,
+    createdHospitalId: null,
+    createdAt: '2027-01-01T00:00:00.000Z',
+    updatedAt: '2027-01-01T00:00:00.000Z',
+    ...overrides,
+  };
+}
+
+export function makeAdminApplicationDetail(
+  overrides: Partial<AdminHospitalApplicationDetail> = {},
+): AdminHospitalApplicationDetail {
+  const { events, revisions, applicant, reviewerId, ...summaryOverrides } = overrides;
+  return {
+    ...makeApplicationSummary(summaryOverrides),
+    reviewerId: reviewerId ?? null,
+    applicant: applicant ?? {
+      id: 'user-1',
+      email: 'pat@test.io',
+      fullName: 'Pat Example',
+      accountStatus: 'ACTIVE',
+    },
+    events: events ?? [],
+    revisions: revisions ?? [],
+  };
+}
+
+export function makeHospitalSummary(overrides: Partial<HospitalSummary> = {}): HospitalSummary {
+  return {
+    id: 'hosp-1',
+    name: 'Test Hospital Alpha',
+    slug: 'test-hospital-alpha',
+    contactEmail: 'contact@alpha.example',
+    contactPhone: '+91 90000 11111',
+    address: '1 Alpha Street, Chennai',
+    timeZone: 'Asia/Kolkata',
+    status: 'ACTIVE',
+    createdAt: '2027-01-01T00:00:00.000Z',
+    updatedAt: '2027-01-01T00:00:00.000Z',
+    organizationType: 'GENERAL_HOSPITAL',
+    otherTypeDescription: null,
+    addressLine1: '1 Alpha Street',
+    addressLine2: null,
+    city: 'Chennai',
+    stateRegion: 'Tamil Nadu',
+    postalCode: '600001',
+    country: 'India',
+    website: null,
+    registrationReference: 'TN-REG-ALPHA-1',
+    description: null,
+    onboardingSource: 'APPLICATION',
+    approvedAt: '2027-01-01T00:00:00.000Z',
+    approvedById: 'user-admin-1',
+    statusChangedAt: null,
+    lifecycleVersion: 1,
+    ...overrides,
+  };
+}
+
+export function makeLifecycleEvent(
+  overrides: Partial<HospitalLifecycleEventSummary> = {},
+): HospitalLifecycleEventSummary {
+  return {
+    id: 'lc-1',
+    hospitalId: 'hosp-1',
+    previousStatus: 'ACTIVE',
+    newStatus: 'SUSPENDED',
+    actorUserId: 'user-admin-1',
+    reason: 'Suspended pending document checks.',
+    correlationId: 'corr-1',
+    createdAt: '2027-01-02T00:00:00.000Z',
     ...overrides,
   };
 }

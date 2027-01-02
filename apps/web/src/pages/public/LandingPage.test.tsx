@@ -45,6 +45,12 @@ describe('LandingPage', () => {
     expect(screen.getAllByRole('link', { name: /sign in/i })[0]).toHaveAttribute('href', '/login');
   });
 
+  it('links hospitals & clinics to the organization registration entry', () => {
+    renderWithProviders(<LandingPage />);
+    const cta = screen.getByRole('link', { name: /register your healthcare organization/i });
+    expect(cta).toHaveAttribute('href', '/register-your-organization');
+  });
+
   it('expands FAQ answers accessibly', async () => {
     const user = userEvent.setup();
     renderWithProviders(<LandingPage />);

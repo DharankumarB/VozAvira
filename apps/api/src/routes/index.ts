@@ -9,7 +9,6 @@ import {
   beginReviewApplicationSchema,
   createDepartmentSchema,
   createHospitalApplicationSchema,
-  expectedVersionSchema,
   hospitalLifecycleTransitionSchema,
   hospitalStaffQuerySchema,
   lifecycleEventsQuerySchema,
