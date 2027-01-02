@@ -80,7 +80,7 @@ export async function markEmailVerified(
   localId: string,
 ): Promise<void> {
   const res = await request.post(
-    `${EMULATOR_BASE}/v1/projects/${EMULATOR_PROJECT_ID}/accounts:update`,
+    `${EMULATOR_BASE}/identitytoolkit.googleapis.com/v1/projects/${EMULATOR_PROJECT_ID}/accounts:update`,
     {
       headers: { Authorization: 'Bearer owner' },
       data: { localId, emailVerified: true },
