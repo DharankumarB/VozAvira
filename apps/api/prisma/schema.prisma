@@ -184,7 +184,7 @@ model Hospital {
   postalCode            String?
   country               String?
   website               String?
-  registrationReference String?
+  registrationReference String?                   @unique
   description           String?
   onboardingSource      String?
   approvedAt            DateTime? @db.Timestamptz(6)
