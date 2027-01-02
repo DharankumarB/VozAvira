@@ -131,9 +131,9 @@ test.describe('receptionist & hospital admin journeys', () => {
     await loginViaUi(page, admin.email, admin.password);
     await expect(page).toHaveURL(/\/hospital\/overview/);
     // Sidebar nav labels are hidden on mobile (drawer closed); assert the
-    // visible Doctors stat card in the page content instead.
+    // visible stat card in the page content instead.
     await expect(page.getByRole('heading', { name: /hospital overview/i })).toBeVisible();
-    await expect(page.getByText('Doctors', { exact: true }).last()).toBeVisible();
+    await expect(page.getByText('Active doctors')).toBeVisible();
 
     await page.goto('/hospital/departments');
     const deptName = `E2E Dept ${Date.now()}`;

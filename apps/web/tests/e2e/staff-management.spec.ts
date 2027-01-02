@@ -356,6 +356,10 @@ test.describe('Phase 2.2 — staff invitations', () => {
     await page.getByRole('button', { name: /accept invitation/i }).click();
     await expect(page.getByRole('alert')).toContainText(/different email/i);
 
+    // The accept route renders outside the workspace layout (no account
+    // menu); sign out from the patient workspace instead.
+    await page.goto('/patient/overview');
+    await expect(page.getByLabel('Account menu')).toBeVisible();
     await signOutViaUi(page);
     await loginAs(page, invitedEmail);
     await page.goto(invitation.invitationPath);
