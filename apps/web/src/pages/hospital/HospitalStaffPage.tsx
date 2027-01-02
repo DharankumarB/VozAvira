@@ -239,9 +239,7 @@ function StaffDirectory({
                       <th scope="col" className="px-5 py-3 font-semibold">
                         Joined
                       </th>
-                      <th scope="col" className="px-5 py-3 font-semibold">
-                        <span className="sr-only">Open</span>
-                      </th>
+                      <th scope="col" aria-label="Open" className="px-5 py-3 font-semibold" />
                     </tr>
                   </thead>
                   <tbody>
