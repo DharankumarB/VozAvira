@@ -59,7 +59,7 @@ import type {
   UserPreferencesRecord,
   UserRecord,
 } from '../types/domain.js';
-import { codedRepoError } from '../utils/errors.js';
+import { codedRepoError, isUniqueViolation } from '../utils/errors.js';
 import { slugCandidates } from '../utils/slug.js';
 
 /**
@@ -68,6 +68,29 @@ import { slugCandidates } from '../utils/slug.js';
  * and identity provisioning runs in a transaction so a half-created account
  * can never exist.
  */
+/** Row-lock (SELECT ... FOR UPDATE) inside a transaction for multi-step
+ * guarded operations. Serializes accept/rotate/revoke/decline races so the
+ * second writer observes the committed terminal state instead of a stale
+ * read. The conditional updateMany claims remain the ultimate guard. */
+async function lockInvitationRow(
+  tx: Prisma.TransactionClient,
+  invitationId: string,
+): Promise<void> {
+  await tx.$queryRaw`SELECT id FROM "HospitalStaffInvitation" WHERE id = ${invitationId}::uuid FOR UPDATE`;
+}
+async function lockDepartmentRow(
+  tx: Prisma.TransactionClient,
+  departmentId: string,
+): Promise<void> {
+  await tx.$queryRaw`SELECT id FROM "Department" WHERE id = ${departmentId}::uuid FOR UPDATE`;
+}
+async function lockMembershipRow(
+  tx: Prisma.TransactionClient,
+  membershipId: string,
+): Promise<void> {
+  await tx.$queryRaw`SELECT id FROM "HospitalMembership" WHERE id = ${membershipId}::uuid FOR UPDATE`;
+}
+
 export class PrismaVozAviraRepository implements VozAviraRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
@@ -445,10 +468,12 @@ export class PrismaVozAviraRepository implements VozAviraRepository {
 
   async assignDepartments(input: AssignDepartmentsInput): Promise<StaffRow> {
     return this.prisma.$transaction(async (tx) => {
-      const membership = await tx.hospitalMembership.findFirst({
+      let membership = await tx.hospitalMembership.findFirst({
         where: { id: input.membershipId, hospitalId: input.hospitalId },
       });
       if (!membership) throw membershipNotFound();
+      await lockMembershipRow(tx, membership.id);
+      membership = await tx.hospitalMembership.findUniqueOrThrow({ where: { id: membership.id } });
       assertStaffManageable(membership, input.actorId);
       if (membership.status === 'REVOKED') {
         throw codedRepoError(
@@ -465,6 +490,9 @@ export class PrismaVozAviraRepository implements VozAviraRepository {
           400,
           'A doctor must belong to at least one department.',
         );
+      }
+      for (const departmentId of [...departmentIds].sort()) {
+        await lockDepartmentRow(tx, departmentId);
       }
       const departments = await tx.department.findMany({
         where: { id: { in: departmentIds }, hospitalId: input.hospitalId },
@@ -529,10 +557,12 @@ export class PrismaVozAviraRepository implements VozAviraRepository {
 
   async transitionMembership(input: MembershipTransitionRepoInput): Promise<StaffRow> {
     return this.prisma.$transaction(async (tx) => {
-      const membership = await tx.hospitalMembership.findFirst({
+      let membership = await tx.hospitalMembership.findFirst({
         where: { id: input.membershipId, hospitalId: input.hospitalId },
       });
       if (!membership) throw membershipNotFound();
+      await lockMembershipRow(tx, membership.id);
+      membership = await tx.hospitalMembership.findUniqueOrThrow({ where: { id: membership.id } });
       assertStaffManageable(membership, input.actorId);
       if (membership.lifecycleVersion !== input.expectedVersion) throw membershipVersionConflict();
       if (!canTransitionMembership(membership.status, input.targetStatus)) {
@@ -732,80 +762,105 @@ export class PrismaVozAviraRepository implements VozAviraRepository {
   }
 
   async createDepartment(input: CreateDepartmentRepoInput): Promise<DepartmentRow> {
-    return this.prisma.$transaction(async (tx) => {
-      const created = await tx.department.create({
-        data: {
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        const created = await tx.department.create({
+          data: {
+            hospitalId: input.hospitalId,
+            name: input.name,
+            normalizedName: input.normalizedName,
+            code: input.code,
+            normalizedCode: input.normalizedCode,
+            description: input.description,
+            location: input.location,
+            status: 'ACTIVE',
+            createdById: input.createdById,
+          },
+          include: departmentCountInclude,
+        });
+        await auditInTx(tx, {
+          actorUserId: input.createdById,
           hospitalId: input.hospitalId,
-          name: input.name,
-          normalizedName: input.normalizedName,
-          code: input.code,
-          normalizedCode: input.normalizedCode,
-          description: input.description,
-          location: input.location,
-          status: 'ACTIVE',
-          createdById: input.createdById,
-        },
-        include: departmentCountInclude,
+          action: 'hospital.department.create',
+          resourceType: 'department',
+          resourceId: created.id,
+          correlationId: input.correlationId,
+          outcome: 'SUCCESS',
+          previousState: null,
+          newState: 'ACTIVE',
+        });
+        return toDepartmentRow(created);
       });
-      await auditInTx(tx, {
-        actorUserId: input.createdById,
-        hospitalId: input.hospitalId,
-        action: 'hospital.department.create',
-        resourceType: 'department',
-        resourceId: created.id,
-        correlationId: input.correlationId,
-        outcome: 'SUCCESS',
-        previousState: null,
-        newState: 'ACTIVE',
-      });
-      return toDepartmentRow(created);
-    });
+    } catch (error) {
+      if (!isUniqueViolation(error)) throw error;
+      const conflictError = await departmentUniqueViolationError(
+        this.prisma,
+        input.hospitalId,
+        input.normalizedName,
+        input.normalizedCode,
+      );
+      throw conflictError ?? error;
+    }
   }
 
   async updateDepartment(input: UpdateDepartmentRepoInput): Promise<DepartmentRow> {
-    return this.prisma.$transaction(async (tx) => {
-      const current = await tx.department.findFirst({
-        where: { id: input.departmentId, hospitalId: input.hospitalId },
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        const current = await tx.department.findFirst({
+          where: { id: input.departmentId, hospitalId: input.hospitalId },
+        });
+        if (!current) throw departmentNotFound();
+        if (current.version !== input.expectedVersion) throw departmentVersionConflict();
+        if (current.status === 'ARCHIVED') {
+          throw codedRepoError(
+            ERROR_CODES.DEPARTMENT_ARCHIVED,
+            409,
+            'This department is archived. Restore it before editing.',
+          );
+        }
+        const claimed = await tx.department.updateMany({
+          where: { id: input.departmentId, version: input.expectedVersion },
+          data: { ...input.fields, version: { increment: 1 } },
+        });
+        if (claimed.count !== 1) throw departmentVersionConflict();
+        await auditInTx(tx, {
+          actorUserId: input.actorId,
+          hospitalId: input.hospitalId,
+          action: 'hospital.department.update',
+          resourceType: 'department',
+          resourceId: input.departmentId,
+          correlationId: input.correlationId,
+          outcome: 'SUCCESS',
+          previousState: current.status,
+          newState: current.status,
+        });
+        const fresh = await tx.department.findUniqueOrThrow({
+          where: { id: input.departmentId },
+          include: departmentCountInclude,
+        });
+        return toDepartmentRow(fresh);
       });
-      if (!current) throw departmentNotFound();
-      if (current.version !== input.expectedVersion) throw departmentVersionConflict();
-      if (current.status === 'ARCHIVED') {
-        throw codedRepoError(
-          ERROR_CODES.DEPARTMENT_ARCHIVED,
-          409,
-          'This department is archived. Restore it before editing.',
-        );
-      }
-      const claimed = await tx.department.updateMany({
-        where: { id: input.departmentId, version: input.expectedVersion },
-        data: { ...input.fields, version: { increment: 1 } },
-      });
-      if (claimed.count !== 1) throw departmentVersionConflict();
-      await auditInTx(tx, {
-        actorUserId: input.actorId,
-        hospitalId: input.hospitalId,
-        action: 'hospital.department.update',
-        resourceType: 'department',
-        resourceId: input.departmentId,
-        correlationId: input.correlationId,
-        outcome: 'SUCCESS',
-        previousState: current.status,
-        newState: current.status,
-      });
-      const fresh = await tx.department.findUniqueOrThrow({
-        where: { id: input.departmentId },
-        include: departmentCountInclude,
-      });
-      return toDepartmentRow(fresh);
-    });
+    } catch (error) {
+      if (!isUniqueViolation(error)) throw error;
+      const conflictError = await departmentUniqueViolationError(
+        this.prisma,
+        input.hospitalId,
+        input.fields.normalizedName,
+        input.fields.normalizedCode,
+        input.departmentId,
+      );
+      throw conflictError ?? error;
+    }
   }
 
   async archiveDepartment(input: DepartmentLifecycleRepoInput): Promise<DepartmentRow> {
     return this.prisma.$transaction(async (tx) => {
-      const current = await tx.department.findFirst({
+      let current = await tx.department.findFirst({
         where: { id: input.departmentId, hospitalId: input.hospitalId },
       });
       if (!current) throw departmentNotFound();
+      await lockDepartmentRow(tx, current.id);
+      current = await tx.department.findUniqueOrThrow({ where: { id: current.id } });
       if (current.version !== input.expectedVersion) throw departmentVersionConflict();
       if (current.status !== 'ACTIVE') {
         throw codedRepoError(
@@ -867,10 +922,12 @@ export class PrismaVozAviraRepository implements VozAviraRepository {
 
   async restoreDepartment(input: DepartmentLifecycleRepoInput): Promise<DepartmentRow> {
     return this.prisma.$transaction(async (tx) => {
-      const current = await tx.department.findFirst({
+      let current = await tx.department.findFirst({
         where: { id: input.departmentId, hospitalId: input.hospitalId },
       });
       if (!current) throw departmentNotFound();
+      await lockDepartmentRow(tx, current.id);
+      current = await tx.department.findUniqueOrThrow({ where: { id: current.id } });
       if (current.version !== input.expectedVersion) throw departmentVersionConflict();
       if (current.status !== 'ARCHIVED') {
         throw codedRepoError(
@@ -959,11 +1016,92 @@ export class PrismaVozAviraRepository implements VozAviraRepository {
 
   // --- Phase 2.2: staff invitations ---
   async createStaffInvitation(input: CreateStaffInvitationRepoInput): Promise<StaffInvitationRow> {
-    return this.prisma.$transaction(async (tx) => {
-      await expireStaleInvitations(tx, input.hospitalId, input.now);
-      await assertHospitalInvitationable(tx, input.hospitalId);
-      await validateInvitationDepartments(tx, input.hospitalId, input.role, input.departmentIds);
-      const pending = await tx.hospitalStaffInvitation.findFirst({
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        await expireStaleInvitations(tx, input.hospitalId, input.now);
+        await assertHospitalInvitationable(tx, input.hospitalId);
+        await validateInvitationDepartments(tx, input.hospitalId, input.role, input.departmentIds);
+        const pending = await tx.hospitalStaffInvitation.findFirst({
+          where: { pendingKey: input.pendingKey },
+          select: { id: true },
+        });
+        if (pending) {
+          throw codedRepoError(
+            ERROR_CODES.INVITATION_ALREADY_PENDING,
+            409,
+            'An unexpired invitation for this email and role is already pending. Rotate or revoke it instead of creating a duplicate.',
+          );
+        }
+        const invitedUser = await tx.user.findFirst({
+          where: { email: { equals: input.normalizedEmail, mode: 'insensitive' } },
+          select: { id: true },
+        });
+        if (invitedUser) {
+          const existing = await tx.hospitalMembership.findUnique({
+            where: {
+              userId_hospitalId: { userId: invitedUser.id, hospitalId: input.hospitalId },
+            },
+            select: { status: true },
+          });
+          if (existing) {
+            if (existing.status === 'REVOKED') {
+              throw codedRepoError(
+                ERROR_CODES.MEMBERSHIP_REVOKED,
+                409,
+                'This person has a revoked membership in this hospital and cannot be re-invited in Phase 2.2.',
+              );
+            }
+            throw codedRepoError(
+              ERROR_CODES.MEMBERSHIP_ALREADY_EXISTS,
+              409,
+              existing.status === 'SUSPENDED'
+                ? 'This person already has a suspended membership in this hospital. Reactivate it instead of inviting again.'
+                : 'This person already has a membership in this hospital.',
+            );
+          }
+        }
+        const created = await tx.hospitalStaffInvitation.create({
+          data: {
+            hospitalId: input.hospitalId,
+            invitedEmail: input.invitedEmail,
+            normalizedEmail: input.normalizedEmail,
+            role: input.role,
+            status: 'PENDING',
+            tokenDigest: bytesOf(input.tokenDigest),
+            pendingKey: input.pendingKey,
+            expiresAt: input.expiresAt,
+            invitedById: input.invitedById,
+          },
+        });
+        if (input.departmentIds.length > 0) {
+          await tx.invitationDepartment.createMany({
+            data: input.departmentIds.map((departmentId) => ({
+              invitationId: created.id,
+              departmentId,
+              hospitalId: input.hospitalId,
+            })),
+          });
+        }
+        await auditInTx(tx, {
+          actorUserId: input.actorId,
+          hospitalId: input.hospitalId,
+          action: 'hospital.staffInvitation.create',
+          resourceType: 'staff_invitation',
+          resourceId: created.id,
+          correlationId: input.correlationId,
+          outcome: 'SUCCESS',
+          previousState: null,
+          newState: 'PENDING',
+        });
+        const fresh = await tx.hospitalStaffInvitation.findUniqueOrThrow({
+          where: { id: created.id },
+          include: invitationInclude,
+        });
+        return toStaffInvitationRow(fresh);
+      });
+    } catch (error) {
+      if (!isUniqueViolation(error)) throw error;
+      const pending = await this.prisma.hospitalStaffInvitation.findFirst({
         where: { pendingKey: input.pendingKey },
         select: { id: true },
       });
@@ -974,73 +1112,8 @@ export class PrismaVozAviraRepository implements VozAviraRepository {
           'An unexpired invitation for this email and role is already pending. Rotate or revoke it instead of creating a duplicate.',
         );
       }
-      const invitedUser = await tx.user.findFirst({
-        where: { email: { equals: input.normalizedEmail, mode: 'insensitive' } },
-        select: { id: true },
-      });
-      if (invitedUser) {
-        const existing = await tx.hospitalMembership.findUnique({
-          where: {
-            userId_hospitalId: { userId: invitedUser.id, hospitalId: input.hospitalId },
-          },
-          select: { status: true },
-        });
-        if (existing) {
-          if (existing.status === 'REVOKED') {
-            throw codedRepoError(
-              ERROR_CODES.MEMBERSHIP_REVOKED,
-              409,
-              'This person has a revoked membership in this hospital and cannot be re-invited in Phase 2.2.',
-            );
-          }
-          throw codedRepoError(
-            ERROR_CODES.MEMBERSHIP_ALREADY_EXISTS,
-            409,
-            existing.status === 'SUSPENDED'
-              ? 'This person already has a suspended membership in this hospital. Reactivate it instead of inviting again.'
-              : 'This person already has a membership in this hospital.',
-          );
-        }
-      }
-      const created = await tx.hospitalStaffInvitation.create({
-        data: {
-          hospitalId: input.hospitalId,
-          invitedEmail: input.invitedEmail,
-          normalizedEmail: input.normalizedEmail,
-          role: input.role,
-          status: 'PENDING',
-          tokenDigest: bytesOf(input.tokenDigest),
-          pendingKey: input.pendingKey,
-          expiresAt: input.expiresAt,
-          invitedById: input.invitedById,
-        },
-      });
-      if (input.departmentIds.length > 0) {
-        await tx.invitationDepartment.createMany({
-          data: input.departmentIds.map((departmentId) => ({
-            invitationId: created.id,
-            departmentId,
-            hospitalId: input.hospitalId,
-          })),
-        });
-      }
-      await auditInTx(tx, {
-        actorUserId: input.actorId,
-        hospitalId: input.hospitalId,
-        action: 'hospital.staffInvitation.create',
-        resourceType: 'staff_invitation',
-        resourceId: created.id,
-        correlationId: input.correlationId,
-        outcome: 'SUCCESS',
-        previousState: null,
-        newState: 'PENDING',
-      });
-      const fresh = await tx.hospitalStaffInvitation.findUniqueOrThrow({
-        where: { id: created.id },
-        include: invitationInclude,
-      });
-      return toStaffInvitationRow(fresh);
-    });
+      throw error;
+    }
   }
 
   async listStaffInvitations(
@@ -1089,10 +1162,12 @@ export class PrismaVozAviraRepository implements VozAviraRepository {
 
   async rotateStaffInvitation(input: RotateStaffInvitationRepoInput): Promise<StaffInvitationRow> {
     return this.prisma.$transaction(async (tx) => {
-      const current = await tx.hospitalStaffInvitation.findFirst({
+      let current = await tx.hospitalStaffInvitation.findFirst({
         where: { id: input.invitationId, hospitalId: input.hospitalId },
       });
       if (!current) throw invitationNotFound();
+      await lockInvitationRow(tx, current.id);
+      current = await tx.hospitalStaffInvitation.findUniqueOrThrow({ where: { id: current.id } });
       if (current.status === 'PENDING' && current.expiresAt <= input.now) {
         await expireInvitationRow(tx, current.id);
         throw invitationExpired();
@@ -1130,10 +1205,12 @@ export class PrismaVozAviraRepository implements VozAviraRepository {
 
   async revokeStaffInvitation(input: RevokeStaffInvitationRepoInput): Promise<StaffInvitationRow> {
     return this.prisma.$transaction(async (tx) => {
-      const current = await tx.hospitalStaffInvitation.findFirst({
+      let current = await tx.hospitalStaffInvitation.findFirst({
         where: { id: input.invitationId, hospitalId: input.hospitalId },
       });
       if (!current) throw invitationNotFound();
+      await lockInvitationRow(tx, current.id);
+      current = await tx.hospitalStaffInvitation.findUniqueOrThrow({ where: { id: current.id } });
       if (current.status === 'PENDING' && current.expiresAt <= input.now) {
         await expireInvitationRow(tx, current.id);
         throw invitationExpired();
@@ -1197,7 +1274,7 @@ export class PrismaVozAviraRepository implements VozAviraRepository {
 
   async acceptStaffInvitation(input: AcceptStaffInvitationRepoInput) {
     return this.prisma.$transaction(async (tx) => {
-      const inv = await tx.hospitalStaffInvitation.findUnique({
+      let inv = await tx.hospitalStaffInvitation.findUnique({
         where: { tokenDigest: bytesOf(input.tokenDigest) },
         include: {
           hospital: { select: { id: true, status: true } },
@@ -1205,6 +1282,14 @@ export class PrismaVozAviraRepository implements VozAviraRepository {
         },
       });
       if (!inv) throw invitationInvalid();
+      await lockInvitationRow(tx, inv.id);
+      inv = await tx.hospitalStaffInvitation.findUniqueOrThrow({
+        where: { id: inv.id },
+        include: {
+          hospital: { select: { id: true, status: true } },
+          departments: { include: { department: true } },
+        },
+      });
       if (inv.status === 'PENDING' && inv.expiresAt <= input.now) {
         await expireInvitationRow(tx, inv.id);
         throw invitationExpired();
@@ -1318,7 +1403,7 @@ export class PrismaVozAviraRepository implements VozAviraRepository {
         }
       }
       const claimed = await tx.hospitalStaffInvitation.updateMany({
-        where: { id: inv.id, status: 'PENDING' },
+        where: { id: inv.id, status: 'PENDING', tokenDigest: bytesOf(input.tokenDigest) },
         data: {
           status: 'ACCEPTED',
           pendingKey: null,
@@ -1351,7 +1436,7 @@ export class PrismaVozAviraRepository implements VozAviraRepository {
 
   async declineStaffInvitation(input: DeclineStaffInvitationRepoInput) {
     return this.prisma.$transaction(async (tx) => {
-      const inv = await tx.hospitalStaffInvitation.findUnique({
+      let inv = await tx.hospitalStaffInvitation.findUnique({
         where: { tokenDigest: bytesOf(input.tokenDigest) },
         select: {
           id: true,
@@ -1362,6 +1447,17 @@ export class PrismaVozAviraRepository implements VozAviraRepository {
         },
       });
       if (!inv) throw invitationInvalid();
+      await lockInvitationRow(tx, inv.id);
+      inv = await tx.hospitalStaffInvitation.findUniqueOrThrow({
+        where: { id: inv.id },
+        select: {
+          id: true,
+          hospitalId: true,
+          status: true,
+          expiresAt: true,
+          normalizedEmail: true,
+        },
+      });
       if (inv.status === 'PENDING' && inv.expiresAt <= input.now) {
         await expireInvitationRow(tx, inv.id);
         throw invitationExpired();
@@ -1376,7 +1472,7 @@ export class PrismaVozAviraRepository implements VozAviraRepository {
         );
       }
       const claimed = await tx.hospitalStaffInvitation.updateMany({
-        where: { id: inv.id, status: 'PENDING' },
+        where: { id: inv.id, status: 'PENDING', tokenDigest: bytesOf(input.tokenDigest) },
         data: {
           status: 'DECLINED',
           pendingKey: null,
@@ -2340,6 +2436,56 @@ function bytesOf(value: Buffer): Uint8Array<ArrayBuffer> {
   return new Uint8Array(value);
 }
 
+/**
+ * Maps a department unique-index violation (P2002) to the stable
+ * name/code conflict codes by re-checking committed state (the losing
+ * transaction has rolled back, so the winner row is visible). Returns
+ * null when neither normalized value explains the violation.
+ */
+async function departmentUniqueViolationError(
+  client: PrismaClient,
+  hospitalId: string,
+  normalizedName: string | null | undefined,
+  normalizedCode: string | null | undefined,
+  excludeDepartmentId?: string,
+): Promise<Error | null> {
+  if (normalizedName) {
+    const clash = await client.department.findFirst({
+      where: {
+        hospitalId,
+        normalizedName,
+        ...(excludeDepartmentId ? { id: { not: excludeDepartmentId } } : {}),
+      },
+      select: { id: true },
+    });
+    if (clash) {
+      return codedRepoError(
+        ERROR_CODES.DEPARTMENT_NAME_CONFLICT,
+        409,
+        'A department with this name already exists in this hospital.',
+      );
+    }
+  }
+  if (normalizedCode) {
+    const clash = await client.department.findFirst({
+      where: {
+        hospitalId,
+        normalizedCode,
+        ...(excludeDepartmentId ? { id: { not: excludeDepartmentId } } : {}),
+      },
+      select: { id: true },
+    });
+    if (clash) {
+      return codedRepoError(
+        ERROR_CODES.DEPARTMENT_CODE_CONFLICT,
+        409,
+        'A department with this code already exists in this hospital.',
+      );
+    }
+  }
+  return null;
+}
+
 async function auditInTx(
   tx: Prisma.TransactionClient,
   entry: {
@@ -2513,6 +2659,9 @@ async function validateInvitationDepartments(
     );
   }
   if (unique.length === 0) return;
+  for (const departmentId of [...unique].sort()) {
+    await lockDepartmentRow(tx, departmentId);
+  }
   const departments = await tx.department.findMany({
     where: { id: { in: unique }, hospitalId },
     select: { id: true, status: true },

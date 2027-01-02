@@ -21,6 +21,39 @@ function loadMigrationSql(): string {
     .join('\n');
 }
 
+const MIGRATION_FOLDERS = [
+  '20260101000000_init_phase1',
+  '20270102000000_phase21_hospital_onboarding',
+  '20270103000000_phase212_registration_reference_unique',
+  '20270104000000_phase22_department_staff_management',
+];
+
+function migrationSql(folder: string): string {
+  return readFileSync(join(process.cwd(), 'prisma', 'migrations', folder, 'migration.sql'), 'utf8');
+}
+
+/**
+ * Applies one migration the same way tests/db/pgPhase21Utils.applyMigration
+ * does on real PostgreSQL (naive statement split). Proving the Phase 2.2
+ * migration survives that splitter here means the CI suites' setup works.
+ */
+async function applyChunked(db: PGlite, folder: string): Promise<void> {
+  const statements = migrationSql(folder)
+    .split(/;\s*\n/)
+    .map((chunk) => chunk.trim())
+    .filter((chunk) => {
+      const withoutComments = chunk
+        .split('\n')
+        .filter((line) => !line.trim().startsWith('--'))
+        .join('\n')
+        .trim();
+      return withoutComments.length > 0;
+    });
+  for (const statement of statements) {
+    await db.exec(statement);
+  }
+}
+
 describe('Phase 1 migration SQL (real PostgreSQL semantics via PGlite)', () => {
   let db: PGlite;
   let userId: string;
@@ -148,4 +181,196 @@ describe('Phase 1 migration SQL (real PostgreSQL semantics via PGlite)', () => {
     );
     expect(audit.rows[0]?.actorUserId).toBeNull();
   });
+});
+
+describe('Phase 2.2 migration SQL (real PostgreSQL semantics via PGlite)', () => {
+  it('applies all migrations chunk-by-chunk (CI harness compatibility) and exposes the 2.2 enums', async () => {
+    const db = new PGlite();
+    try {
+      for (const folder of MIGRATION_FOLDERS) {
+        await applyChunked(db, folder);
+      }
+      const invitationStatuses = await db.query<{ enumlabel: string }>(
+        `SELECT e.enumlabel FROM pg_enum e JOIN pg_type t ON t.oid = e.enumtypid WHERE t.typname = 'StaffInvitationStatus' ORDER BY e.enumsortorder`,
+      );
+      expect(invitationStatuses.rows.map((r) => r.enumlabel)).toEqual([
+        'PENDING',
+        'ACCEPTED',
+        'DECLINED',
+        'REVOKED',
+        'EXPIRED',
+      ]);
+      const departmentStatuses = await db.query<{ enumlabel: string }>(
+        `SELECT e.enumlabel FROM pg_enum e JOIN pg_type t ON t.oid = e.enumtypid WHERE t.typname = 'DepartmentStatus'`,
+      );
+      const labels = departmentStatuses.rows.map((r) => r.enumlabel);
+      expect(labels).toContain('ARCHIVED');
+      expect(labels).not.toContain('INACTIVE');
+      const tables = await db.query<{ table_name: string }>(
+        `SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'`,
+      );
+      expect(tables.rows.map((r) => r.table_name)).toEqual(
+        expect.arrayContaining([
+          'HospitalStaffInvitation',
+          'MembershipDepartment',
+          'InvitationDepartment',
+        ]),
+      );
+    } finally {
+      await db.close();
+    }
+  }, 120_000);
+
+  it('backfills normalizedName and renames INACTIVE to ARCHIVED when upgrading legacy data', async () => {
+    const db = new PGlite();
+    try {
+      for (const folder of MIGRATION_FOLDERS.slice(0, 3)) {
+        await applyChunked(db, folder);
+      }
+      const hospital = await db.query<{ id: string }>(
+        `INSERT INTO "Hospital" (id, name, slug, "contactEmail", "updatedAt") VALUES (gen_random_uuid(), 'Legacy Hospital', 'legacy-hospital', 'l@test.io', now()) RETURNING id`,
+      );
+      const hospitalId = hospital.rows[0]!.id;
+      await db.query(
+        `INSERT INTO "Department" (id, "hospitalId", name, status, "updatedAt") VALUES (gen_random_uuid(), $1, '  Cardio   Logy ', 'ACTIVE', now())`,
+        [hospitalId],
+      );
+      await db.query(
+        `INSERT INTO "Department" (id, "hospitalId", name, status, "updatedAt") VALUES (gen_random_uuid(), $1, 'Old Ward', 'INACTIVE', now())`,
+        [hospitalId],
+      );
+
+      await applyChunked(db, MIGRATION_FOLDERS[3]!);
+
+      const departments = await db.query<{
+        name: string;
+        normalizedName: string;
+        status: string;
+        version: number;
+      }>(`SELECT name, "normalizedName", status, version FROM "Department" ORDER BY name`);
+      const byName = new Map(departments.rows.map((r) => [r.name, r]));
+      expect(byName.get('  Cardio   Logy ')?.normalizedName).toBe('cardio logy');
+      expect(byName.get('  Cardio   Logy ')?.status).toBe('ACTIVE');
+      expect(byName.get('  Cardio   Logy ')?.version).toBe(1);
+      expect(byName.get('Old Ward')?.status).toBe('ARCHIVED');
+      expect(byName.get('Old Ward')?.normalizedName).toBe('old ward');
+    } finally {
+      await db.close();
+    }
+  }, 120_000);
+
+  it('fails loudly (no silent merge) when legacy department names collide after normalization', async () => {
+    const db = new PGlite();
+    try {
+      for (const folder of MIGRATION_FOLDERS.slice(0, 3)) {
+        await applyChunked(db, folder);
+      }
+      const hospital = await db.query<{ id: string }>(
+        `INSERT INTO "Hospital" (id, name, slug, "contactEmail", "updatedAt") VALUES (gen_random_uuid(), 'Collision Hospital', 'collision-hospital', 'c@test.io', now()) RETURNING id`,
+      );
+      const hospitalId = hospital.rows[0]!.id;
+      await db.query(
+        `INSERT INTO "Department" (id, "hospitalId", name, "updatedAt") VALUES (gen_random_uuid(), $1, 'Cardiology', now())`,
+        [hospitalId],
+      );
+      await db.query(
+        `INSERT INTO "Department" (id, "hospitalId", name, "updatedAt") VALUES (gen_random_uuid(), $1, ' cardiology ', now())`,
+        [hospitalId],
+      );
+      await expect(applyChunked(db, MIGRATION_FOLDERS[3]!)).rejects.toThrow(
+        /duplicate key|unique/i,
+      );
+    } finally {
+      await db.close();
+    }
+  }, 120_000);
+
+  it('enforces pendingKey uniqueness among PENDING invitations and releases it on terminal states', async () => {
+    const db = new PGlite();
+    try {
+      for (const folder of MIGRATION_FOLDERS) {
+        await applyChunked(db, folder);
+      }
+      const admin = await db.query<{ id: string }>(
+        `INSERT INTO "User" (id, "firebaseUid", email, "fullName", "updatedAt") VALUES (gen_random_uuid(), 'uid-22-admin', 'admin22@test.io', 'Admin22', now()) RETURNING id`,
+      );
+      const hospital = await db.query<{ id: string }>(
+        `INSERT INTO "Hospital" (id, name, slug, "contactEmail", "updatedAt") VALUES (gen_random_uuid(), 'Invite Hospital', 'invite-hospital', 'i@test.io', now()) RETURNING id`,
+      );
+      const adminId = admin.rows[0]!.id;
+      const hospitalId = hospital.rows[0]!.id;
+      const pendingKey = `${hospitalId}|doc22@test.io|DOCTOR`;
+      const insertInvitation = (digestByte: string, status: string, key: string | null) =>
+        db.query(
+          `INSERT INTO "HospitalStaffInvitation" (id, "hospitalId", "invitedEmail", "normalizedEmail", role, status, "tokenDigest", "pendingKey", "expiresAt", "invitedById", "updatedAt")
+           VALUES (gen_random_uuid(), $1, 'Doc22@Test.io', 'doc22@test.io', 'DOCTOR', $2, '\\x${digestByte}'::bytea, $3, now() + interval '3 days', $4, now())`,
+          [hospitalId, status, key, adminId],
+        );
+
+      await insertInvitation('aa', 'PENDING', pendingKey);
+      await expect(insertInvitation('bb', 'PENDING', pendingKey)).rejects.toThrow(
+        /duplicate key|unique/i,
+      );
+      // A terminal row must release the key (CHECK constraint keeps them in sync).
+      await db.query(
+        `UPDATE "HospitalStaffInvitation" SET status = 'REVOKED', "pendingKey" = NULL WHERE "pendingKey" = $1`,
+        [pendingKey],
+      );
+      await insertInvitation('cc', 'PENDING', pendingKey);
+      // The CHECK forbids pendingKey on terminal rows and requires it while PENDING.
+      await expect(
+        db.query(
+          `UPDATE "HospitalStaffInvitation" SET status = 'EXPIRED' WHERE status = 'PENDING'`,
+        ),
+      ).rejects.toThrow(/check constraint/i);
+    } finally {
+      await db.close();
+    }
+  }, 120_000);
+
+  it('enforces composite tenant FKs on MembershipDepartment (cross-hospital assignment is impossible)', async () => {
+    const db = new PGlite();
+    try {
+      for (const folder of MIGRATION_FOLDERS) {
+        await applyChunked(db, folder);
+      }
+      const hospitalA = await db.query<{ id: string }>(
+        `INSERT INTO "Hospital" (id, name, slug, "contactEmail", "updatedAt") VALUES (gen_random_uuid(), 'Hospital A22', 'hospital-a22', 'a@test.io', now()) RETURNING id`,
+      );
+      const hospitalB = await db.query<{ id: string }>(
+        `INSERT INTO "Hospital" (id, name, slug, "contactEmail", "updatedAt") VALUES (gen_random_uuid(), 'Hospital B22', 'hospital-b22', 'b@test.io', now()) RETURNING id`,
+      );
+      const user = await db.query<{ id: string }>(
+        `INSERT INTO "User" (id, "firebaseUid", email, "fullName", "updatedAt") VALUES (gen_random_uuid(), 'uid-22-doc', 'doc22b@test.io', 'Doc22', now()) RETURNING id`,
+      );
+      const aId = hospitalA.rows[0]!.id;
+      const bId = hospitalB.rows[0]!.id;
+      const userId = user.rows[0]!.id;
+      const department = await db.query<{ id: string }>(
+        `INSERT INTO "Department" (id, "hospitalId", name, "normalizedName", "updatedAt") VALUES (gen_random_uuid(), $1, 'Cardiology', 'cardiology', now()) RETURNING id`,
+        [aId],
+      );
+      const membership = await db.query<{ id: string }>(
+        `INSERT INTO "HospitalMembership" (id, "userId", "hospitalId", role, "updatedAt") VALUES (gen_random_uuid(), $1, $2, 'DOCTOR', now()) RETURNING id`,
+        [userId, bId],
+      );
+      // Membership belongs to hospital B, department to hospital A: the
+      // composite (departmentId, hospitalId) FK must reject the join row.
+      await expect(
+        db.query(
+          `INSERT INTO "MembershipDepartment" (id, "membershipId", "departmentId", "hospitalId") VALUES (gen_random_uuid(), $1, $2, $3)`,
+          [membership.rows[0]!.id, department.rows[0]!.id, bId],
+        ),
+      ).rejects.toThrow(/foreign key/i);
+      // Normalized department names are unique per hospital at the DB level.
+      await expect(
+        db.query(
+          `INSERT INTO "Department" (id, "hospitalId", name, "normalizedName", "updatedAt") VALUES (gen_random_uuid(), $1, 'CARDIOLOGY', 'cardiology', now())`,
+          [aId],
+        ),
+      ).rejects.toThrow(/duplicate key|unique/i);
+    } finally {
+      await db.close();
+    }
+  }, 120_000);
 });

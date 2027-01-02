@@ -3,7 +3,8 @@
 -- DepartmentStatus.INACTIVE rows become ARCHIVED (rename is value-level).
 -- Normalized department columns are backfilled from existing display values.
 -- If legacy data already violates the new normalized uniqueness rules the
--- migration FAILS LOUDLY (no silent merge/rename/delete) — resolve manually.
+-- unique-index creation FAILS the migration loudly with the offending key
+-- values (no silent merge/rename/delete) — resolve manually, then re-run.
 
 -- Rename enum value (existing INACTIVE rows become ARCHIVED automatically)
 ALTER TYPE "DepartmentStatus" RENAME VALUE 'INACTIVE' TO 'ARCHIVED';
@@ -30,21 +31,10 @@ UPDATE "Department"
 SET "normalizedName" = lower(regexp_replace(btrim("name"), '\s+', ' ', 'g')),
     "normalizedCode" = CASE WHEN "code" IS NULL THEN NULL ELSE upper(btrim("code")) END;
 
--- Fail loudly on legacy normalized collisions instead of merging silently.
-DO $$
-DECLARE
-  conflict_count INTEGER;
-BEGIN
-  SELECT COUNT(*) INTO conflict_count FROM (
-    SELECT "hospitalId", "normalizedName"
-    FROM "Department"
-    GROUP BY "hospitalId", "normalizedName"
-    HAVING COUNT(*) > 1
-  ) conflicts;
-  IF conflict_count > 0 THEN
-    RAISE EXCEPTION 'Phase 2.2 migration blocked: % legacy department(s) share a normalized name within one hospital. Resolve manually; nothing was merged, renamed or deleted.', conflict_count;
-  END IF;
-END $$;
+-- NOTE: no deduplication is attempted. If legacy rows collide under the
+-- normalized uniqueness rules, the CREATE UNIQUE INDEX statements below
+-- fail the migration with the offending (hospitalId, normalizedName/code)
+-- values instead of silently merging, renaming or deleting rows.
 
 ALTER TABLE "Department" ALTER COLUMN "normalizedName" SET NOT NULL;
 

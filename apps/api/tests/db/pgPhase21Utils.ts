@@ -17,6 +17,7 @@ import { PrismaClient } from '@prisma/client';
 export const MIGRATION_PHASE1 = '20260101000000_init_phase1';
 export const MIGRATION_PHASE21 = '20270102000000_phase21_hospital_onboarding';
 export const MIGRATION_PHASE212 = '20270103000000_phase212_registration_reference_unique';
+export const MIGRATION_PHASE22 = '20270104000000_phase22_department_staff_management';
 
 export function requireTestDatabaseUrl(): string {
   const url = process.env.TEST_DATABASE_URL;
