@@ -1,0 +1,157 @@
+# VozAvira Phase 2.1 — Hospital Onboarding & Lifecycle Management
+
+Application-based hospital onboarding with transactional provisioning and
+organization lifecycle management, built on the unchanged Phase 1
+foundation (auth, RBAC, tenancy, CI). Approval provisions a hospital and
+its first administrator inside one PostgreSQL transaction; lifecycle
+suspension/disabling restricts that hospital immediately, server-side,
+without touching other hospitals or the patient workspace. Approval is
+onboarding into VozAvira — it is **not** government licensing,
+accreditation, or professional verification, and registration references
+are stored as unverified applicant-supplied strings.
+
+---
+
+## 1. Scope delivered
+
+- **Shared contracts** (`packages/shared`): `OrganizationType` and
+  `HospitalApplicationStatus` enums/labels, explicit application and
+  lifecycle state machines, 11 new permissions (matrix 17 → 28) and 13 new
+  error codes, strict Zod schemas for application create/update/submit/
+  withdraw, admin review actions and lifecycle transitions, and the
+  Phase 2.1 API types (incl. `ApproveApplicationResult`). No parallel
+  authorization system; roles are unchanged.
+- **Database**: one additive migration
+  (`20270102000000_phase21_hospital_onboarding`; the Phase 1 migration is
+  untouched) adding `HospitalApplication` (unique nullable
+  `createdHospitalId`), immutable `HospitalApplicationEvent`
+  (applicant message vs platform-only internal note),
+  `HospitalApplicationRevision` snapshots, `HospitalLifecycleEvent`, and
+  nullable/defaulted onboarding + lifecycle columns on `Hospital`
+  (organization type, structured address, website, registration reference,
+  `onboardingSource`, `approvedAt/By`, `statusChangedAt/By`,
+  `lifecycleVersion`) plus `previousState/newState/reason` on `AuditLog`.
+  Legacy hospitals/IDs/roles/audit rows are preserved (new fields null,
+  `lifecycleVersion = 1`); organization names are not globally unique.
+- **API**: applicant application CRUD with server-persisted drafts and
+  ownership-scoped 404s; platform review workspace with live counts,
+  server-side search/filter/sort/pagination; begin-review /
+  request-changes / approve / reject with reasons and optimistic
+  concurrency; transactional approval provisioning (claim →
+  eligibility/duplicate checks → hospital + initial `HOSPITAL_ADMIN`
+  membership → application APPROVED + lifecycle event + audit, all or
+  nothing; idempotent replay); hospital directory filters
+  (status/organization type); dedicated lifecycle transition endpoint
+  (reason + confirmation version, reactivation eligibility, transactional
+  audit); tenant-guard lifecycle semantics (SUSPENDED/DISABLED deny
+  members per-request; platform admins get narrowed inspection/lifecycle
+  permissions only). OpenAPI document extended.
+- **Web**: public `/register-your-organization` entry (+ landing CTA);
+  applicant dashboard and four-step form (server-persisted drafts,
+  reviewer-message banner, withdraw, approved-workspace shortcut);
+  platform applications queue + review page (revision snapshots, labelled
+  internal notes) + hospital directory/detail with lifecycle dialogs +
+  global lifecycle history; hospital profile organization identity rows
+  and website field; restricted-organization UX (switch hospital /
+  patient workspace).
+- **Docs**: this report, `HOSPITAL_ONBOARDING.md`, `HOSPITAL_LIFECYCLE.md`,
+  `DATABASE_SCHEMA.md`, `TENANT_ISOLATION.md`, `ROADMAP.md`, and Phase 2.1
+  sections in `RBAC.md`, `API.md`, `SECURITY.md`, `TESTING.md`.
+
+Out of scope (unchanged): department CRUD depth and general staff
+invitations (Phase 2.2), doctor professional verification (2.3),
+appointments/scheduling/queue/QR/payments/notifications/uploads/
+prescriptions/AI, and hospital deletion. No external notifications are
+sent in this phase; no review timelines are promised.
+
+## 2. Verification evidence (local, executed during development)
+
+| Gate | Result |
+|---|---|
+| Shared tests | 30/30 pass (state machines, schemas, permission invariants) |
+| API unit + integration (Supertest, in-memory repo) | 98/98 pass (71 Phase 1 + 27 Phase 2.1: ownership, mass-assignment, version conflicts, internal-note secrecy, revision snapshots, provisioning races, audit/membership rollback, lifecycle restriction/reactivation/concurrency) |
+| Migration proof (PGlite, embedded PostgreSQL) | Phase 1 suite still passes; additionally exercised locally: both migrations applied fresh, a Phase 1 legacy hospital inserted between them survives the upgrade with exact values (new columns null), application defaults and the unique `createdHospitalId` constraint enforced |
+| Web component tests (RTL) | 47/47 pass (30 Phase 1 + 17 Phase 2.1) |
+| Playwright listing | 68 listed (54 Phase 1 + 14 new Phase 2.1 journeys × 2 projects); execution on the PR's seeded staging tier |
+| Typecheck (all workspaces, strict) | clean |
+| Lint (ESLint, max-warnings=0) | clean (one unused import from the API commit removed) |
+| Format check (Prettier) | clean |
+| Production builds (API + web) | pass |
+| Prisma `generate` | pass via dummy engines in the authoring sandbox (binary hosts unreachable); schema hand-authored to match the migration; real-engine proof is the CI `database` job (generate + migrate deploy + drift diff) — no local claim beyond that |
+
+Notable test-caught fix: the shared `Dialog` effect depended on the
+inline `onClose` identity, so parent re-renders on each keystroke stole
+focus from controlled dialog fields and broke typing (all Phase 2.1
+reason/message dialogs). The effect now depends only on `open` and reads
+the callback via a ref; the regression is covered by the new component
+tests typing full multi-character reasons.
+
+Honest layering of concurrency evidence: API rollback/race proofs run
+against the in-memory repository’s transaction emulation with failure
+injection; exactly-one-hospital under concurrent approval against **real
+PostgreSQL** is proven by the Playwright API journey on the seeded
+staging tier. Neither layer is a substitute for the other.
+
+## 3. CI verification (executed on the PR)
+
+_Pending at first writing; updated with the PR run reference below before
+merge-ready sign-off. The PR is left open and unmerged for independent
+acceptance review; all seven jobs must be green on the exact final head._
+
+- `database`: real Prisma generate + `migrate deploy` (fresh) + drift
+  check + seed smoke on PostgreSQL — _see run link in PR_.
+- `e2e`: seeded Playwright tier with `E2E_REQUIRE_SEED=1` — listed /
+  executed / passed / skipped reported with reasons on the run.
+- `lint-format`, `typecheck`, `unit-tests`, `build`, `security` — _see run_.
+
+## 4. Security posture highlights
+
+Server-side enforcement of every transition and permission (frontend
+guards are supplementary); strict schemas reject mass assignment of
+status/reviewer/version fields; applicants cannot read, edit, approve, or
+even detect other users’ applications (404); internal notes never enter
+applicant serializers and Firebase UIDs never enter Phase 2.1 serializers;
+approval eligibility and duplicate-registration checks run inside the
+provisioning transaction; suspension/disabling is re-evaluated per request
+from the database (no claim freshness window); reactivation requires an
+eligible ACTIVE hospital admin and never resurrects suspended/revoked
+memberships; audit rows contain no secrets or clinical payloads. The
+transactional-audit guarantee is scoped precisely (application
+transitions, approval provisioning, lifecycle transitions) — draft
+create/update and Phase 1 operations remain best-effort, as documented in
+`docs/SECURITY.md`. No real patient data, no production database, and no
+live Firebase project were touched.
+
+## 5. Risks & follow-ups
+
+1. **CI is the real-PostgreSQL proof.** Hand-authored migration SQL +
+   sandbox dummy-engine generate means the `database` job’s fresh-apply
+   and drift check are load-bearing; treat any drift failure as a release
+   blocker, not a formality.
+2. **E2E journeys are new and long.** The serial onboarding file depends
+   on seeded emulator/API/DB exactly like Phase 1 workspaces; if it
+   flakes, fix fixture isolation (unique-per-attempt data is already the
+   convention) — never by skipping or weakening assertions.
+3. **Two shared error codes are reserved, not yet thrown**
+   (`APPLICATION_ACCESS_DENIED`, `APPLICATION_ALREADY_APPROVED`); behavior
+   today is 404-for-non-owners and idempotent-200 approval. Documented in
+   `docs/API.md`; revisit if product wants explicit codes.
+4. **Route permission checks precede the tenant guard** on hospital
+   routes (Phase 1 ordering, preserved): a caller whose only target
+   membership is suspended may see generic `FORBIDDEN` rather than
+   `MEMBERSHIP_INACTIVE`. Denial is unaffected; tests assert both.
+5. Outstanding from Phase 1, unchanged: independent penetration test,
+   legal/privacy review (DPDP), Firebase project hardening, MFA/App
+   Check, shared rate-limit store before scale-out. **No real clinical
+   data until those gates pass.**
+6. Next phases per `docs/ROADMAP.md`: 2.2 departments + staff invitations,
+   2.3 doctor professional verification, then scheduling/queue/payments/
+   notifications/records.
+
+## 6. Recommendation
+
+**READY, conditional on the PR’s seven CI jobs being green on the exact
+final head** (with the seeded e2e tier executing, including the new
+Phase 2.1 journeys). The branch is pushed for independent review and left
+open unmerged; do not merge a red head, and keep all seven checks required
+in branch protection. — VozAvira engineering.

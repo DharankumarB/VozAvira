@@ -1,0 +1,106 @@
+# Database schema
+
+Phase 1 baseline: `apps/api/prisma/migrations/20270101000000_init` (never
+edited after release). Phase 2.1 adds exactly one forward, additive
+migration: `20270102000000_phase21_hospital_onboarding`. All new columns on
+existing tables are nullable or defaulted, so Phase 1 rows, IDs, roles and
+audit history are preserved verbatim (verified by applying both migrations
+in sequence with a legacy row inserted between them).
+
+## New enums
+
+- `OrganizationType`: `GENERAL_HOSPITAL`, `SPECIALTY_HOSPITAL`,
+  `MULTISPECIALTY_HOSPITAL`, `INDEPENDENT_CLINIC`, `DENTAL_CLINIC`,
+  `EYE_CARE_CENTER`, `DIAGNOSTIC_CENTER`, `OTHER`.
+- `HospitalApplicationStatus`: `DRAFT`, `SUBMITTED`, `UNDER_REVIEW`,
+  `CHANGES_REQUESTED`, `APPROVED`, `REJECTED`, `WITHDRAWN`.
+
+`HospitalStatus` is unchanged (`ONBOARDING`, `ACTIVE`, `SUSPENDED`,
+`DISABLED`); lifecycle transitions reuse it (see docs/HOSPITAL_LIFECYCLE.md).
+
+## New models
+
+### HospitalApplication
+
+One row per onboarding application (applicants may hold several).
+Organization/contact/address fields mirror the application form
+(name, type + `otherTypeDescription`, contact person/email/phone,
+structured address lines, city, stateRegion, postalCode, country,
+timeZone, website, registrationReference, description). Workflow fields:
+`status` (default `DRAFT`), `version` (default 1, optimistic concurrency),
+`applicantId`, `reviewerId`, `submittedAt`, `reviewedAt`,
+`createdHospitalId` (**unique, nullable** — an application provisions at
+most one hospital; a hospital may be linked from at most one application),
+timestamps. Indexed by (applicantId, createdAt), (status, submittedAt),
+(status, createdAt) and reviewerId.
+
+### HospitalApplicationEvent
+
+Immutable transition log: `previousStatus` (nullable for creation),
+`newStatus`, `actorId`, applicant-visible `message`, platform-only
+`internalNote`, resulting `version`, `correlationId`. No update/delete
+endpoints exist. The applicant serializer never selects `internalNote` or
+actor internals beyond what the API contract specifies.
+
+### HospitalApplicationRevision
+
+Submission snapshots (`revisionNumber` unique per application): the full
+submitted payload plus `submittedAt`. A new revision is stored on every
+submission, preserving exactly what was reviewed even after later edits.
+
+### HospitalLifecycleEvent
+
+Organization lifecycle log: `hospitalId`, `previousStatus`, `newStatus`,
+`actorId`, `reason`, `correlationId`. Written in the same transaction as
+the status change and its audit record.
+
+## Extended models
+
+### Hospital (all nullable/defaulted — legacy rows unaffected)
+
+- `organizationType`, `otherTypeDescription`
+- `addressLine1`, `addressLine2`, `city`, `stateRegion`, `postalCode`,
+  `country` (structured address alongside Phase 1’s free-text `address`)
+- `website`, `registrationReference` (stored as supplied; **unverified** —
+  nothing treats it as licensing/accreditation evidence), `description`
+- `onboardingSource` (e.g. `APPLICATION` for Phase 2.1 provisioning,
+  `LEGACY_SEED` for seeded Phase 1 hospitals; null otherwise)
+- `approvedAt`, `approvedById`
+- `statusChangedAt`, `statusChangedById`
+- `lifecycleVersion` (default 1; incremented by every lifecycle transition
+  and used as the optimistic-concurrency token)
+
+Seeds: the two Phase 1 seed hospitals receive `organizationType` +
+`onboardingSource: 'LEGACY_SEED'`; no other seed fields are fabricated.
+Organization **names are not globally unique** (no unique constraint);
+`slug` remains unique and is de-duplicated at provisioning time.
+
+### AuditLog (nullable additions)
+
+- `previousState`, `newState`, `reason` — populated by the Phase 2.1
+  transactional audit writes (approval, application transitions, lifecycle
+  transitions). Phase 1 audit rows keep nulls; the AuditLog remains
+  append-only (no update/delete endpoints).
+
+## Integrity guarantees
+
+- Foreign keys: application → applicant/reviewer users; application →
+  created hospital (unique); events/revisions → application; lifecycle
+  events → hospital/user; hospital `approvedById`/`statusChangedById` →
+  user.
+- Version columns (`HospitalApplication.version`,
+  `Hospital.lifecycleVersion`) guard every mutating transition; services
+  claim rows with conditional updates (`status + version` predicates) so
+  concurrent writers cannot both succeed.
+- Approval/lifecycle writes happen inside single Prisma transactions
+  including their audit rows; draft creation/updates and Phase 1
+  operations keep the existing best-effort audit pattern (see
+  docs/SECURITY.md for the precise scope).
+
+## Migration verification
+
+CI (`database` job) applies all migrations to a fresh PostgreSQL database
+and runs a drift check (`prisma migrate diff` against the schema). The
+Phase 1 → 2.1 upgrade path preserves legacy hospitals with the new columns
+null and `lifecycleVersion = 1` (proven locally against an embedded
+PostgreSQL during development; real-PostgreSQL proof is the CI job).
