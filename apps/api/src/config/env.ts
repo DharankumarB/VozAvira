@@ -9,7 +9,14 @@ import { z } from 'zod';
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().min(1).max(65535).default(4000),
-  DATABASE_URL: z.string().min(1, 'DATABASE_URL is required').optional(),
+  DATABASE_URL: z.string().url('DATABASE_URL must be a valid connection URL').optional(),
+  // Direct (unpooled) connection used ONLY by Prisma migrations when the
+  // runtime DATABASE_URL goes through a pooler (Neon `-pooler` host).
+  // Wired to `directUrl` in schema.prisma; never used for app queries.
+  DATABASE_URL_UNPOOLED: z
+    .string()
+    .url('DATABASE_URL_UNPOOLED must be a valid connection URL')
+    .optional(),
   CORS_ALLOWED_ORIGINS: z.string().default('http://localhost:5173'),
   RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(60_000),
   RATE_LIMIT_MAX: z.coerce.number().int().positive().default(300),
@@ -26,6 +33,7 @@ export interface AppConfig {
   nodeEnv: 'development' | 'test' | 'production';
   port: number;
   databaseUrl?: string;
+  databaseUrlUnpooled?: string;
   corsAllowedOrigins: string[];
   rateLimitWindowMs: number;
   rateLimitMax: number;
@@ -70,6 +78,15 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     if (!data.DATABASE_URL) {
       throw new Error('DATABASE_URL is required in production.');
     }
+    if (data.DATABASE_URL.includes('-pooler.') && !data.DATABASE_URL_UNPOOLED) {
+      // Pooled runtime URL (Neon PgBouncer) without a direct URL: Prisma
+      // migrations must not run through the transaction-mode pooler
+      // (advisory locks/session state break). Fail closed at startup —
+      // set DATABASE_URL_UNPOOLED to the direct connection string.
+      throw new Error(
+        'DATABASE_URL_UNPOOLED (direct connection) is required in production when DATABASE_URL uses a pooled endpoint.',
+      );
+    }
     if (data.FIREBASE_AUTH_EMULATOR_HOST) {
       // Emulator mode skips signature verification in the Admin SDK, so it
       // must never be reachable from a production configuration. Fail at
@@ -82,6 +99,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     nodeEnv: data.NODE_ENV,
     port: data.PORT,
     ...(data.DATABASE_URL ? { databaseUrl: data.DATABASE_URL } : {}),
+    ...(data.DATABASE_URL_UNPOOLED ? { databaseUrlUnpooled: data.DATABASE_URL_UNPOOLED } : {}),
     corsAllowedOrigins,
     rateLimitWindowMs: data.RATE_LIMIT_WINDOW_MS,
     rateLimitMax: data.RATE_LIMIT_MAX,

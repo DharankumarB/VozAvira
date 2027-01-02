@@ -11,7 +11,12 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  url      = env("DATABASE_URL")
+  // Runtime queries use DATABASE_URL (pooled on Neon for serverless).
+  // Prisma migrations/introspection use DATABASE_URL_UNPOOLED (direct)
+  // when set — transaction-mode pooling breaks advisory locks. Local/CI
+  // set both to the same direct URL. See docs/NEON_DATABASE_SETUP.md.
+  url       = env("DATABASE_URL")
+  directUrl = env("DATABASE_URL_UNPOOLED")
 }
 
 enum AccountStatus {

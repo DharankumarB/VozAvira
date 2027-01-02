@@ -52,6 +52,14 @@ export function createApp(deps: CreateAppDeps) {
   });
 
   app.use(helmet());
+  // Authenticated clinical-workspace data must never sit in a shared cache
+  // (CDN/proxy) or browser back-forward cache after sign-out (D0 §29). The
+  // API has no public cacheable responses, so `no-store` applies globally,
+  // including errors and health/ready. Health checks don't need caching.
+  app.use((_req: Request, res: Response, next: NextFunction) => {
+    res.setHeader('Cache-Control', 'no-store');
+    next();
+  });
   app.use(
     cors({
       origin(origin, callback) {

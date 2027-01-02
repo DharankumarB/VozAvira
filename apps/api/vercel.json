@@ -1,0 +1,26 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "express",
+  "installCommand": "cd ../.. && npm ci",
+  "buildCommand": "cd ../.. && npm run build:shared && DATABASE_URL=${DATABASE_URL:-postgresql://build:build@localhost:5432/build} DATABASE_URL_UNPOOLED=${DATABASE_URL_UNPOOLED:-postgresql://build:build@localhost:5432/build} npm run db:generate --workspace=@vozavira/api && cd apps/api && npm run build",
+  "functions": {
+    "index.ts": {
+      "runtime": "nodejs22.x"
+    }
+  },
+  "regions": ["bom1"],
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        { "key": "X-Content-Type-Options", "value": "nosniff" },
+        { "key": "Referrer-Policy", "value": "no-referrer" },
+        { "key": "X-Frame-Options", "value": "DENY" },
+        {
+          "key": "Strict-Transport-Security",
+          "value": "max-age=63072000; includeSubDomains; preload"
+        }
+      ]
+    }
+  ]
+}

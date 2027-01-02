@@ -46,6 +46,7 @@ jobs:
       - run: npm run db:generate
         env:
           DATABASE_URL: postgresql://ci:ci@localhost:5432/placeholder
+          DATABASE_URL_UNPOOLED: postgresql://ci:ci@localhost:5432/placeholder
       - run: npm run typecheck
 
   unit-tests:
@@ -94,6 +95,7 @@ jobs:
           --health-interval 5s --health-timeout 5s --health-retries 10
     env:
       DATABASE_URL: postgresql://vozavira:vozavira@localhost:5432/vozavira
+      DATABASE_URL_UNPOOLED: postgresql://vozavira:vozavira@localhost:5432/vozavira
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -147,6 +149,7 @@ jobs:
       - run: npm run db:generate
         env:
           DATABASE_URL: postgresql://ci:ci@localhost:5432/placeholder
+          DATABASE_URL_UNPOOLED: postgresql://ci:ci@localhost:5432/placeholder
       - run: npm run build
 
   security:
@@ -182,6 +185,7 @@ jobs:
           --health-interval 5s --health-timeout 5s --health-retries 10
     env:
       DATABASE_URL: postgresql://vozavira:vozavira@localhost:5432/vozavira
+      DATABASE_URL_UNPOOLED: postgresql://vozavira:vozavira@localhost:5432/vozavira
       # Demo-only public Firebase web config: the browser SDK talks to the
       # local Auth emulator (below), so these values never reach a real
       # Firebase project. They are placeholders, not secrets.
