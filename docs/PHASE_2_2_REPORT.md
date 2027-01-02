@@ -68,39 +68,55 @@ appointments/scheduling/queue/QR/payments/notifications/uploads/
 prescriptions/AI, membership restore after revocation, and hospital
 deletion.
 
-## 2. Verification evidence (local, executed during development)
+## 2. Verification evidence (executed)
+
+Local (authoring sandbox: no PostgreSQL server, Prisma engine binaries
+unreachable — those suites execute in CI, §3):
 
 | Gate | Result |
 |---|---|
 | Shared tests | 41/41 pass (state machines, normalizers, schemas, permission invariants) |
-| API unit + integration (Supertest, in-memory repo) | 116/116 pass (100 prior + 16 Phase 2.2: department guards/conflicts, assignment rules, lifecycle gating, invitation token discipline incl. fragment-only link shape, digest≠raw persistence, email binding, rollback on injected audit failure) |
+| API unit + integration (Supertest, in-memory repo) | 120/120 pass (100 prior + 20 Phase 2.2/2.2.1 in `staffManagement.test.ts`: department guards/conflicts, assignment rules, lifecycle gating, invitation token discipline incl. fragment-only link shape, digest≠raw persistence, email binding, transactional inviter re-checks, role-escalation rejection, restricted-workspace denial matrix for suspended/revoked memberships, raw-token log-capture + redactor assertions) |
 | Migration proof (PGlite, embedded PostgreSQL) | 11/11 pass: all migrations apply cleanly **chunk-by-chunk** (the CI harness splitter), enum rename + normalized backfill on legacy rows, loud failure on legacy normalized collisions, `pendingKey` uniqueness/CHECK sync, composite tenant FKs |
-| Web component tests (RTL) | 61/61 pass (48 prior + 11 Phase 2.2 pages + 2 guard tests: fragment stripping, archive blocking explanation, suspend reason/confirmation gating, admin-membership exclusion, inactive-membership guard admission) |
-| Playwright listing | 104 listed expectation (70 prior + 17 new journeys J1–J17 × 2 projects = 34 new executions); **execution is CI-only** (needs emulator + API + PostgreSQL) — see §3 |
+| Web component tests (RTL) | 64/64 pass (48 prior + 11 Phase 2.2 pages + 2 guard tests + 3 `DoctorOverviewPage` restricted-workspace tests: fragment stripping, archive blocking explanation, suspend reason/confirmation gating, admin-membership exclusion, inactive-membership guard admission, suspended/revoked minimal display with no profile fetch) |
+| Playwright | **104 listed, 103 passed, 1 skipped, 0 failed** in CI (see §3) |
 | Typecheck (all workspaces, strict) | clean |
 | Production builds (API + web) | pass |
-| Prisma `generate`/`validate` | pass via dummy engines in the authoring sandbox (binary hosts unreachable); migration hand-authored; **real-engine proof is the CI `database` job** — no local claim beyond that |
+| Prisma `validate`/`generate` | pass locally via dummy engines; real-engine proof is the CI `database` job (drift gate + suite execution) |
 
-New real-PostgreSQL suites (written, fail-closed locally without
-`TEST_DATABASE_URL`): `postgresPhase22Rollback.test.ts` (8 tests —
-trigger-injected failures at audit/membership write steps prove
-accept/suspend/assign/archive/invite/revoke roll back with zero
-partial writes) and `postgresPhase22Concurrency.test.ts` (10 tests —
-paired races: double-accept, accept-vs-decline, accept-vs-rotate,
-double-suspend, suspend-vs-revoke, duplicate department/invitation
-creation, archive-vs-assign, archive-vs-invite, double-rotate).
-Both run in the CI `database` job (`test:db:prisma`); they have **not**
-executed yet at authoring time and must be green on the PR head before
-merge.
+Real-PostgreSQL suites (fail-closed without `TEST_DATABASE_URL`;
+executed by the CI `database` job — 68 tests total across
+`prisma.integration` (4), Phase 2.1 rollback (15) / upgrade (6), and
+Phase 2.2 rollback (16) / concurrency (17) / upgrade (10)):
+
+- `postgresPhase22Rollback.test.ts` (16): deterministic trigger
+  failures at audit/membership/profile/claim write steps prove every
+  multi-write Phase 2.2 operation rolls back with zero partial
+  writes; each test also has a positive control.
+- `postgresPhase22Concurrency.test.ts` (17): paired races from the
+  production services assert exactly one winner and a consistent
+  persisted end state (no duplicated memberships/profiles, no
+  archived-but-referenced departments, terminal invitation states
+  never double-consumed).
+- `postgresPhase22Upgrade.test.ts` (10): real-PostgreSQL
+  2.1.2 → 2.2 upgrade over synthetic legacy users, hospitals,
+  memberships, departments (incl. messy-whitespace + `INACTIVE`
+  rows), a doctor profile, an application + event, a lifecycle event
+  and an audit record — preservation of identifiers/values/
+  relationships, normalization backfill, `INACTIVE → ARCHIVED`
+  rename, lifecycle defaults, composite tenant-FK rejection,
+  `pendingKey` uniqueness/CHECK sync, loud failure on legacy
+  normalized collisions (separate database), Prisma compatibility,
+  and a zero-drift assertion against `schema.prisma`.
 
 Honest layering: Supertest proves API semantics against the in-memory
 repository's transaction emulation; PGlite proves migration SQL and
-schema invariants on a real PostgreSQL engine; the two new suites
-prove transactional/concurrency behavior of the production Prisma
-repository on networked PostgreSQL (CI); Playwright proves the browser
-journeys end-to-end (CI). No layer substitutes for another.
+schema invariants on a real PostgreSQL engine; the PostgreSQL suites
+prove transactional/concurrency/upgrade behavior of the production
+Prisma repository on networked PostgreSQL; Playwright proves the
+browser journeys end-to-end. No layer substitutes for another.
 
-Notable defects caught during development:
+Notable defects caught during development (Phase 2.2):
 
 - A suspended doctor lost the `DOCTOR` effective role, so the frontend
   guard redirected to `/403` and the new suspended EmptyState was
@@ -118,21 +134,96 @@ Notable defects caught during development:
   safely; collision detection now happens by failing the
   unique-index creation itself (same loud failure, splitter-safe).
 
-## 3. CI verification (required on the PR head)
+## 3. CI verification — executed (Phase 2.2.1)
 
-The PR must show all seven jobs green; in particular:
+All seven jobs **green on exact head
+`17a67e18706d03817f2460938e8ebf24696f2a09`** (PR #4, run
+`53282750694`): Production builds ✓, Typecheck ✓, Lint & formatting ✓,
+Dependency audit ✓, Unit & integration tests ✓, Database (migrate,
+drift, seed, Prisma suite) ✓, E2E (Playwright + emulator + API +
+PostgreSQL) ✓ — **103 passed / 1 skipped / 0 failed** (1.4m suite;
+104 listed = 70 prior + J1–J17 × 2 projects). The `database` job
+proves: fresh `migrate deploy` of all migrations, zero schema drift
+(`prisma migrate diff --from-migrations … --exit-code`), seed smoke
+test, and the full 68-test Prisma-over-TCP suite on real PostgreSQL.
 
-- `database`: real Prisma generate + `migrate deploy` (fresh apply of
-  the hand-authored 2.2 migration + drift check) and the
-  Prisma-over-TCP suites **including the two new Phase 2.2 suites**
-  above. This is the load-bearing proof for the row-lock/digest-bound
-  claim mechanics, which cannot execute against the sandbox's dummy
-  engines.
-- `e2e`: seeded tier executes J1–J17 in both projects (104 listed
-  total). Invitation-surface rate limiting (60/min/IP default) is not
-  raised for the job; journeys are serial and lean, but watch for
-  `429 RATE_LIMITED` flakes and fix by fixture economy, never by
-  skipping assertions.
+Reaching green took several CI iterations; each failure was
+root-caused from check-run annotations (job logs are not reachable
+from every environment) and fixed without weakening any assertion:
+
+| Run (head) | Failure | Root cause → correction |
+|---|---|---|
+| 53270601404 (2c5bdef) | Database drift gate; E2E J5 + workspaces departments | Migration created FKs for `HospitalMembership.suspendedById/revokedById` but `schema.prisma` declared them relation-less → added the matching relations. E2E: role label accessible name includes the required asterisk → unanchored locator; departments journey never opened the create dialog → open it first. |
+| 53271997538 (0963038) | Seed step | Seed still upserted departments via the removed `hospitalId+name` unique and omitted required `normalizedName` (never reached before — drift masked it; `seed.ts` is outside tsconfig include, noted) → seed now uses `hospitalId_normalizedName` + shared normalizer. |
+| 53272498875 (9dd8ff4) | Prisma suite: Phase 2.1 rollback (8), Phase 2.2 upgrade (1) | 2.1 suite DB stops at 2.1.2 while the generated client expects 2.2 columns (P2022) → apply `MIGRATION_PHASE22` in those suites' setup. Upgrade fixture cast a bound parameter `::text` into an enum column (PG 42804) → cast to `"MembershipRole"`. (Phase 2.2 rollback/concurrency suites passed in this run.) |
+| 53273398886 (9f7efe4) | Upgrade suite (2), ProfilePage unit flake | PostgreSQL 23505 wording is `… is duplicated` / `… already exists` → broadened matchers (behavior was correct). ProfilePage `user.clear()` raced the disabled-while-loading input → wait for enabled/value before interacting. |
+| 53274237271 (1d87d48) | E2E J8 + workspaces stat label | J8 signed out from `/staff/invitation`, which renders outside `WorkspaceLayout` (no Account menu) → sign out from the patient workspace. Overview stat renamed to `Active doctors` → assert that text. |
+| 53275241373 (7fcebd0) | E2E J9 | Dialog disables submit for department-less doctor invitations; J9 clicked the disabled button and expected the unreachable submit-handler message → assert the implemented rejection (message + disabled submit). |
+| 53276856444 (58d9e0f) | E2E J10 | Pending invitations are cards (Card renders `<section>`), not table rows → ancestor-scoped card locator; result dialog is modal → reload before UI sign-out; same-route hash navigation does not remount the accept page → reload after `goto(newLink)`. |
+| 53277935209 / 53278497313 (5d53b86, f4c91df) | J10 card locator; API 429s | Div-filter matched the grid wrapper → nearest-button-ancestor locator. Serial suite exceeded the API's 300/min limiter → raised limits for the CI E2E job's throwaway API only (production defaults unchanged). |
+| 53280078845 (e90f971) | E2E J17; ProfilePage flake | Declined-link reopen is hash-only navigation → reload. ProfilePage mounted inputs before values landed → wait for populated values. |
+| 53280617679 / 53282158189 (8d7bd6a, 858a38a) | E2E J14; workspaces-mobile listing | J14 clicked disabled Save → assert alert + disabled Save; second dialog could start from stale cache → reload first. Mobile list assertion assumed a table cell / first page → find the department via the page's own server-side search. E2E job timeout 25m → 40m (setup + serial suite). |
+| **53282750694 (17a67e1)** | **all green** | J14 fresh-state reload + precise `role=alert` assertion; workspaces search-based listing. |
+
+### 3.1 Rollback traceability (real PostgreSQL, `postgresPhase22Rollback.test.ts`)
+
+All 15 required scenarios are covered, each asserting persisted
+state after the injected failure (positive controls included):
+department create audit (audit INSERT), department update audit,
+department archive event (audit INSERT), invitation create audit,
+invitation rotation update+audit, membership insertion during
+acceptance, department-assignment join insertion, doctor-profile
+initialization during acceptance, invitation state-update claim
+during acceptance, acceptance audit, suspend audit, reactivate audit,
+revoke audit, membership-event creation (acceptance provisioning),
+and reassignment audit (assignment audit failure). Pre-existing
+Phase 2.1 rollback suite (15 tests) still passes against the 2.2
+schema in the same job.
+
+### 3.2 Concurrency traceability (real PostgreSQL, `postgresPhase22Concurrency.test.ts`)
+
+Paired races from the production services with persisted-state
+assertions: duplicate invitation creation (pendingKey arbitration),
+concurrent acceptance (single-use claim), acceptance vs decline,
+acceptance vs rotation, acceptance vs invitation revocation,
+acceptance vs hospital suspension (never provisions into a suspended
+hospital), acceptance vs inviter authority loss (no provisioning
+without an eligible inviter; token remains usable if eligibility is
+restored), acceptance vs department archiving (archive blocked,
+acceptance lands), concurrent doctor-profile initialization
+(dual-role concurrent accepts create at most one membership and at
+most one profile), concurrent department creation, concurrent
+archiving + assignment, concurrent lifecycle transitions
+(suspend/revoke, double-suspend), stale-version updates (rejected
+without side effects; current version still works afterwards), and
+invitation expiration races (concurrent accepts of an expired token
+both fail `INVITATION_EXPIRED`, pending slot freed). No scenario
+produces privilege escalation: granted roles always come from the
+invitation row (API suite also proves a smuggled `role` body field is
+rejected by the strict schema).
+
+### 3.3 Restricted workspace & invitation security (executed)
+
+- API: with a pre-suspension bearer token, suspension immediately
+  yields `403 MEMBERSHIP_INACTIVE` on tenant-guarded routes and
+  `403 FORBIDDEN` on permission-gated routes (permission checks run
+  first — denial either way, no data); revoked memberships behave
+  identically; reactivation restores access on the same token;
+  `/api/v1/profile` (personal patient workspace) and other active
+  hospitals are unaffected. Browser: suspended/revoked doctors see
+  only the minimal restricted display (hospital name + explanation),
+  no profile/department data is fetched; active control renders the
+  workspace (RTL `DoctorOverviewPage` suite + journeys J12/J13).
+- Invitations: raw tokens never persisted (SHA-256 digests only,
+  asserted unequal to the raw token in both encodings), never
+  logged (logger spy captures + shared redactor assertions), digests
+  and `pendingKey` absent from every admin/invitee response,
+  single-use and TTL-bound, rotation invalidates the old token,
+  verified-email binding (wrong-email accept/decline rejected
+  without consuming), transactional hospital-status and
+  inviter-eligibility re-checks at acceptance (rejected attempts
+  leave the token usable by the rightful invitee once eligibility is
+  restored), and no role restoration/escalation through acceptance.
 
 Live Firebase projects are never touched; the emulator + CI path
 remains the verification substitute, exactly as in prior phases.
@@ -157,13 +248,19 @@ data, no production database, no live Firebase project was touched.
 ## 5. Risks & follow-ups
 
 1. **CI is the real-engine proof** for the hand-authored migration
-   and the two new PostgreSQL suites. Treat any `database`-job
-   failure as a release blocker.
-2. **E2E journeys are new and long** (17 journeys, several multi-login
-   flows). If they flake, fix fixture isolation/locators — never by
-   skipping or weakening assertions. J7 ages an invitation via direct
-   test-database update (the only way to time-travel TTL), mirroring
-   the global-setup direct-seeding convention.
+   and the PostgreSQL suites; §3 records the executed green run and
+   the defects it exposed. Any future `database`-job failure is a
+   release blocker.
+2. **E2E journeys are long** (17 journeys, several multi-login
+   flows) and initially contained several test-side defects
+   (locators written against assumed markup, hash-only navigations,
+   modal-dialog interactions) that CI exposed one by one because the
+   suite aborts its tail on failure-budget/job-timeout. All are
+   fixed (§3); if new flakes appear, fix fixture isolation/locators
+   — never by skipping or weakening assertions. J7 ages an
+   invitation via direct test-database update (the only way to
+   time-travel TTL), mirroring the global-setup direct-seeding
+   convention.
 3. **Revocation is one-way in Phase 2.2** by design; a governed
    restore path needs its own acceptance review (identity proofing,
    audit, re-invitation semantics) in a later phase.
@@ -184,8 +281,12 @@ data, no production database, no live Firebase project was touched.
 
 ## 6. Recommendation
 
-**READY FOR INDEPENDENT REVIEW** once the PR head is green on all
-seven CI jobs (especially `database` executing the new PostgreSQL
-suites and `e2e` executing J1–J17). The PR is left open unmerged for
-independent acceptance review; do not merge a red head, and keep all
-seven checks required in branch protection. — VozAvira engineering.
+**READY FOR INDEPENDENT REVIEW.** Phase 2.2.1 executed the full
+verification matrix on exact head `17a67e1…`: all seven CI jobs
+green (§3, run 53282750694), including the real-PostgreSQL
+rollback/concurrency/upgrade suites and the complete Playwright
+set (103 passed / 1 skipped / 0 failed). **HOLD** applies only to
+merge itself: PR #4 is left OPEN and UNMERGED for independent
+acceptance review per instructions; do not merge a red head, and
+keep all seven checks required in branch protection. Phase 2.3 was
+not started. — VozAvira engineering.
