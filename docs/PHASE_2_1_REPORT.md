@@ -94,15 +94,27 @@ staging tier. Neither layer is a substitute for the other.
 
 ## 3. CI verification (executed on the PR)
 
-_Pending at first writing; updated with the PR run reference below before
-merge-ready sign-off. The PR is left open and unmerged for independent
-acceptance review; all seven jobs must be green on the exact final head._
+All seven jobs green on the PR head (run `53259673804` / e2e run
+`53259669055`, PR #3):
 
-- `database`: real Prisma generate + `migrate deploy` (fresh) + drift
-  check + seed smoke on PostgreSQL — _see run link in PR_.
-- `e2e`: seeded Playwright tier with `E2E_REQUIRE_SEED=1` — listed /
-  executed / passed / skipped reported with reasons on the run.
-- `lint-format`, `typecheck`, `unit-tests`, `build`, `security` — _see run_.
+- `database`: **pass** — real Prisma generate + `migrate deploy` on an
+  empty PostgreSQL, `migrate diff` drift check, seed smoke, Prisma-over-TCP
+  suite. This is the real-engine proof for the hand-authored migration.
+- `e2e`: **pass** — 68 listed, 67 passed, 1 skipped, 0 failed (49.8s of
+  test time). The single skip is the intentional Phase 1 mobile-project
+  landing skip; every seeded workspace journey — including all 14 new
+  Phase 2.1 onboarding/lifecycle executions across both projects, the
+  suspension/reactivation cycle, the rejection path, and the API-level
+  concurrent-approval check against real PostgreSQL — executed. Two
+  earlier heads failed this job on e2e-only issues (a wrong post-approval
+  navigation assumption, then a responsively-hidden mobile element
+  assertion); both were fixed in the spec without touching product code
+  or weakening assertions, and the fixes are in the commit history.
+- `lint-format`, `typecheck`, `unit-tests`, `build`, `security`: **pass**.
+
+Live Firebase projects were never touched (no credentials by design);
+the emulator + CI path remains the verification substitute, exactly as
+in Phase 1.
 
 ## 4. Security posture highlights
 
@@ -150,8 +162,9 @@ live Firebase project were touched.
 
 ## 6. Recommendation
 
-**READY, conditional on the PR’s seven CI jobs being green on the exact
-final head** (with the seeded e2e tier executing, including the new
-Phase 2.1 journeys). The branch is pushed for independent review and left
-open unmerged; do not merge a red head, and keep all seven checks required
-in branch protection. — VozAvira engineering.
+**READY**: all seven CI jobs are green on the PR head with the seeded
+e2e tier executing (67 passed / 1 intentional skip), including the
+real-PostgreSQL migration/drift proof and concurrent-approval journey.
+The PR is left open unmerged for independent acceptance review; do not
+merge a red head, and keep all seven checks required in branch
+protection. — VozAvira engineering.
