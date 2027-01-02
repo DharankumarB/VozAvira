@@ -21,11 +21,14 @@ try {
   const report = JSON.parse(readFileSync(file, 'utf8'));
   if (kind === 'playwright') {
     const stats = report.stats ?? {};
-    const passed = stats.expected ?? 0;
-    const failed = (stats.unexpected ?? 0) + (stats.flaky ?? 0);
+    // Playwright semantics: `expected` passed first-try, `flaky` failed then
+    // passed on retry (still a pass — job exits 0), `unexpected` truly failed.
+    const flaky = stats.flaky ?? 0;
+    const passed = (stats.expected ?? 0) + flaky;
+    const failed = stats.unexpected ?? 0;
     const skipped = stats.skipped ?? 0;
     notice(
-      `${label} total=${passed + failed + skipped} passed=${passed} failed=${failed} skipped=${skipped}`,
+      `${label} total=${passed + failed + skipped} passed=${passed} failed=${failed} skipped=${skipped} flaky=${flaky}`,
     );
   } else {
     const passed = report.numPassedTests ?? 0;
