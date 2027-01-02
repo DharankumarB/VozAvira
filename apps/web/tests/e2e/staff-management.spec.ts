@@ -833,10 +833,22 @@ test.describe('Phase 2.2 — responsive admin pages', () => {
           }
         }
         offenders.sort((a, b) => b.right - a.right);
+        // Ancestor chain of the first wide table: widths + computed overflow
+        // pinpoint where the scroll containment breaks.
+        const chain: string[] = [];
+        let node: HTMLElement | null = document.querySelector('table');
+        while (node && chain.length < 9) {
+          const style = getComputedStyle(node);
+          chain.push(
+            `${node.tagName.toLowerCase()}.${(node.getAttribute('class') ?? '').slice(0, 60)} w=${node.clientWidth} sw=${node.scrollWidth} ox=${style.overflowX} right=${Math.round(node.getBoundingClientRect().right)}`,
+          );
+          node = node.parentElement;
+        }
         return {
           scrollWidth: doc.scrollWidth,
           clientWidth: doc.clientWidth,
-          offenders: offenders.slice(0, 6),
+          offenders: offenders.slice(0, 3),
+          chain,
         };
       });
       expect(
