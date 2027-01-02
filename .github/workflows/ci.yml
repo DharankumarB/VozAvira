@@ -61,10 +61,10 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build:shared
-      - run: npm run test:shared -- --reporter=default --reporter=json --outputFile.json=/tmp/shared-results.json
-      - run: npm run test:api -- --reporter=default --reporter=json --outputFile.json=/tmp/api-results.json
+      - run: npm run test --workspace=@vozavira/shared -- --reporter=default --reporter=json --outputFile.json=/tmp/shared-results.json
+      - run: npm run test --workspace=@vozavira/api -- --reporter=default --reporter=json --outputFile.json=/tmp/api-results.json
       - run: npm run test:db --workspace=@vozavira/api -- --reporter=default --reporter=json --outputFile.json=/tmp/pglite-results.json
-      - run: npm run test:web -- --reporter=default --reporter=json --outputFile.json=/tmp/web-results.json
+      - run: npm run test --workspace=@vozavira/web -- --reporter=default --reporter=json --outputFile.json=/tmp/web-results.json
       - name: Report test counts (D0.1)
         if: always()
         run: |
@@ -253,7 +253,7 @@ jobs:
           # the job instead of silently skipping every workspace journey.
           E2E_REQUIRE_SEED: '1'
           PLAYWRIGHT_JSON_OUTPUT_NAME: /tmp/e2e-results.json
-        run: npm run test:e2e -- --add-reporter=json
+        run: npm run test:e2e --workspace=@vozavira/web -- --add-reporter=json
       - name: Report test counts (D0.1)
         if: always()
         run: node scripts/report-test-counts.mjs /tmp/e2e-results.json playwright playwright
