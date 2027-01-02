@@ -100,7 +100,8 @@ skipping the workspace journeys.
   skipped, 1 intentional mobile-project skip): the seed failed because the
   API defaulted to a different emulator project ID than the tokens' issuer.
   That mismatch is corrected in CI/local instructions and the seed is now
-  mandatory in CI; the corrected run must be green before merge. Live-
+  mandatory in CI; the corrected CI run executed the full suite (53 passed,
+  1 intentional mobile-project skip, 0 failed). Live-
   Firebase verification has **not** been performed and must not be claimed;
   the emulator path is the substitute. Everything listed as “no services
   needed” was executed locally and passes (114 + 6 tests, typechecks,

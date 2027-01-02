@@ -1,16 +1,18 @@
 # VozAvira Phase 1 — Final Report
 
-**Decision: HOLD pending the corrected e2e CI run.** The codebase is
-complete and verified locally and in CI (see evidence below), but an
-independent acceptance audit of the original PR head found that its green
-`e2e` job had silently skipped every seeded workspace journey (33 passed,
-20 workspace tests skipped, 1 intentional mobile-project skip) because the
-API defaulted to a different emulator project ID than the tokens' issuer.
-The follow-up correction aligns the project ID, makes a failed seed a hard
-CI failure (`E2E_REQUIRE_SEED=1`), rejects the emulator host in production
-API configuration, and corrects overstated audit/e2e documentation. Phase 1
-is READY only once the corrected commit is green on all seven mandatory CI
-jobs with the workspace tier actually executing.
+**Decision: READY (via the corrected follow-up commit).** An independent
+acceptance audit of the original PR head found that its green `e2e` job had
+silently skipped every seeded workspace journey (33 passed, 20 workspace
+tests skipped, 1 intentional mobile-project skip) because the API defaulted
+to a different emulator project ID than the tokens' issuer. The follow-up
+correction aligns the project ID, makes a failed seed a hard CI failure
+(`E2E_REQUIRE_SEED=1`), verifies seeded users through the emulator admin
+endpoint, fixes cross-project/mobile e2e isolation issues the now-real
+workspace tier exposed, rejects the emulator host in production API
+configuration, and corrects overstated audit/e2e documentation. On the
+corrected commit all seven mandatory CI jobs are green and the Playwright
+summary is 53 passed / 1 intentional skip / 0 failed, with every seeded
+workspace journey executing in both projects.
 
 ---
 
@@ -66,11 +68,12 @@ or insurance logic — and no placeholder presented as working software.
 - `e2e` job on the original PR head: Firebase Auth emulator + built API +
   Playwright reported **33 passed / 21 skipped** (20 seeded workspace tests
   skipped after the seed failed on the emulator project-ID mismatch, plus 1
-  intentional mobile-project skip). The corrected job must show the
-  workspace tier executing before merge.
+  intentional mobile-project skip). That false green is corrected above.
+- `e2e` job on the corrected commit: **53 passed / 1 skipped** (the single
+  intentional mobile-project landing skip), 0 failed — the seeded workspace
+  tier executes in both chromium and mobile-chrome projects.
 - All seven jobs (`lint-format`, `typecheck`, `unit-tests`, `database`,
-  `build`, `security`, `e2e`) were green on the original PR head; the
-  corrected commit must be green again with no workspace skips.
+  `build`, `security`, `e2e`) are green on the corrected commit.
 - Live Firebase projects were never touched from the sandbox (no
   credentials exist there by design); emulator coverage + CI is the
   verification path, and production Firebase setup is an operator
@@ -103,7 +106,7 @@ data until the pen test and legal review are complete.**
 
 ## 6. Recommendation
 
-The original PR head is **HOLD** (already merged before the audit completed)
-until the corrected follow-up commit is green on all seven CI jobs with the
-seeded workspace e2e tier executing. Keep all seven checks required in branch
-protection and do not merge a later red commit. — VozAvira engineering.
+The corrected follow-up commit is **READY**: all seven CI jobs are green
+with the seeded workspace e2e tier executing (53 passed / 1 intentional
+skip). Keep all seven checks required in branch protection and do not merge
+a later red commit. — VozAvira engineering.
