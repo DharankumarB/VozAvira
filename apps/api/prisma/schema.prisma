@@ -72,7 +72,15 @@ enum HospitalApplicationStatus {
 
 enum DepartmentStatus {
   ACTIVE
-  INACTIVE
+  ARCHIVED
+}
+
+enum StaffInvitationStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  REVOKED
+  EXPIRED
 }
 
 enum ThemePreference {
@@ -111,6 +119,10 @@ model User {
   reviewedApplications HospitalApplication[]    @relation("ApplicationReviewer")
   applicationEvents    HospitalApplicationEvent[] @relation("ApplicationEventActor")
   lifecycleEvents      HospitalLifecycleEvent[] @relation("LifecycleActor")
+  sentStaffInvitations HospitalStaffInvitation[] @relation("InvitationSender")
+  acceptedStaffInvitations HospitalStaffInvitation[] @relation("InvitationAcceptor")
+  createdDepartments   Department[]              @relation("DepartmentCreator")
+  archivedDepartments  Department[]              @relation("DepartmentArchiver")
   approvedHospitals    Hospital[]               @relation("HospitalApprovedBy")
   statusChangedHospitals Hospital[]             @relation("HospitalStatusChangedBy")
 
@@ -196,6 +208,9 @@ model Hospital {
   memberships    HospitalMembership[]
   doctorProfiles DoctorProfile[]
   departments    Department[]
+  staffInvitations HospitalStaffInvitation[]
+  membershipDepartments MembershipDepartment[]
+  invitationDepartments InvitationDepartment[]
   auditLogs      AuditLog[]
 
   approvedBy     User?                    @relation("HospitalApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull)
@@ -212,6 +227,11 @@ model Hospital {
 
 /// Tenant-scoped role assignment. The ONLY way a user gains DOCTOR /
 /// RECEPTIONIST / HOSPITAL_ADMIN capabilities, and only inside one hospital.
+/// Tenant-scoped role assignment. The ONLY way a user gains DOCTOR /
+/// RECEPTIONIST / HOSPITAL_ADMIN capabilities, and only inside one hospital.
+/// Phase 2.2 adds the lifecycle version + metadata and department
+/// assignments. Assignments join on the MEMBERSHIP (never the global User),
+/// so one person can hold different departments in different hospitals.
 model HospitalMembership {
   id        String           @id @default(uuid()) @db.Uuid
   userId    String           @db.Uuid
@@ -221,11 +241,22 @@ model HospitalMembership {
   createdAt DateTime         @default(now()) @db.Timestamptz(6)
   updatedAt DateTime         @updatedAt @db.Timestamptz(6)
 
-  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  hospital Hospital @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
+  // Phase 2.2 lifecycle metadata (nullable until first transition).
+  lifecycleVersion Int        @default(1)
+  suspendedAt      DateTime?  @db.Timestamptz(6)
+  suspendedById    String?    @db.Uuid
+  revokedAt        DateTime?  @db.Timestamptz(6)
+  revokedById      String?    @db.Uuid
+
+  user       User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  hospital   Hospital              @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
+  departments MembershipDepartment[]
+  acceptedInvitation HospitalStaffInvitation? @relation("InvitationAcceptedMembership")
 
   @@unique([userId, hospitalId])
+  @@unique([id, hospitalId])
   @@index([hospitalId, role])
+  @@index([hospitalId, status])
   @@index([status])
 }
 
@@ -250,19 +281,38 @@ model DoctorProfile {
   @@index([hospitalId, verificationStatus])
 }
 
+/// A tenant department. Phase 2.2: lifecycle ACTIVE/ARCHIVED (non-
+/// destructive), optimistic-concurrency version, optional code/location,
+/// and uniqueness on NORMALIZED name/code per hospital (the normalized
+/// columns are maintained by the service layer; see migration notes).
 model Department {
-  id          String           @id @default(uuid()) @db.Uuid
-  hospitalId  String           @db.Uuid
-  name        String
-  description String?
-  status      DepartmentStatus @default(ACTIVE)
-  createdAt   DateTime         @default(now()) @db.Timestamptz(6)
-  updatedAt   DateTime         @updatedAt @db.Timestamptz(6)
+  id             String           @id @default(uuid()) @db.Uuid
+  hospitalId     String           @db.Uuid
+  name           String
+  normalizedName String
+  code           String?
+  normalizedCode String?
+  description    String?
+  location       String?
+  status         DepartmentStatus @default(ACTIVE)
+  version        Int              @default(1)
+  createdById    String?          @db.Uuid
+  archivedById   String?          @db.Uuid
+  archivedAt     DateTime?        @db.Timestamptz(6)
+  createdAt      DateTime         @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime         @updatedAt @db.Timestamptz(6)
 
-  hospital Hospital @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
+  hospital          Hospital               @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
+  createdBy         User?                  @relation("DepartmentCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  archivedBy        User?                  @relation("DepartmentArchiver", fields: [archivedById], references: [id], onDelete: SetNull)
+  memberships       MembershipDepartment[]
+  invitations       InvitationDepartment[]
 
-  @@unique([hospitalId, name])
+  @@unique([id, hospitalId])
+  @@unique([hospitalId, normalizedName])
+  @@unique([hospitalId, normalizedCode])
   @@index([hospitalId, status])
+  @@index([hospitalId, createdAt])
 }
 
 /// An organization onboarding application. The applicant is a verified user;
@@ -377,6 +427,85 @@ model HospitalLifecycleEvent {
 
   @@index([hospitalId, createdAt])
   @@index([createdAt])
+}
+
+/// Membership ↔ department assignment (Phase 2.2). The composite foreign
+/// keys below (membershipId+hospitalId, departmentId+hospitalId) reference
+/// composite UNIQUE keys on the parent tables, so PostgreSQL itself rejects
+/// any cross-tenant assignment — application checks are defense-in-depth.
+model MembershipDepartment {
+  id           String   @id @default(uuid()) @db.Uuid
+  membershipId String   @db.Uuid
+  departmentId String   @db.Uuid
+  hospitalId   String   @db.Uuid
+  createdAt    DateTime @default(now()) @db.Timestamptz(6)
+
+  membership HospitalMembership @relation(fields: [membershipId, hospitalId], references: [id, hospitalId], onDelete: Cascade)
+  department Department         @relation(fields: [departmentId, hospitalId], references: [id, hospitalId], onDelete: Cascade)
+  hospital   Hospital           @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
+
+  @@unique([membershipId, departmentId])
+  @@index([departmentId, hospitalId])
+  @@index([hospitalId])
+}
+
+/// Secure staff invitation (Phase 2.2). Only the SHA-256 digest of the
+/// single-use token is stored (unique); raw tokens are returned exactly
+/// once at creation/rotation and never persisted or logged. `pendingKey`
+/// is a persisted uniqueness column (hospitalId|normalizedEmail|role while
+/// PENDING, NULL otherwise) so PostgreSQL — not check-then-insert — is the
+/// race arbiter for duplicate pending invitations.
+model HospitalStaffInvitation {
+  id                     String                @id @default(uuid()) @db.Uuid
+  hospitalId             String                @db.Uuid
+  invitedEmail           String
+  normalizedEmail        String
+  role                   MembershipRole
+  status                 StaffInvitationStatus @default(PENDING)
+  tokenDigest            Bytes                 @unique
+  pendingKey             String?               @unique
+  tokenVersion           Int                   @default(1)
+  version                Int                   @default(1)
+  expiresAt              DateTime              @db.Timestamptz(6)
+  invitedById            String                @db.Uuid
+  acceptedById           String?               @db.Uuid
+  acceptedMembershipId   String?               @unique @db.Uuid
+  acceptedAt             DateTime?             @db.Timestamptz(6)
+  declinedAt             DateTime?             @db.Timestamptz(6)
+  revokedAt              DateTime?             @db.Timestamptz(6)
+  revokedById            String?               @db.Uuid
+  createdAt              DateTime              @default(now()) @db.Timestamptz(6)
+  updatedAt              DateTime              @updatedAt @db.Timestamptz(6)
+
+  hospital           Hospital             @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
+  invitedBy          User                 @relation("InvitationSender", fields: [invitedById], references: [id], onDelete: Cascade)
+  acceptedBy         User?                @relation("InvitationAcceptor", fields: [acceptedById], references: [id], onDelete: SetNull)
+  acceptedMembership HospitalMembership?  @relation("InvitationAcceptedMembership", fields: [acceptedMembershipId, hospitalId], references: [id, hospitalId], onDelete: NoAction)
+  departments        InvitationDepartment[]
+
+  @@unique([id, hospitalId])
+  @@unique([acceptedMembershipId, hospitalId])
+  @@index([hospitalId, status])
+  @@index([hospitalId, normalizedEmail])
+  @@index([hospitalId, createdAt])
+}
+
+/// Departments proposed at invitation time. Same composite-FK tenant
+/// integrity as MembershipDepartment.
+model InvitationDepartment {
+  id           String   @id @default(uuid()) @db.Uuid
+  invitationId String   @db.Uuid
+  departmentId String   @db.Uuid
+  hospitalId   String   @db.Uuid
+  createdAt    DateTime @default(now()) @db.Timestamptz(6)
+
+  invitation HospitalStaffInvitation @relation(fields: [invitationId, hospitalId], references: [id, hospitalId], onDelete: Cascade)
+  department Department              @relation(fields: [departmentId, hospitalId], references: [id, hospitalId], onDelete: Cascade)
+  hospital   Hospital                @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
+
+  @@unique([invitationId, departmentId])
+  @@index([departmentId, hospitalId])
+  @@index([hospitalId])
 }
 
 /// Append-only security audit trail. Stores NO passwords, tokens, medical
