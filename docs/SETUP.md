@@ -87,8 +87,14 @@ npx firebase-tools emulators:start --only auth   # uses ./firebase.json (127.0.0
 Set `FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099` in `apps/api/.env` and
 `VITE_FIREBASE_AUTH_EMULATOR_URL=http://127.0.0.1:9099` plus any placeholder
 `VITE_FIREBASE_*` values in `apps/web/.env.local`. The API then verifies
-emulator-issued tokens without Admin credentials. **Never** set either
-emulator variable in a production deployment.
+emulator-issued tokens without Admin credentials. The emulator, web and API
+must all use the same project ID (the Admin SDK validates `aud`/`iss` even
+for emulator tokens) — e.g. start the emulator with
+`--project vozavira-e2e`, set `VITE_FIREBASE_PROJECT_ID=vozavira-e2e`, and set
+`FIREBASE_PROJECT_ID=vozavira-e2e` (a public project identifier, not a
+credential) in the API env. **Never** set either emulator variable in a
+production deployment; the API refuses to start in production if
+`FIREBASE_AUTH_EMULATOR_HOST` is set.
 
 ## 5. Seed, bootstrap, provision
 

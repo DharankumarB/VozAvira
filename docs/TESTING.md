@@ -5,7 +5,7 @@
 | Suite                | Location                                  | Engine                          | Tests | Needs external services? |
 | -------------------- | ----------------------------------------- | ------------------------------- | ----- | ------------------------ |
 | Shared contracts     | `packages/shared/tests/permissions.test.ts` | Vitest                          | 13    | No                       |
-| API unit + integration | `apps/api/tests/unit`, `tests/integration` | Vitest + Supertest (in-memory repo, fake token verifier) | 70 | No |
+| API unit + integration | `apps/api/tests/unit`, `tests/integration` | Vitest + Supertest (in-memory repo, fake token verifier) | 71 | No |
 | Migration proof      | `apps/api/tests/db/migration.test.ts`     | Vitest + PGlite (embedded PostgreSQL) | 6 | No server needed |
 | Prisma-over-TCP      | `apps/api/tests/db/prisma.integration.test.ts` | Vitest + real Prisma Client | — | Yes: `TEST_DATABASE_URL` after `migrate deploy` |
 | Web component        | `apps/web/src/**/*.test.tsx`              | Vitest + React Testing Library  | 29    | No                       |
@@ -14,7 +14,7 @@
 Run everything that needs no services:
 
 ```bash
-npm run test            # shared + API + web (118 tests)
+npm run test            # shared + API + web (113 tests)
 npm run test:db --workspace=@vozavira/api   # +6 migration proofs
 ```
 
@@ -71,10 +71,11 @@ responsive specs still run:
 
 ```bash
 # terminal 1: database + migrations (see docs/SETUP.md)
-# terminal 2: auth emulator
-npx firebase-tools emulators:start --only auth
+# terminal 2: auth emulator (project id must match terminals 3 and 4 —
+# the Admin SDK validates aud/iss even for emulator tokens)
+npx firebase-tools emulators:start --only auth --project vozavira-e2e
 # terminal 3: API against the migrated DB, emulator verification on
-FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 npm run dev:api
+FIREBASE_PROJECT_ID=vozavira-e2e FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 npm run dev:api
 # terminal 4: browser tests (builds the web app with demo Firebase config)
 npx playwright install chromium   # once
 VITE_FIREBASE_API_KEY=demo VITE_FIREBASE_AUTH_DOMAIN=demo.firebaseapp.com \
@@ -86,16 +87,25 @@ npm run test:e2e
 
 `tests/e2e/global-setup.ts` seeds emulator users through the real backend
 sync + direct-DB role grants (the operator paths), then writes
-`tests/e2e/.seeded.json` (git-ignored). CI's `e2e` job does exactly this.
+`tests/e2e/.seeded.json` (git-ignored). CI's `e2e` job does exactly this and
+sets `E2E_REQUIRE_SEED=1`, so a failed seed fails the job instead of silently
+skipping the workspace journeys.
 
 ## Honest limitations
 
 - The authoring sandbox for Phase 1 had no browser binaries, no PostgreSQL
-  server, no Java, and no route to Prisma engine downloads. The Playwright
-  and Prisma-over-TCP suites are wired into CI (above) and have now executed
-  and passed there (`database` and `e2e` jobs). Live-Firebase verification
-  has **not** been performed and must not be claimed; the emulator path is
-  the verified substitute. Everything listed as “no services needed” was
-  executed locally and passes (118 + 6 tests, typechecks, builds, lint).
-- No test is skipped in the mandatory suites. E2E workspace specs skip only
-  when the staging seed is unavailable, always with a printed reason.
+  server, no Java, and no route to Prisma engine downloads. The Prisma-over-
+  TCP suite executed and passed in CI (`database` job). The first `e2e` CI
+  run passed only the non-workspace tier (33 passed, 20 workspace tests
+  skipped, 1 intentional mobile-project skip): the seed failed because the
+  API defaulted to a different emulator project ID than the tokens' issuer.
+  That mismatch is corrected in CI/local instructions and the seed is now
+  mandatory in CI; the corrected run must be green before merge. Live-
+  Firebase verification has **not** been performed and must not be claimed;
+  the emulator path is the substitute. Everything listed as “no services
+  needed” was executed locally and passes (113 + 6 tests, typechecks,
+  builds, lint).
+- No test is skipped in the mandatory suites. Locally, e2e workspace specs
+  skip only when the staging seed is unavailable (with the reason printed);
+  in CI the seed is mandatory (`E2E_REQUIRE_SEED=1`) and a seed failure fails
+  the `e2e` job.

@@ -46,9 +46,11 @@ authorized (permission + tenant membership) by the API.
 
 **Auditability**
 - Administrative mutations (membership provisioning, department changes,
-  hospital/profile updates, platform bootstrap) write `AuditLog` rows
-  transactionally with actor, action, and minimized metadata — never
-  passwords, tokens, or clinical payloads (none exist in Phase 1).
+  hospital/profile updates, platform bootstrap) record `AuditLog` rows with
+  actor, action, and minimized metadata — never passwords, tokens, or
+  clinical payloads (none exist in Phase 1). Audit writes are best-effort
+  after the mutation succeeds: a failed write is logged with the correlation
+  ID for operations follow-up rather than failing the completed operation.
 - Platform admins can read the audit trail (`platform.audit.read`); nobody
   else can.
 

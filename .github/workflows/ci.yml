@@ -216,6 +216,7 @@ jobs:
         run: |
           npm run build:api
           NODE_ENV=development PORT=4000 \
+          FIREBASE_PROJECT_ID=vozavira-e2e \
           FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 \
           CORS_ALLOWED_ORIGINS=http://localhost:4173 \
           node apps/api/dist/server.js > api.log 2>&1 &
@@ -228,6 +229,10 @@ jobs:
         working-directory: apps/web
         run: npx playwright install --with-deps chromium
       - name: Run e2e suite
+        env:
+          # The services above are mandatory in CI: a failed seed must fail
+          # the job instead of silently skipping every workspace journey.
+          E2E_REQUIRE_SEED: '1'
         run: npm run test:e2e
       - name: Upload Playwright report on failure
         if: failure()

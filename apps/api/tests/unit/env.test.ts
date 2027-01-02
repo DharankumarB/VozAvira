@@ -38,6 +38,17 @@ describe('environment validation', () => {
     ).toThrow(/DATABASE_URL/);
   });
 
+  it('rejects the Firebase Auth emulator host in production', () => {
+    expect(() =>
+      loadConfig({
+        NODE_ENV: 'production',
+        DATABASE_URL: 'postgresql://x',
+        CORS_ALLOWED_ORIGINS: 'https://app.example.com',
+        FIREBASE_AUTH_EMULATOR_HOST: '127.0.0.1:9099',
+      } as NodeJS.ProcessEnv),
+    ).toThrow(/FIREBASE_AUTH_EMULATOR_HOST.*production/);
+  });
+
   it('names invalid fields without printing their values', () => {
     let message = '';
     try {
