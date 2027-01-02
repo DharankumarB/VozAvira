@@ -478,6 +478,9 @@ test.describe('Phase 2.2 — staff invitations', () => {
     await expect(page.getByRole('heading', { name: /invitation declined/i })).toBeVisible();
 
     await page.goto(invitation.invitationPath);
+    // Same-document hash-only change: reload so the accept page remounts
+    // and re-reads the (now declined) token.
+    await page.reload();
     await expect(page.getByRole('heading', { name: /invitation link is invalid/i })).toBeVisible();
   });
 });
