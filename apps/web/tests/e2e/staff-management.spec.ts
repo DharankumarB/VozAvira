@@ -397,11 +397,13 @@ test.describe('Phase 2.2 — staff invitations', () => {
 
     await loginAs(page, ADMIN_A);
     await page.goto('/hospital/invitations');
+    // Pending invitations are cards (the Card component renders a
+    // <section>); take the nearest ancestor of the email text that
+    // contains action buttons.
     const rotateCard = page
-      .locator('div')
-      .filter({ hasText: email })
-      .filter({ has: page.getByRole('button', { name: /rotate link/i }) })
-      .last();
+      .getByText(email, { exact: true })
+      .first()
+      .locator('xpath=ancestor::*[.//button][1]');
     await rotateCard.getByRole('button', { name: /rotate link/i }).click();
     await confirmSensitiveDialog(page, 'Rotate link', { checkbox: true });
     await expect(page.getByRole('heading', { name: /invitation link rotated/i })).toBeVisible();
@@ -434,10 +436,9 @@ test.describe('Phase 2.2 — staff invitations', () => {
     await loginAs(page, ADMIN_A);
     await page.goto('/hospital/invitations');
     const revokeCard = page
-      .locator('div')
-      .filter({ hasText: email })
-      .filter({ has: page.getByRole('button', { name: /^revoke$/i }) })
-      .last();
+      .getByText(email, { exact: true })
+      .first()
+      .locator('xpath=ancestor::*[.//button][1]');
     await revokeCard.getByRole('button', { name: /^revoke$/i }).click();
     await confirmSensitiveDialog(page, 'Revoke invitation', {
       reason: 'Sent to the wrong address during e2e setup.',

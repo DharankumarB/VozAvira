@@ -193,6 +193,11 @@ jobs:
       VITE_FIREBASE_APP_ID: 1:000000000000:web:demo000000000000000000
       VITE_FIREBASE_AUTH_EMULATOR_URL: http://127.0.0.1:9099
       VITE_API_BASE_URL: http://localhost:4000/api/v1
+      # The serial E2E suite drives the real API through hundreds of
+      # requests per minute; keep production limits out of the test
+      # instance (defaults in apps/api/src/config/env.ts are unchanged).
+      RATE_LIMIT_MAX: '100000'
+      STAFF_INVITATION_RATE_LIMIT_MAX: '100000'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
