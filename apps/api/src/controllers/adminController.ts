@@ -19,8 +19,18 @@ export function createAdminController(
       sendSuccess(res, await adminService.overview());
     }),
     hospitals: asyncHandler(async (req: Request, res: Response) => {
-      const query = validatedQuery<PaginationQuery & { search?: string }>(req);
-      const { items, meta } = await adminService.listHospitals(query, query.search);
+      const query = validatedQuery<
+        PaginationQuery & {
+          search?: string;
+          status?: 'ONBOARDING' | 'ACTIVE' | 'SUSPENDED' | 'DISABLED';
+          organizationType?: import('@vozavira/shared').OrganizationType;
+        }
+      >(req);
+      const { items, meta } = await adminService.listHospitals(query, {
+        ...(query.search ? { search: query.search } : {}),
+        ...(query.status ? { status: query.status } : {}),
+        ...(query.organizationType ? { organizationType: query.organizationType } : {}),
+      });
       sendSuccess(res, items, 200, meta);
     }),
     users: asyncHandler(async (req: Request, res: Response) => {

@@ -1,4 +1,4 @@
-import type { PaginationQuery } from '@vozavira/shared';
+import type { HospitalStatus, OrganizationType, PaginationQuery } from '@vozavira/shared';
 import type { VozAviraRepository } from '../repositories/types.js';
 import {
   offsetFor,
@@ -20,9 +20,14 @@ export class AdminService {
     return this.repo.platformOverviewCounts();
   }
 
-  async listHospitals(page: PaginationQuery, search?: string) {
+  async listHospitals(
+    page: PaginationQuery,
+    filters: { search?: string; status?: HospitalStatus; organizationType?: OrganizationType } = {},
+  ) {
     const result = await this.repo.listHospitals({
-      ...(search ? { search } : {}),
+      ...(filters.search ? { search: filters.search } : {}),
+      ...(filters.status ? { status: filters.status } : {}),
+      ...(filters.organizationType ? { organizationType: filters.organizationType } : {}),
       skip: offsetFor(page.page, page.pageSize),
       take: page.pageSize,
     });

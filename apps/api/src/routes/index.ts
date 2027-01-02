@@ -1,18 +1,31 @@
 import { Router, type RequestHandler } from 'express';
 import { z } from 'zod';
 import {
+  adminHospitalApplicationsQuerySchema,
   adminHospitalsQuerySchema,
   adminUsersQuerySchema,
+  approveApplicationSchema,
   auditLogsQuerySchema,
+  beginReviewApplicationSchema,
   createDepartmentSchema,
+  createHospitalApplicationSchema,
+  expectedVersionSchema,
+  hospitalLifecycleTransitionSchema,
   hospitalStaffQuerySchema,
+  lifecycleEventsQuerySchema,
+  paginationQuerySchema,
   provisionMembershipSchema,
+  rejectApplicationSchema,
+  requestChangesSchema,
+  submitHospitalApplicationSchema,
   updateDepartmentSchema,
   updateDoctorProfileSchema,
+  updateHospitalApplicationSchema,
   updateHospitalSchema,
   updatePreferencesSchema,
   updateProfileSchema,
   uuidSchema,
+  withdrawHospitalApplicationSchema,
 } from '@vozavira/shared';
 import type { AppConfig } from '../config/env.js';
 import type { VozAviraRepository } from '../repositories/types.js';
@@ -22,12 +35,18 @@ import type { ProfileService } from '../services/profileService.js';
 import type { HospitalService } from '../services/hospitalService.js';
 import type { DoctorService } from '../services/doctorService.js';
 import type { AdminService } from '../services/adminService.js';
+import type { HospitalApplicationService } from '../services/hospitalApplicationService.js';
+import type { HospitalLifecycleService } from '../services/hospitalLifecycleService.js';
 import { createHealthController } from '../controllers/healthController.js';
 import { createAuthController } from '../controllers/authController.js';
 import { createProfileController } from '../controllers/profileController.js';
 import { createHospitalController } from '../controllers/hospitalController.js';
 import { createDoctorController } from '../controllers/doctorController.js';
 import { createAdminController } from '../controllers/adminController.js';
+import {
+  createHospitalApplicationController,
+  createPlatformHospitalController,
+} from '../controllers/hospitalApplicationController.js';
 import {
   authenticate,
   requireAccountActive,
@@ -42,6 +61,7 @@ import { openApiSpec } from './openapi.js';
 
 const hospitalParams = z.object({ hospitalId: uuidSchema }).strict();
 const departmentParams = z.object({ hospitalId: uuidSchema, departmentId: uuidSchema }).strict();
+const applicationParams = z.object({ applicationId: uuidSchema }).strict();
 
 export interface RouteServices {
   authService: AuthService;
@@ -49,6 +69,8 @@ export interface RouteServices {
   hospitalService: HospitalService;
   doctorService: DoctorService;
   adminService: AdminService;
+  hospitalApplicationService: HospitalApplicationService;
+  hospitalLifecycleService: HospitalLifecycleService;
 }
 
 /**
@@ -73,6 +95,8 @@ export function createApiRouter(deps: {
   const hospitals = createHospitalController(services.hospitalService);
   const doctor = createDoctorController(services.doctorService);
   const admin = createAdminController(services.adminService, config, authVerifier);
+  const applications = createHospitalApplicationController(services.hospitalApplicationService);
+  const platformHospitals = createPlatformHospitalController(services.hospitalLifecycleService);
 
   const authenticated = authenticate(authVerifier, repo);
   const personalMw: RequestHandler[] = [
@@ -234,6 +258,131 @@ export function createApiRouter(deps: {
     ...platformMw,
     requirePermission('platform.overview.read'),
     admin.systemHealth,
+  );
+
+  // --- Phase 2.1: hospital onboarding applications (applicant-scoped) ---
+  // Verified + active accounts only (tenantMw). Ownership is enforced in the
+  // service (non-owners receive 404 APPLICATION_NOT_FOUND).
+  router.post(
+    '/hospital-applications',
+    ...tenantMw,
+    validate({ body: createHospitalApplicationSchema }),
+    requirePermission('hospital.application.create'),
+    applications.create,
+  );
+  router.get(
+    '/hospital-applications/mine',
+    ...tenantMw,
+    validate({ query: paginationQuerySchema }),
+    requirePermission('hospital.application.readOwn'),
+    applications.listMine,
+  );
+  router.get(
+    '/hospital-applications/:applicationId',
+    ...tenantMw,
+    validate({ params: applicationParams }),
+    requirePermission('hospital.application.readOwn'),
+    applications.getMine,
+  );
+  router.patch(
+    '/hospital-applications/:applicationId',
+    ...tenantMw,
+    validate({ params: applicationParams, body: updateHospitalApplicationSchema }),
+    requirePermission('hospital.application.updateOwn'),
+    applications.updateMine,
+  );
+  router.post(
+    '/hospital-applications/:applicationId/submit',
+    ...tenantMw,
+    validate({ params: applicationParams, body: submitHospitalApplicationSchema }),
+    requirePermission('hospital.application.submitOwn'),
+    applications.submit,
+  );
+  router.post(
+    '/hospital-applications/:applicationId/withdraw',
+    ...tenantMw,
+    validate({ params: applicationParams, body: withdrawHospitalApplicationSchema }),
+    requirePermission('hospital.application.withdrawOwn'),
+    applications.withdraw,
+  );
+
+  // --- Phase 2.1: platform review workspace + organization lifecycle ---
+  // /stats is registered before /:applicationId so it is never captured as a UUID.
+  router.get(
+    '/admin/hospital-applications/stats',
+    ...platformMw,
+    requirePermission('platform.hospitalApplications.read'),
+    platformHospitals.applicationStats,
+  );
+  router.get(
+    '/admin/hospital-applications',
+    ...platformMw,
+    validate({ query: adminHospitalApplicationsQuerySchema }),
+    requirePermission('platform.hospitalApplications.read'),
+    platformHospitals.listApplications,
+  );
+  router.get(
+    '/admin/hospital-applications/:applicationId',
+    ...platformMw,
+    validate({ params: applicationParams }),
+    requirePermission('platform.hospitalApplications.read'),
+    platformHospitals.getApplication,
+  );
+  router.post(
+    '/admin/hospital-applications/:applicationId/begin-review',
+    ...platformMw,
+    validate({ params: applicationParams, body: beginReviewApplicationSchema }),
+    requirePermission('platform.hospitalApplications.review'),
+    platformHospitals.beginReview,
+  );
+  router.post(
+    '/admin/hospital-applications/:applicationId/request-changes',
+    ...platformMw,
+    validate({ params: applicationParams, body: requestChangesSchema }),
+    requirePermission('platform.hospitalApplications.review'),
+    platformHospitals.requestChanges,
+  );
+  router.post(
+    '/admin/hospital-applications/:applicationId/approve',
+    ...platformMw,
+    validate({ params: applicationParams, body: approveApplicationSchema }),
+    requirePermission('platform.hospitalApplications.approve'),
+    platformHospitals.approve,
+  );
+  router.post(
+    '/admin/hospital-applications/:applicationId/reject',
+    ...platformMw,
+    validate({ params: applicationParams, body: rejectApplicationSchema }),
+    requirePermission('platform.hospitalApplications.reject'),
+    platformHospitals.reject,
+  );
+  router.get(
+    '/admin/hospitals/:hospitalId',
+    ...platformMw,
+    validate({ params: hospitalParams }),
+    requirePermission('platform.hospitals.read'),
+    platformHospitals.getHospital,
+  );
+  router.get(
+    '/admin/hospitals/:hospitalId/lifecycle',
+    ...platformMw,
+    validate({ params: hospitalParams, query: lifecycleEventsQuerySchema }),
+    requirePermission('platform.hospitals.lifecycle.read'),
+    platformHospitals.listLifecycle,
+  );
+  router.post(
+    '/admin/hospitals/:hospitalId/lifecycle/transition',
+    ...platformMw,
+    validate({ params: hospitalParams, body: hospitalLifecycleTransitionSchema }),
+    requirePermission('platform.hospitals.lifecycle.manage'),
+    platformHospitals.transitionLifecycle,
+  );
+  router.get(
+    '/admin/lifecycle-events',
+    ...platformMw,
+    validate({ query: lifecycleEventsQuerySchema }),
+    requirePermission('platform.hospitals.lifecycle.read'),
+    platformHospitals.listAllLifecycle,
   );
 
   return router;

@@ -232,6 +232,13 @@ export interface HospitalApplicationStats {
   withdrawn: number;
 }
 
+export interface ApproveApplicationResult {
+  application: HospitalApplicationSummary;
+  hospital: HospitalSummary;
+  /** True when a repeated/concurrent approval returned the existing hospital. */
+  alreadyApproved: boolean;
+}
+
 export interface HospitalLifecycleEventSummary {
   id: string;
   hospitalId: string;

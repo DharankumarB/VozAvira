@@ -11,6 +11,8 @@ import { ProfileService } from './services/profileService.js';
 import { HospitalService } from './services/hospitalService.js';
 import { DoctorService } from './services/doctorService.js';
 import { AdminService } from './services/adminService.js';
+import { HospitalApplicationService } from './services/hospitalApplicationService.js';
+import { HospitalLifecycleService } from './services/hospitalLifecycleService.js';
 import type { Logger } from './utils/logger.js';
 import { ERROR_CODES } from '@vozavira/shared';
 import { AppError, normalizeError, sendError } from './utils/errors.js';
@@ -111,6 +113,8 @@ export function createApp(deps: CreateAppDeps) {
     hospitalService: new HospitalService(repo, logger),
     doctorService: new DoctorService(repo, logger),
     adminService: new AdminService(repo, logger),
+    hospitalApplicationService: new HospitalApplicationService(repo, logger),
+    hospitalLifecycleService: new HospitalLifecycleService(repo, logger),
   };
   app.use('/api/v1', createApiRouter({ config, repo, authVerifier, services }));
 

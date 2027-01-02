@@ -56,6 +56,7 @@ export class HospitalService {
         ...(input.contactPhone !== undefined ? { contactPhone: input.contactPhone } : {}),
         ...(input.address !== undefined ? { address: input.address } : {}),
         ...(input.timeZone !== undefined ? { timeZone: input.timeZone } : {}),
+        ...(input.website !== undefined ? { website: input.website } : {}),
       });
       await writeAudit(this.repo, this.logger, {
         actorUserId: actor.userId,

@@ -83,3 +83,34 @@ export function isUniqueViolation(error: unknown): boolean {
     error !== null && typeof error === 'object' && (error as { code?: unknown }).code === 'P2002'
   );
 }
+
+/**
+ * Repository-layer coded error (Phase 2.1 transactional operations). Keeps
+ * the repository free of HTTP types while letting services map failures to
+ * stable AppErrors via `toAppError`.
+ */
+export function codedRepoError(
+  code: ErrorCode,
+  status: number,
+  message: string,
+): Error & { code: ErrorCode; status: number } {
+  return Object.assign(new Error(message), { code, status });
+}
+
+/** Maps a coded repository error onto an AppError; anything else passes through. */
+export function toAppError(error: unknown): unknown {
+  if (error instanceof AppError) return error;
+  if (error !== null && typeof error === 'object') {
+    const candidate = error as { code?: unknown; status?: unknown; message?: unknown };
+    const knownCodes = new Set<string>(Object.values(ERROR_CODES));
+    if (
+      typeof candidate.code === 'string' &&
+      knownCodes.has(candidate.code) &&
+      typeof candidate.status === 'number' &&
+      typeof candidate.message === 'string'
+    ) {
+      return new AppError(candidate.status, candidate.code as ErrorCode, candidate.message);
+    }
+  }
+  return error;
+}

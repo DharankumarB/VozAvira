@@ -45,7 +45,7 @@ export const openApiSpec = {
     title: 'VozAvira API',
     version: '0.1.0',
     description:
-      'Phase 1: authentication/profile synchronization, role-based workspaces, hospital tenant isolation and platform administration. Appointment/queue/AI/payment features are future phases and are intentionally absent.',
+      'Phase 1+2.1: authentication/profile synchronization, role-based workspaces, hospital tenant isolation, platform administration, hospital onboarding applications and organization lifecycle management. Appointment/queue/AI/payment features are future phases and are intentionally absent.',
   },
   servers: [{ url: '/api/v1' }],
   components: {
@@ -84,6 +84,11 @@ export const openApiSpec = {
           'Authoritative profile: roles/memberships resolved server-side from the database.',
       },
       Hospital: { type: 'object' },
+      HospitalApplication: { type: 'object' },
+      HospitalApplicationDetail: { type: 'object' },
+      AdminHospitalApplicationDetail: { type: 'object' },
+      HospitalLifecycleEvent: { type: 'object' },
+      ApplicationStats: { type: 'object' },
       Department: { type: 'object' },
       DoctorProfile: { type: 'object' },
       Preferences: { type: 'object' },
@@ -315,6 +320,217 @@ export const openApiSpec = {
         summary: 'Non-sensitive system health (platform admin)',
         security: bearer,
         responses: { 200: envelope({ type: 'object' }) },
+      },
+    },
+    '/hospital-applications': {
+      post: {
+        summary: 'Create a hospital onboarding application draft (verified user)',
+        security: bearer,
+        responses: {
+          201: envelope({ $ref: '#/components/schemas/HospitalApplication' }),
+          400: errorResponse(),
+          401: errorResponse(),
+          403: errorResponse(),
+        },
+      },
+    },
+    '/hospital-applications/mine': {
+      get: {
+        summary: "List the caller's own applications (paginated)",
+        security: bearer,
+        parameters: [pageRef, pageSizeRef],
+        responses: {
+          200: envelope({
+            type: 'array',
+            items: { $ref: '#/components/schemas/HospitalApplication' },
+          }),
+        },
+      },
+    },
+    '/hospital-applications/{applicationId}': {
+      get: {
+        summary: "The caller's application with applicant-visible history (404 for non-owners)",
+        security: bearer,
+        responses: {
+          200: envelope({ $ref: '#/components/schemas/HospitalApplicationDetail' }),
+          404: errorResponse(),
+        },
+      },
+      patch: {
+        summary: 'Update an editable draft (optimistic concurrency via expectedVersion)',
+        security: bearer,
+        responses: {
+          200: envelope({ $ref: '#/components/schemas/HospitalApplication' }),
+          400: errorResponse(),
+          404: errorResponse(),
+          409: errorResponse(),
+        },
+      },
+    },
+    '/hospital-applications/{applicationId}/submit': {
+      post: {
+        summary: 'Submit a complete draft for platform review (snapshots a revision)',
+        security: bearer,
+        responses: {
+          200: envelope({ $ref: '#/components/schemas/HospitalApplication' }),
+          400: errorResponse(),
+          404: errorResponse(),
+          409: errorResponse(),
+        },
+      },
+    },
+    '/hospital-applications/{applicationId}/withdraw': {
+      post: {
+        summary: 'Withdraw an application while DRAFT/SUBMITTED/CHANGES_REQUESTED',
+        security: bearer,
+        responses: {
+          200: envelope({ $ref: '#/components/schemas/HospitalApplication' }),
+          400: errorResponse(),
+          404: errorResponse(),
+          409: errorResponse(),
+        },
+      },
+    },
+    '/admin/hospital-applications': {
+      get: {
+        summary: 'Platform application directory (search/status/type/date filters, paginated)',
+        security: bearer,
+        parameters: [pageRef, pageSizeRef],
+        responses: {
+          200: envelope({
+            type: 'array',
+            items: { $ref: '#/components/schemas/HospitalApplication' },
+          }),
+          403: errorResponse(),
+        },
+      },
+    },
+    '/admin/hospital-applications/stats': {
+      get: {
+        summary: 'Application counts by status (platform admin)',
+        security: bearer,
+        responses: {
+          200: envelope({ $ref: '#/components/schemas/ApplicationStats' }),
+          403: errorResponse(),
+        },
+      },
+    },
+    '/admin/hospital-applications/{applicationId}': {
+      get: {
+        summary: 'Full application review detail incl. internal notes and revision snapshots',
+        security: bearer,
+        responses: {
+          200: envelope({ $ref: '#/components/schemas/AdminHospitalApplicationDetail' }),
+          403: errorResponse(),
+          404: errorResponse(),
+        },
+      },
+    },
+    '/admin/hospital-applications/{applicationId}/begin-review': {
+      post: {
+        summary: 'SUBMITTED -> UNDER_REVIEW (platform admin, expectedVersion required)',
+        security: bearer,
+        responses: {
+          200: envelope({ $ref: '#/components/schemas/HospitalApplication' }),
+          403: errorResponse(),
+          404: errorResponse(),
+          409: errorResponse(),
+        },
+      },
+    },
+    '/admin/hospital-applications/{applicationId}/request-changes': {
+      post: {
+        summary:
+          'UNDER_REVIEW -> CHANGES_REQUESTED with applicant-visible message (platform admin)',
+        security: bearer,
+        responses: {
+          200: envelope({ $ref: '#/components/schemas/HospitalApplication' }),
+          400: errorResponse(),
+          403: errorResponse(),
+          404: errorResponse(),
+          409: errorResponse(),
+        },
+      },
+    },
+    '/admin/hospital-applications/{applicationId}/approve': {
+      post: {
+        summary:
+          'UNDER_REVIEW -> APPROVED: transactionally provisions the hospital + initial administrator (idempotent)',
+        security: bearer,
+        responses: {
+          200: envelope({ type: 'object' }),
+          400: errorResponse(),
+          403: errorResponse(),
+          404: errorResponse(),
+          409: errorResponse(),
+        },
+      },
+    },
+    '/admin/hospital-applications/{applicationId}/reject': {
+      post: {
+        summary: 'UNDER_REVIEW -> REJECTED with required applicant-visible reason (platform admin)',
+        security: bearer,
+        responses: {
+          200: envelope({ $ref: '#/components/schemas/HospitalApplication' }),
+          400: errorResponse(),
+          403: errorResponse(),
+          404: errorResponse(),
+          409: errorResponse(),
+        },
+      },
+    },
+    '/admin/hospitals/{hospitalId}': {
+      get: {
+        summary: 'Operational hospital detail (platform admin)',
+        security: bearer,
+        responses: {
+          200: envelope({ $ref: '#/components/schemas/Hospital' }),
+          403: errorResponse(),
+          404: errorResponse(),
+        },
+      },
+    },
+    '/admin/hospitals/{hospitalId}/lifecycle': {
+      get: {
+        summary: 'Organization lifecycle history for one hospital (paginated)',
+        security: bearer,
+        parameters: [pageRef, pageSizeRef],
+        responses: {
+          200: envelope({
+            type: 'array',
+            items: { $ref: '#/components/schemas/HospitalLifecycleEvent' },
+          }),
+          403: errorResponse(),
+          404: errorResponse(),
+        },
+      },
+    },
+    '/admin/hospitals/{hospitalId}/lifecycle/transition': {
+      post: {
+        summary:
+          'Suspend / disable / reactivate an organization (platform admin, transactional audit)',
+        security: bearer,
+        responses: {
+          200: envelope({ $ref: '#/components/schemas/Hospital' }),
+          400: errorResponse(),
+          403: errorResponse(),
+          404: errorResponse(),
+          409: errorResponse(),
+        },
+      },
+    },
+    '/admin/lifecycle-events': {
+      get: {
+        summary: 'Global organization lifecycle history (paginated)',
+        security: bearer,
+        parameters: [pageRef, pageSizeRef],
+        responses: {
+          200: envelope({
+            type: 'array',
+            items: { $ref: '#/components/schemas/HospitalLifecycleEvent' },
+          }),
+          403: errorResponse(),
+        },
       },
     },
   },
