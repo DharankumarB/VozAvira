@@ -821,11 +821,27 @@ test.describe('Phase 2.2 — responsive admin pages', () => {
       await page.waitForLoadState('networkidle');
       const overflow = await page.evaluate(() => {
         const doc = document.documentElement;
-        return { scrollWidth: doc.scrollWidth, clientWidth: doc.clientWidth };
+        const offenders: Array<{ el: string; right: number; width: number }> = [];
+        for (const node of Array.from(document.querySelectorAll('*'))) {
+          const rect = node.getBoundingClientRect();
+          if (rect.right > doc.clientWidth + 1 && rect.width > 0) {
+            offenders.push({
+              el: `${node.tagName.toLowerCase()}.${(node.getAttribute('class') ?? '').slice(0, 90)}`,
+              right: Math.round(rect.right),
+              width: Math.round(rect.width),
+            });
+          }
+        }
+        offenders.sort((a, b) => b.right - a.right);
+        return {
+          scrollWidth: doc.scrollWidth,
+          clientWidth: doc.clientWidth,
+          offenders: offenders.slice(0, 6),
+        };
       });
       expect(
         overflow.scrollWidth,
-        `horizontal overflow at ${path} (${overflow.scrollWidth} > ${overflow.clientWidth})`,
+        `horizontal overflow at ${path} (${overflow.scrollWidth} > ${overflow.clientWidth}): ${JSON.stringify(overflow.offenders)}`,
       ).toBeLessThanOrEqual(overflow.clientWidth + 1);
     }
   });
