@@ -30,6 +30,8 @@ async function main(): Promise<void> {
         address: '1 Synthetic Street, Chennai (seed data)',
         timeZone: 'Asia/Kolkata',
         status: 'ACTIVE',
+        organizationType: 'GENERAL_HOSPITAL',
+        onboardingSource: 'LEGACY_SEED',
       },
     });
     const hospitalB = await prisma.hospital.upsert({
@@ -43,6 +45,8 @@ async function main(): Promise<void> {
         address: '2 Synthetic Avenue, Chennai (seed data)',
         timeZone: 'Asia/Kolkata',
         status: 'ACTIVE',
+        organizationType: 'SPECIALTY_HOSPITAL',
+        onboardingSource: 'LEGACY_SEED',
       },
     });
 

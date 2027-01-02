@@ -10,6 +10,11 @@ import { Button } from '@/components/ui/Button';
 import { SelectField, TextField } from '@/components/ui/Field';
 import { EmptyState, ErrorState, LoadingCards, PageHeader } from '@/components/ui/States';
 import { friendlyErrorMessage } from '@/utils/authErrors';
+import {
+  OrganizationRestrictedPanel,
+  isRestrictedError,
+} from '@/components/OrganizationRestricted';
+import { formatDate, hospitalStatusTone, organizationTypeLabel } from '@/utils/organization';
 import { useActiveHospital } from '@/hooks/useActiveHospital';
 import { membershipForRole } from '@/utils/workspace';
 
@@ -39,6 +44,15 @@ const schema = z.object({
     .optional(),
   address: z.string().trim().min(5, 'Enter the hospital address').max(500),
   timeZone: z.string().trim().min(1).max(64),
+  website: z
+    .string()
+    .trim()
+    .refine(
+      (value) => value === '' || /^https?:\/\/[^\s]+\.[^\s]+$/.test(value),
+      'Enter a valid website URL',
+    )
+    .max(2048)
+    .optional(),
 });
 type Values = z.infer<typeof schema>;
 
@@ -73,6 +87,7 @@ export function HospitalProfilePage() {
         contactPhone: hospital.data.contactPhone ?? '',
         address: hospital.data.address ?? '',
         timeZone: hospital.data.timeZone,
+        website: hospital.data.website ?? '',
       });
     }
   }, [hospital.data, reset]);
@@ -85,6 +100,7 @@ export function HospitalProfilePage() {
         contactPhone: values.contactPhone ? values.contactPhone : undefined,
         address: values.address,
         timeZone: values.timeZone,
+        website: values.website ? values.website : null,
       }),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['hospital', hospitalId] });
@@ -109,6 +125,8 @@ export function HospitalProfilePage() {
         />
       ) : hospital.isPending ? (
         <LoadingCards count={1} />
+      ) : hospital.isError && isRestrictedError(hospital.error) ? (
+        <OrganizationRestrictedPanel error={hospital.error} />
       ) : hospital.isError ? (
         <ErrorState
           message={friendlyErrorMessage(hospital.error)}
@@ -170,6 +188,12 @@ export function HospitalProfilePage() {
                 error={errors.address?.message}
                 {...register('address')}
               />
+              <TextField
+                label="Website (optional)"
+                type="url"
+                error={errors.website?.message}
+                {...register('website')}
+              />
               <SelectField
                 label="Time zone"
                 hint="Used for future schedules so appointments display in hospital-local time."
@@ -201,9 +225,37 @@ export function HospitalProfilePage() {
               <div className="flex justify-between gap-3">
                 <dt className="text-muted">Status</dt>
                 <dd>
-                  <Badge tone={hospital.data.status === 'ACTIVE' ? 'success' : 'warning'}>
+                  <Badge tone={hospitalStatusTone(hospital.data.status)}>
                     {hospital.data.status}
                   </Badge>
+                </dd>
+              </div>
+              <div className="flex justify-between gap-3">
+                <dt className="text-muted">Organization type</dt>
+                <dd className="text-right font-medium text-ink">
+                  {organizationTypeLabel(hospital.data.organizationType)}
+                </dd>
+              </div>
+              <div className="flex justify-between gap-3">
+                <dt className="text-muted">Location</dt>
+                <dd className="text-right font-medium text-ink">
+                  {[hospital.data.city, hospital.data.stateRegion, hospital.data.country]
+                    .filter(Boolean)
+                    .join(', ') || '—'}
+                </dd>
+              </div>
+              <div className="flex justify-between gap-3">
+                <dt className="text-muted">Registration reference</dt>
+                <dd className="text-right font-medium text-ink">
+                  {hospital.data.registrationReference
+                    ? `${hospital.data.registrationReference} (unverified)`
+                    : '—'}
+                </dd>
+              </div>
+              <div className="flex justify-between gap-3">
+                <dt className="text-muted">Onboarded</dt>
+                <dd className="font-medium text-ink">
+                  {formatDate(hospital.data.approvedAt ?? hospital.data.createdAt)}
                 </dd>
               </div>
               <div className="flex justify-between gap-3">
@@ -223,8 +275,9 @@ export function HospitalProfilePage() {
               </div>
             </dl>
             <p className="mt-4 text-sm leading-relaxed text-muted">
-              Only hospital administrators of this hospital (or platform operations) can change
-              these details. Every change is written to the audit log.
+              Only hospital administrators of this hospital can change these details, and only while
+              the organization is active. Organization type, registration reference and lifecycle
+              status are managed by the platform. Every change is written to the audit log.
             </p>
           </Card>
         </div>

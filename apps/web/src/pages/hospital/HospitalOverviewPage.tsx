@@ -7,6 +7,10 @@ import { fetchHospital } from '@/services/api';
 import { Badge, Card, CardHeader, StatCard } from '@/components/ui/Card';
 import { EmptyState, ErrorState, LoadingCards, PageHeader } from '@/components/ui/States';
 import { friendlyErrorMessage } from '@/utils/authErrors';
+import {
+  OrganizationRestrictedPanel,
+  isRestrictedError,
+} from '@/components/OrganizationRestricted';
 import { useActiveHospital } from '@/hooks/useActiveHospital';
 import { membershipForRole } from '@/utils/workspace';
 
@@ -46,6 +50,8 @@ export function HospitalOverviewPage() {
         />
       ) : hospital.isPending ? (
         <LoadingCards count={4} />
+      ) : hospital.isError && isRestrictedError(hospital.error) ? (
+        <OrganizationRestrictedPanel error={hospital.error} />
       ) : hospital.isError ? (
         <ErrorState
           message={friendlyErrorMessage(hospital.error)}

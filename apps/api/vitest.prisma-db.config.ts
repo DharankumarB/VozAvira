@@ -6,7 +6,11 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   test: {
     environment: 'node',
-    include: ['tests/db/prisma.integration.test.ts'],
-    testTimeout: 60_000,
+    include: [
+      'tests/db/prisma.integration.test.ts',
+      'tests/db/postgresPhase21Rollback.test.ts',
+      'tests/db/postgresPhase21Upgrade.test.ts',
+    ],
+    testTimeout: 120_000,
   },
 });

@@ -56,8 +56,11 @@ Notes:
   `DISABLED` — only `GET /auth/me` works (so the client can show the
   account-disabled page); everything else returns `ACCOUNT_DISABLED`.
   Unverified emails are gated by `EMAIL_NOT_VERIFIED` on workspace routes.
-- Hospital `ACTIVE` — normal. `SUSPENDED` — reads allowed, writes blocked.
-  `DISABLED` — all hospital surfaces blocked (`HOSPITAL_INACTIVE`).
+- Hospital `ACTIVE` — normal. `SUSPENDED` / `DISABLED` (Phase 2.1) —
+  ordinary members are denied *all* hospital-scoped surfaces
+  (`HOSPITAL_SUSPENDED` / `HOSPITAL_DISABLED`); management happens only via
+  the dedicated platform lifecycle endpoints. See
+  docs/HOSPITAL_LIFECYCLE.md and docs/TENANT_ISOLATION.md.
 
 ## Granting roles (operator runbooks)
 
@@ -83,3 +86,34 @@ Notes:
 Revoking access = set membership/account status (operator DB action in
 Phase 1; admin UIs for status changes are a later phase). Every grant/change
 path above attempts to write an `AuditLog` row.
+
+
+## Phase 2.1 additions (onboarding & lifecycle)
+
+New permissions (single source of truth remains
+`packages/shared/src/permissions.ts`; matrix grew 17 → 28 permissions):
+
+| Permission | Granted to | Purpose |
+|---|---|---|
+| `hospital.application.create` | PATIENT baseline (every verified user) | start an onboarding application |
+| `hospital.application.readOwn` | PATIENT baseline | list/read own applications |
+| `hospital.application.updateOwn` | PATIENT baseline | edit own draft / changes-requested application |
+| `hospital.application.submitOwn` | PATIENT baseline | submit own application |
+| `hospital.application.withdrawOwn` | PATIENT baseline | withdraw own application |
+| `platform.hospitalApplications.read` | PLATFORM_ADMIN | review queue, filters, stats |
+| `platform.hospitalApplications.review` | PLATFORM_ADMIN | begin review / request changes |
+| `platform.hospitalApplications.approve` | PLATFORM_ADMIN | transactional provisioning |
+| `platform.hospitalApplications.reject` | PLATFORM_ADMIN | reasoned rejection |
+| `platform.hospitals.lifecycle.read` | PLATFORM_ADMIN | hospital detail + lifecycle history |
+| `platform.hospitals.lifecycle.manage` | PLATFORM_ADMIN | suspension / disable / reactivation |
+
+Because every account carries the PATIENT baseline, doctor / receptionist /
+hospital-admin / platform accounts may also *hold* applications; ownership
+scoping (not role exclusion) is the control, and submitting an application
+never confers hospital rights. No new roles were introduced.
+`PLATFORM_ADMIN` still receives **no** clinical-record permissions, and
+hospital admins gain no lifecycle rights: suspension/disabling/reactivation
+are platform-only operations (docs/HOSPITAL_LIFECYCLE.md). The only new
+privilege-granting path is approval, which atomically creates the
+applicant’s initial `HOSPITAL_ADMIN` membership — there is still no API to
+register privileged roles directly.

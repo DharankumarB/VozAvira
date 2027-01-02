@@ -1,50 +1,100 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Search } from 'lucide-react';
+import { Eye, Search } from 'lucide-react';
+import { HOSPITAL_STATUSES, ORGANIZATION_TYPES } from '@vozavira/shared';
 import { fetchAdminHospitals } from '@/services/api';
 import { Badge, Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
+import { SelectField } from '@/components/ui/Field';
 import { PaginationControls } from '@/components/ui/Pagination';
 import { EmptyState, ErrorState, LoadingCards, PageHeader } from '@/components/ui/States';
 import { friendlyErrorMessage } from '@/utils/authErrors';
+import { formatDate, hospitalStatusTone, organizationTypeLabel } from '@/utils/organization';
 
+/** Platform hospital directory with server-side search/filter/pagination (Phase 2.1). */
 export function PlatformHospitalsPage() {
   const [page, setPage] = useState(1);
   const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
+  const [status, setStatus] = useState('');
+  const [organizationType, setOrganizationType] = useState('');
 
   const hospitals = useQuery({
-    queryKey: ['admin-hospitals', page, search],
-    queryFn: () => fetchAdminHospitals({ page, pageSize: 10, ...(search ? { search } : {}) }),
+    queryKey: ['admin-hospitals', page, search, status, organizationType],
+    queryFn: () =>
+      fetchAdminHospitals({
+        page,
+        pageSize: 10,
+        ...(search ? { search } : {}),
+        ...(status ? { status: status as (typeof HOSPITAL_STATUSES)[number] } : {}),
+        ...(organizationType
+          ? { organizationType: organizationType as (typeof ORGANIZATION_TYPES)[number] }
+          : {}),
+      }),
     retry: false,
   });
+
+  const resetPage = () => setPage(1);
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="Hospitals"
-        description="Every tenant organisation on the platform. Select a hospital in its own workspace to administer it."
+        description="Every tenant organization on the platform. Open a hospital to inspect its operational record and manage its lifecycle."
       />
 
       <form
-        className="flex max-w-md gap-2"
+        className="flex flex-wrap items-end gap-3"
         role="search"
         onSubmit={(event) => {
           event.preventDefault();
-          setPage(1);
+          resetPage();
           setSearch(searchInput.trim());
         }}
       >
-        <label htmlFor="hospital-search" className="sr-only">
-          Search hospitals by name or slug
-        </label>
-        <input
-          id="hospital-search"
-          value={searchInput}
-          onChange={(event) => setSearchInput(event.target.value)}
-          placeholder="Search by name or slug…"
-          className="min-h-11 w-full rounded-lg border border-line bg-surface px-3.5 text-sm text-ink shadow-sm focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/30"
-        />
+        <div className="min-w-52 flex-1">
+          <label htmlFor="hospital-search" className="sr-only">
+            Search hospitals by name or slug
+          </label>
+          <input
+            id="hospital-search"
+            value={searchInput}
+            onChange={(event) => setSearchInput(event.target.value)}
+            placeholder="Search by name, slug or city…"
+            className="min-h-11 w-full rounded-lg border border-line bg-surface px-3.5 text-sm text-ink shadow-sm focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/30"
+          />
+        </div>
+        <SelectField
+          label="Lifecycle status"
+          value={status}
+          onChange={(event) => {
+            resetPage();
+            setStatus(event.target.value);
+          }}
+        >
+          <option value="">All statuses</option>
+          {HOSPITAL_STATUSES.map((s) => (
+            <option key={s} value={s}>
+              {s}
+            </option>
+          ))}
+        </SelectField>
+        <SelectField
+          label="Organization type"
+          value={organizationType}
+          onChange={(event) => {
+            resetPage();
+            setOrganizationType(event.target.value);
+          }}
+        >
+          <option value="">All types</option>
+          {ORGANIZATION_TYPES.map((t) => (
+            <option key={t} value={t}>
+              {organizationTypeLabel(t)}
+            </option>
+          ))}
+        </SelectField>
         <Button type="submit" variant="secondary">
           <Search className="h-4 w-4" aria-hidden="true" /> Search
         </Button>
@@ -61,31 +111,34 @@ export function PlatformHospitalsPage() {
         <EmptyState
           title="No hospitals match"
           message={
-            search
-              ? `Nothing matches “${search}”. Try a different search.`
+            search || status || organizationType
+              ? 'Nothing matches the current filters. Try clearing one of them.'
               : 'No hospitals have been onboarded yet.'
           }
         />
       ) : (
         <Card className="overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[40rem] text-left text-sm">
+            <table className="w-full min-w-[48rem] text-left text-sm">
               <thead>
                 <tr className="border-b border-line bg-lavender/60 text-xs uppercase tracking-wide text-muted dark:bg-white/5">
                   <th scope="col" className="px-5 py-3 font-semibold">
                     Hospital
                   </th>
                   <th scope="col" className="px-5 py-3 font-semibold">
-                    Contact
+                    Type
                   </th>
                   <th scope="col" className="px-5 py-3 font-semibold">
-                    Time zone
+                    Location
                   </th>
                   <th scope="col" className="px-5 py-3 font-semibold">
                     Status
                   </th>
                   <th scope="col" className="px-5 py-3 font-semibold">
-                    Created
+                    Onboarded
+                  </th>
+                  <th scope="col" className="px-5 py-3 font-semibold">
+                    Action
                   </th>
                 </tr>
               </thead>
@@ -96,27 +149,24 @@ export function PlatformHospitalsPage() {
                       <span className="font-medium text-ink">{hospital.name}</span>
                       <span className="block text-xs text-muted">{hospital.slug}</span>
                     </td>
-                    <td className="px-5 py-3.5 text-muted">{hospital.contactEmail}</td>
-                    <td className="px-5 py-3.5 text-muted">{hospital.timeZone}</td>
-                    <td className="px-5 py-3.5">
-                      <Badge
-                        tone={
-                          hospital.status === 'ACTIVE'
-                            ? 'success'
-                            : hospital.status === 'ONBOARDING'
-                              ? 'info'
-                              : 'warning'
-                        }
-                      >
-                        {hospital.status}
-                      </Badge>
+                    <td className="px-5 py-3.5 text-muted">
+                      {organizationTypeLabel(hospital.organizationType)}
                     </td>
                     <td className="px-5 py-3.5 text-muted">
-                      {new Date(hospital.createdAt).toLocaleDateString(undefined, {
-                        year: 'numeric',
-                        month: 'short',
-                        day: 'numeric',
-                      })}
+                      {[hospital.city, hospital.country].filter(Boolean).join(', ') || '—'}
+                    </td>
+                    <td className="px-5 py-3.5">
+                      <Badge tone={hospitalStatusTone(hospital.status)}>{hospital.status}</Badge>
+                    </td>
+                    <td className="px-5 py-3.5 text-muted">
+                      {formatDate(hospital.approvedAt ?? hospital.createdAt)}
+                    </td>
+                    <td className="px-5 py-3.5">
+                      <Link to={`/platform/hospitals/${hospital.id}`} className="contents">
+                        <Button type="button" variant="secondary" size="sm">
+                          <Eye className="h-3.5 w-3.5" aria-hidden="true" /> Details
+                        </Button>
+                      </Link>
                     </td>
                   </tr>
                 ))}

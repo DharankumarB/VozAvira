@@ -3,6 +3,10 @@ import type {
   AuditLogRecord,
   DepartmentRecord,
   DoctorProfileRecord,
+  HospitalApplicationEventRecord,
+  HospitalApplicationRecord,
+  HospitalApplicationRevisionRecord,
+  HospitalLifecycleEventRecord,
   HospitalRecord,
   StaffRow,
   AdminUserRow,
@@ -95,6 +99,121 @@ export function toHospitalSummary(
     updatedAt: hospital.updatedAt.toISOString(),
     ...(extras?.membershipCounts ? { membershipCounts: extras.membershipCounts } : {}),
     ...(extras?.departmentCount !== undefined ? { departmentCount: extras.departmentCount } : {}),
+    // Phase 2.1 organization identity (nulls for legacy hospitals).
+    organizationType: hospital.organizationType,
+    otherTypeDescription: hospital.otherTypeDescription,
+    addressLine1: hospital.addressLine1,
+    addressLine2: hospital.addressLine2,
+    city: hospital.city,
+    stateRegion: hospital.stateRegion,
+    postalCode: hospital.postalCode,
+    country: hospital.country,
+    website: hospital.website,
+    registrationReference: hospital.registrationReference,
+    description: hospital.description,
+    onboardingSource: hospital.onboardingSource,
+    approvedAt: hospital.approvedAt?.toISOString() ?? null,
+    approvedById: hospital.approvedById,
+    statusChangedAt: hospital.statusChangedAt?.toISOString() ?? null,
+    lifecycleVersion: hospital.lifecycleVersion,
+  };
+}
+
+/**
+ * Applicant-facing application serializer. NEVER includes reviewer identity
+ * or internal operational notes — those exist only on admin serializers.
+ * Firebase UIDs are never exposed here (internal user UUIDs only).
+ */
+export function toHospitalApplicationSummary(record: HospitalApplicationRecord) {
+  return {
+    id: record.id,
+    applicantId: record.applicantId,
+    organizationName: record.organizationName,
+    organizationType: record.organizationType,
+    otherTypeDescription: record.otherTypeDescription,
+    contactPersonName: record.contactPersonName,
+    contactEmail: record.contactEmail,
+    contactPhone: record.contactPhone,
+    addressLine1: record.addressLine1,
+    addressLine2: record.addressLine2,
+    city: record.city,
+    stateRegion: record.stateRegion,
+    postalCode: record.postalCode,
+    country: record.country,
+    timeZone: record.timeZone,
+    website: record.website,
+    registrationReference: record.registrationReference,
+    description: record.description,
+    status: record.status,
+    version: record.version,
+    submittedAt: record.submittedAt?.toISOString() ?? null,
+    reviewedAt: record.reviewedAt?.toISOString() ?? null,
+    createdHospitalId: record.createdHospitalId,
+    createdAt: record.createdAt.toISOString(),
+    updatedAt: record.updatedAt.toISOString(),
+  };
+}
+
+/** Applicant-visible event: internal notes and actor identity stripped. */
+export function toHospitalApplicationEvent(record: HospitalApplicationEventRecord) {
+  return {
+    id: record.id,
+    applicationId: record.applicationId,
+    previousStatus: record.previousStatus,
+    newStatus: record.newStatus,
+    message: record.message,
+    version: record.version,
+    createdAt: record.createdAt.toISOString(),
+  };
+}
+
+/** Platform-admin event: includes internal note, actor and correlation id. */
+export function toAdminHospitalApplicationEvent(record: HospitalApplicationEventRecord) {
+  return {
+    ...toHospitalApplicationEvent(record),
+    actorUserId: record.actorId,
+    internalNote: record.internalNote,
+    correlationId: record.correlationId,
+  };
+}
+
+export function toApplicationRevision(record: HospitalApplicationRevisionRecord) {
+  return {
+    id: record.id,
+    applicationId: record.applicationId,
+    revisionNumber: record.revisionNumber,
+    organizationName: record.organizationName,
+    organizationType: record.organizationType,
+    otherTypeDescription: record.otherTypeDescription,
+    contactPersonName: record.contactPersonName,
+    contactEmail: record.contactEmail,
+    contactPhone: record.contactPhone,
+    addressLine1: record.addressLine1,
+    addressLine2: record.addressLine2,
+    city: record.city,
+    stateRegion: record.stateRegion,
+    postalCode: record.postalCode,
+    country: record.country,
+    timeZone: record.timeZone,
+    website: record.website,
+    registrationReference: record.registrationReference,
+    description: record.description,
+    submittedAt: record.submittedAt.toISOString(),
+    createdAt: record.createdAt.toISOString(),
+  };
+}
+
+export function toHospitalLifecycleEvent(record: HospitalLifecycleEventRecord) {
+  return {
+    id: record.id,
+    hospitalId: record.hospitalId,
+    ...(record.hospitalName ? { hospitalName: record.hospitalName } : {}),
+    previousStatus: record.previousStatus,
+    newStatus: record.newStatus,
+    actorUserId: record.actorId,
+    reason: record.reason,
+    correlationId: record.correlationId,
+    createdAt: record.createdAt.toISOString(),
   };
 }
 
@@ -155,6 +274,9 @@ export function toAuditLog(record: AuditLogRecord) {
     resourceId: record.resourceId,
     correlationId: record.correlationId,
     outcome: record.outcome,
+    previousState: record.previousState,
+    newState: record.newState,
+    reason: record.reason,
     createdAt: record.createdAt.toISOString(),
   };
 }

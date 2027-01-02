@@ -92,7 +92,9 @@ the router definitions — always current).
 | `ACCOUNT_SUSPENDED`    | 403  | Account suspended from hospital surfaces                       |
 | `MEMBERSHIP_REQUIRED`  | 403  | No membership in the target hospital                           |
 | `MEMBERSHIP_INACTIVE`  | 403  | Membership exists but is not ACTIVE                            |
-| `HOSPITAL_INACTIVE`    | 403  | Hospital DISABLED, or SUSPENDED for writes                     |
+| `HOSPITAL_INACTIVE`    | 403  | Phase 1 code, superseded by the two below (kept in the shared contract) |
+| `HOSPITAL_SUSPENDED`   | 403  | Organization suspended — member operations denied (Phase 2.1)  |
+| `HOSPITAL_DISABLED`    | 403  | Organization disabled — member operations denied (Phase 2.1)   |
 | `NOT_FOUND`            | 404  | Resource does not exist (incl. Prisma P2025)                   |
 | `CONFLICT`             | 409  | Uniqueness conflict (Prisma P2002)                             |
 | `RATE_LIMITED`         | 429  | Rate limit exceeded                                            |
@@ -106,3 +108,57 @@ the router definitions — always current).
   provisioning. See [docs/RBAC.md](RBAC.md).
 - Responses never include password material (Firebase owns credentials),
   tokens, or another tenant's data. Audit-log reads are platform-admin only.
+
+
+## Phase 2.1 endpoints: hospital onboarding
+
+Applicant surface (verified accounts; ownership enforced server-side —
+other users’ applications answer `404 APPLICATION_NOT_FOUND`):
+
+| Method | Path | Permission | Description |
+|---|---|---|---|
+| POST | `/hospital-applications` | `hospital.application.create` | Create draft (strict schema; only organization fields) |
+| GET | `/hospital-applications/mine` | `hospital.application.readOwn` | Own applications, paginated |
+| GET | `/hospital-applications/:applicationId` | `hospital.application.readOwn` | Own detail + public event history (never internal notes) |
+| PATCH | `/hospital-applications/:applicationId` | `hospital.application.updateOwn` | Edit draft/changes-requested; `expectedVersion` required |
+| POST | `/hospital-applications/:applicationId/submit` | `hospital.application.submitOwn` | Submit with `confirmAuthority` + `acknowledgePrivacy` |
+| POST | `/hospital-applications/:applicationId/withdraw` | `hospital.application.withdrawOwn` | Withdraw an editable/submitted application |
+
+Platform review & lifecycle (`PLATFORM_ADMIN`):
+
+| Method | Path | Permission | Description |
+|---|---|---|---|
+| GET | `/admin/hospital-applications/stats` | `platform.hospitalApplications.read` | Live status counts |
+| GET | `/admin/hospital-applications` | `platform.hospitalApplications.read` | Search/filter/sort/paginate queue |
+| GET | `/admin/hospital-applications/:applicationId` | `platform.hospitalApplications.read` | Full detail incl. revisions + labelled internal notes |
+| POST | `/admin/hospital-applications/:applicationId/begin-review` | `platform.hospitalApplications.review` | SUBMITTED → UNDER_REVIEW |
+| POST | `/admin/hospital-applications/:applicationId/request-changes` | `platform.hospitalApplications.review` | Message (≥10 chars) + optional internal note |
+| POST | `/admin/hospital-applications/:applicationId/reject` | `platform.hospitalApplications.reject` | Reason (≥10 chars); creates nothing |
+| POST | `/admin/hospital-applications/:applicationId/approve` | `platform.hospitalApplications.approve` | Transactional provisioning; idempotent replay returns `alreadyApproved: true` |
+| GET | `/admin/hospitals/:hospitalId` | `platform.hospitals.lifecycle.read` | Operational hospital record |
+| GET | `/admin/hospitals/:hospitalId/lifecycle` | `platform.hospitals.lifecycle.read` | Per-hospital lifecycle history |
+| POST | `/admin/hospitals/:hospitalId/lifecycle/transition` | `platform.hospitals.lifecycle.manage` | `{targetStatus, reason ≥10 chars, expectedVersion}` |
+| GET | `/admin/lifecycle-events` | `platform.hospitals.lifecycle.read` | Platform-wide lifecycle history |
+
+`GET /admin/hospitals` additionally accepts `status` and
+`organizationType` filters. Approval/lifecycle/application-transition
+writes are transactional (see docs/SECURITY.md).
+
+### Phase 2.1 error codes
+
+| Code | HTTP | Meaning |
+|---|---|---|
+| `APPLICATION_NOT_FOUND` | 404 | Application missing or owned by someone else |
+| `APPLICATION_ACCESS_DENIED` | 403 | Separation of duties: a platform admin cannot review/approve their own application (Phase 2.1.1 audit fix); non-owner applicant access still answers `APPLICATION_NOT_FOUND` |
+| `APPLICATION_NOT_EDITABLE` | 409 | Edit attempted outside DRAFT/CHANGES_REQUESTED |
+| `INVALID_APPLICATION_TRANSITION` | 409 | State machine forbids the transition |
+| `APPLICATION_VERSION_CONFLICT` | 409 | Stale `expectedVersion` (optimistic concurrency) |
+| `APPLICATION_ALREADY_APPROVED` | 409 | Reserved in the shared contract; repeated approval currently succeeds idempotently (`alreadyApproved: true`, HTTP 200) |
+| `HOSPITAL_DUPLICATE_CONFLICT` | 409 | Non-null registration reference already provisioned |
+| `INVALID_HOSPITAL_TRANSITION` | 409 | Lifecycle state machine forbids the transition |
+| `HOSPITAL_VERSION_CONFLICT` | 409 | Stale lifecycle `expectedVersion` |
+| `HOSPITAL_ADMIN_REQUIRED` | 409 | Reactivation without an eligible ACTIVE hospital admin |
+| `ACCOUNT_INACTIVE` | 409 | Applicant account not ACTIVE at provisioning time |
+
+The OpenAPI machine-readable spec at `GET /openapi.json` includes the
+Phase 2.1 paths and schemas.

@@ -1,7 +1,7 @@
 import type { AppRole, MembershipRole, PlatformRole } from './roles.js';
 
 /**
- * Least-privilege permission matrix (Phase 1).
+ * Least-privilege permission matrix (Phase 1; extended in Phase 2.1).
  *
  * This module is the single source of truth consumed by BOTH the API
  * (authoritative enforcement) and the web app (supplementary route guards /
@@ -29,12 +29,39 @@ export const PERMISSIONS = [
   'platform.users.read',
   'platform.audit.read',
   'platform.overview.read',
+  // Phase 2.1 hospital onboarding (applicant-scoped; ownership enforced in service).
+  'hospital.application.create',
+  'hospital.application.readOwn',
+  'hospital.application.updateOwn',
+  'hospital.application.submitOwn',
+  'hospital.application.withdrawOwn',
+  // Phase 2.1 platform review + organization lifecycle (PLATFORM_ADMIN only).
+  'platform.hospitalApplications.read',
+  'platform.hospitalApplications.review',
+  'platform.hospitalApplications.approve',
+  'platform.hospitalApplications.reject',
+  'platform.hospitals.lifecycle.read',
+  'platform.hospitals.lifecycle.manage',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
 
 export const ROLE_PERMISSIONS: Readonly<Record<AppRole, readonly Permission[]>> = {
-  PATIENT: ['profile.read', 'profile.update', 'preferences.read', 'preferences.update'],
+  PATIENT: [
+    'profile.read',
+    'profile.update',
+    'preferences.read',
+    'preferences.update',
+    // Any verified signed-in user may apply to onboard an organization.
+    // Because effectiveRoles always includes the PATIENT baseline, doctor /
+    // receptionist / hospital-admin / platform-admin accounts may also hold
+    // applications; ownership scoping is enforced server-side.
+    'hospital.application.create',
+    'hospital.application.readOwn',
+    'hospital.application.updateOwn',
+    'hospital.application.submitOwn',
+    'hospital.application.withdrawOwn',
+  ],
   DOCTOR: [
     'profile.read',
     'profile.update',
@@ -76,6 +103,15 @@ export const ROLE_PERMISSIONS: Readonly<Record<AppRole, readonly Permission[]>> 
     'platform.audit.read',
     'platform.overview.read',
     'hospital.memberships.provision',
+    // Phase 2.1: application review + lifecycle management. These are
+    // operational platform permissions only — they confer no clinical-data
+    // access and no ordinary tenant membership anywhere.
+    'platform.hospitalApplications.read',
+    'platform.hospitalApplications.review',
+    'platform.hospitalApplications.approve',
+    'platform.hospitalApplications.reject',
+    'platform.hospitals.lifecycle.read',
+    'platform.hospitals.lifecycle.manage',
   ],
 } as const;
 

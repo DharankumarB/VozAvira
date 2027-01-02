@@ -3,9 +3,11 @@ import type {
   AppRole,
   DepartmentStatus,
   DoctorVerificationStatus,
+  HospitalApplicationStatus,
   HospitalStatus,
   MembershipRole,
   MembershipStatus,
+  OrganizationType,
   PlatformRole,
   ThemePreference,
 } from './roles.js';
@@ -103,6 +105,150 @@ export interface HospitalSummary {
   /** Present only when the caller is a member (counts are tenant-scoped). */
   membershipCounts?: Partial<Record<MembershipRole, number>>;
   departmentCount?: number;
+  // Phase 2.1 additions. Legacy (Phase 1 seeded) hospitals have null values
+  // for organization/onboarding fields — never fabricated retroactively.
+  organizationType: OrganizationType | null;
+  otherTypeDescription: string | null;
+  addressLine1: string | null;
+  addressLine2: string | null;
+  city: string | null;
+  stateRegion: string | null;
+  postalCode: string | null;
+  country: string | null;
+  website: string | null;
+  /** Applicant-supplied at onboarding; unverified unless a review process verified it. */
+  registrationReference: string | null;
+  description: string | null;
+  /** e.g. APPLICATION (Phase 2.1 provisioning) or LEGACY_SEED. */
+  onboardingSource: string | null;
+  approvedAt: string | null;
+  approvedById: string | null;
+  statusChangedAt: string | null;
+  /** Optimistic-concurrency version for lifecycle transitions. */
+  lifecycleVersion: number;
+}
+
+/** Immutable snapshot of an application at one submission (admin review history). */
+export interface HospitalApplicationRevisionSummary {
+  id: string;
+  applicationId: string;
+  revisionNumber: number;
+  organizationName: string;
+  organizationType: OrganizationType;
+  otherTypeDescription: string | null;
+  contactPersonName: string;
+  contactEmail: string;
+  contactPhone: string;
+  addressLine1: string;
+  addressLine2: string | null;
+  city: string;
+  stateRegion: string;
+  postalCode: string;
+  country: string;
+  timeZone: string;
+  website: string | null;
+  registrationReference: string | null;
+  description: string | null;
+  submittedAt: string;
+  createdAt: string;
+}
+
+/**
+ * Applicant-facing application view. Deliberately excludes reviewer identity
+ * and internal operational notes (see AdminHospitalApplicationDetail).
+ */
+export interface HospitalApplicationSummary {
+  id: string;
+  applicantId: string;
+  organizationName: string;
+  organizationType: OrganizationType;
+  otherTypeDescription: string | null;
+  contactPersonName: string | null;
+  contactEmail: string | null;
+  contactPhone: string | null;
+  addressLine1: string | null;
+  addressLine2: string | null;
+  city: string | null;
+  stateRegion: string | null;
+  postalCode: string | null;
+  country: string | null;
+  timeZone: string | null;
+  website: string | null;
+  registrationReference: string | null;
+  description: string | null;
+  status: HospitalApplicationStatus;
+  version: number;
+  submittedAt: string | null;
+  reviewedAt: string | null;
+  createdHospitalId: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** Applicant-visible history entry (internal notes stripped server-side). */
+export interface HospitalApplicationEventSummary {
+  id: string;
+  applicationId: string;
+  previousStatus: HospitalApplicationStatus | null;
+  newStatus: HospitalApplicationStatus;
+  /** Message shown to the applicant (change request / rejection reasons). */
+  message: string | null;
+  version: number;
+  createdAt: string;
+}
+
+export interface HospitalApplicationDetail extends HospitalApplicationSummary {
+  events: HospitalApplicationEventSummary[];
+}
+
+/** Platform-admin application view: full history incl. internal notes. */
+export interface AdminHospitalApplicationEventSummary extends HospitalApplicationEventSummary {
+  actorUserId: string | null;
+  internalNote: string | null;
+  correlationId: string;
+}
+
+export interface AdminHospitalApplicationDetail extends HospitalApplicationSummary {
+  reviewerId: string | null;
+  /** Minimal applicant account info — internal UUID only, never Firebase UID. */
+  applicant: {
+    id: string;
+    email: string;
+    fullName: string;
+    accountStatus: AccountStatus;
+  } | null;
+  events: AdminHospitalApplicationEventSummary[];
+  revisions: HospitalApplicationRevisionSummary[];
+}
+
+export interface HospitalApplicationStats {
+  total: number;
+  draft: number;
+  submitted: number;
+  underReview: number;
+  changesRequested: number;
+  approved: number;
+  rejected: number;
+  withdrawn: number;
+}
+
+export interface ApproveApplicationResult {
+  application: HospitalApplicationSummary;
+  hospital: HospitalSummary;
+  /** True when a repeated/concurrent approval returned the existing hospital. */
+  alreadyApproved: boolean;
+}
+
+export interface HospitalLifecycleEventSummary {
+  id: string;
+  hospitalId: string;
+  hospitalName?: string;
+  previousStatus: HospitalStatus;
+  newStatus: HospitalStatus;
+  actorUserId: string | null;
+  reason: string;
+  correlationId: string;
+  createdAt: string;
 }
 
 export interface StaffMemberSummary {

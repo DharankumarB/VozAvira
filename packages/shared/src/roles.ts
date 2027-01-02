@@ -53,6 +53,101 @@ export type DepartmentStatus = (typeof DEPARTMENT_STATUSES)[number];
 export const THEME_PREFERENCES = ['SYSTEM', 'LIGHT', 'DARK'] as const;
 export type ThemePreference = (typeof THEME_PREFERENCES)[number];
 
+/**
+ * Controlled organization-type vocabulary for hospital onboarding (Phase 2.1).
+ * A type describes what the applicant says the organization is; it never
+ * implies accreditation, licensing or legal-registration status.
+ */
+export const ORGANIZATION_TYPES = [
+  'GENERAL_HOSPITAL',
+  'MULTISPECIALITY_HOSPITAL',
+  'SPECIALTY_HOSPITAL',
+  'INDEPENDENT_CLINIC',
+  'DENTAL_CLINIC',
+  'DIAGNOSTIC_CENTRE',
+  'OTHER',
+] as const;
+export type OrganizationType = (typeof ORGANIZATION_TYPES)[number];
+
+export const HOSPITAL_APPLICATION_STATUSES = [
+  'DRAFT',
+  'SUBMITTED',
+  'UNDER_REVIEW',
+  'CHANGES_REQUESTED',
+  'APPROVED',
+  'REJECTED',
+  'WITHDRAWN',
+] as const;
+export type HospitalApplicationStatus = (typeof HOSPITAL_APPLICATION_STATUSES)[number];
+export type HospitalApplicationTerminalStatus = 'APPROVED' | 'REJECTED' | 'WITHDRAWN';
+
+/**
+ * Explicit application state machine (Phase 2.1). The backend `transition`
+ * service is authoritative; this map is the shared contract both sides test
+ * against. APPROVED, REJECTED and WITHDRAWN are terminal — a fresh
+ * application must be created to apply again.
+ */
+export const APPLICATION_TRANSITIONS: Readonly<
+  Record<HospitalApplicationStatus, readonly HospitalApplicationStatus[]>
+> = {
+  DRAFT: ['SUBMITTED', 'WITHDRAWN'],
+  SUBMITTED: ['UNDER_REVIEW', 'WITHDRAWN'],
+  UNDER_REVIEW: ['CHANGES_REQUESTED', 'APPROVED', 'REJECTED'],
+  CHANGES_REQUESTED: ['SUBMITTED', 'WITHDRAWN'],
+  APPROVED: [],
+  REJECTED: [],
+  WITHDRAWN: [],
+} as const;
+
+/** Application statuses in which the applicant may still edit the draft. */
+export const APPLICATION_EDITABLE_STATUSES: readonly HospitalApplicationStatus[] = [
+  'DRAFT',
+  'CHANGES_REQUESTED',
+] as const;
+
+/** Organization lifecycle states managed by platform administrators (Phase 2.1). */
+export const HOSPITAL_LIFECYCLE_STATUSES = ['ACTIVE', 'SUSPENDED', 'DISABLED'] as const;
+export type HospitalLifecycleStatus = (typeof HOSPITAL_LIFECYCLE_STATUSES)[number];
+
+/**
+ * Explicit hospital lifecycle transitions. ONBOARDING is the legacy
+ * pre-provisioning state and has no lifecycle transitions; approved
+ * onboarding applications are created directly in ACTIVE.
+ */
+export const HOSPITAL_LIFECYCLE_TRANSITIONS: Readonly<
+  Record<HospitalStatus, readonly HospitalLifecycleStatus[]>
+> = {
+  ONBOARDING: [],
+  ACTIVE: ['SUSPENDED', 'DISABLED'],
+  SUSPENDED: ['ACTIVE', 'DISABLED'],
+  DISABLED: ['ACTIVE'],
+} as const;
+
+export function isOrganizationType(value: unknown): value is OrganizationType {
+  return typeof value === 'string' && (ORGANIZATION_TYPES as readonly string[]).includes(value);
+}
+
+export function isHospitalApplicationStatus(value: unknown): value is HospitalApplicationStatus {
+  return (
+    typeof value === 'string' &&
+    (HOSPITAL_APPLICATION_STATUSES as readonly string[]).includes(value)
+  );
+}
+
+export function canTransitionApplication(
+  from: HospitalApplicationStatus,
+  to: HospitalApplicationStatus,
+): boolean {
+  return APPLICATION_TRANSITIONS[from].includes(to);
+}
+
+export function canTransitionHospitalLifecycle(
+  from: HospitalStatus,
+  to: HospitalLifecycleStatus,
+): boolean {
+  return HOSPITAL_LIFECYCLE_TRANSITIONS[from].includes(to);
+}
+
 export function isPlatformRole(value: unknown): value is PlatformRole {
   return typeof value === 'string' && (PLATFORM_ROLES as readonly string[]).includes(value);
 }

@@ -14,12 +14,18 @@ export function Dialog({ open, title, description, onClose, children }: DialogPr
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
   const previouslyFocused = useRef<Element | null>(null);
+  // Latest callback via ref: the effect below must depend only on `open`.
+  // Depending on `onClose` identity made pages with inline handlers steal
+  // focus back to the dialog panel on every keystroke (parent re-render),
+  // breaking typing in controlled fields inside dialogs.
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   useEffect(() => {
     if (!open) return undefined;
     previouslyFocused.current = document.activeElement;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
+      if (event.key === 'Escape') onCloseRef.current();
     };
     document.addEventListener('keydown', onKey);
     document.body.style.overflow = 'hidden';
@@ -31,7 +37,7 @@ export function Dialog({ open, title, description, onClose, children }: DialogPr
         previouslyFocused.current.focus();
       }
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
 

@@ -67,6 +67,40 @@ authorized (permission + tenant membership) by the API.
   because `Prisma 6.19` pins vulnerable exact versions;
   `npm ls effect deepmerge-ts` shows the effective versions.
 
+## Phase 2.1 controls (onboarding & lifecycle)
+
+- **Transactional audit (precisely scoped).** The following writes commit
+  their `AuditLog` row in the *same* PostgreSQL transaction as the state
+  change, so a failed audit write rolls the operation back: application
+  transitions (submit, withdraw, begin-review, request-changes, reject),
+  approval provisioning (`hospital.application.approve`), and organization
+  lifecycle transitions (`hospital.lifecycle.transition`). Draft
+  create/update and all Phase 1 operations keep the pre-existing
+  best-effort audit pattern (failures logged, operation stands) — Phase 2.1
+  does **not** claim universal transactional auditing or tamper-evidence.
+- **Internal-note separation.** Reviewer messages (applicant-visible) and
+  internal operational notes are separate columns; applicant serializers
+  never select notes or actor internals, and admin serializers use internal
+  UUIDs only — Firebase UIDs never appear in Phase 2.1 payloads. Event
+  histories expose no update/delete endpoints.
+- **Mass-assignment resistance.** Applicant/admin/lifecycle bodies are
+  strict Zod schemas: `status`, `reviewerId`, `createdHospitalId`,
+  `lifecycleVersion` and similar fields are rejected, never silently
+  applied. Lifecycle status cannot be changed via hospital profile PATCH.
+- **Concurrency & idempotency.** Every mutating transition carries an
+  `expectedVersion`; claims use conditional updates so races produce
+  conflicts (or the single idempotent approval replay), never duplicates.
+  Approval additionally enforces applicant-account eligibility and
+  registration-reference uniqueness inside the transaction.
+- **No network in transactions.** Approval/lifecycle transactions perform
+  database writes only; notification delivery does not exist in this phase.
+- **Reactivation safety.** Lifecycle reactivation requires an eligible
+  ACTIVE hospital-admin membership on an ACTIVE account and never
+  reactivates suspended/revoked memberships as a side effect.
+- **Audit hygiene.** Phase 2.1 audit/event rows carry actor/resource ids,
+  previous/new state, bounded reasons and correlation ids — no passwords,
+  tokens, raw payloads, or medical data.
+
 ## Known limitations / required before real data
 
 - **No independent security audit or penetration test has been performed.**

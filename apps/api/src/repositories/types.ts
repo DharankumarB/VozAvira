@@ -1,8 +1,19 @@
-import type { AccountStatus, MembershipRole, PlatformRole } from '@vozavira/shared';
+import type {
+  AccountStatus,
+  HospitalApplicationStatus,
+  HospitalLifecycleStatus,
+  MembershipRole,
+  OrganizationType,
+  PlatformRole,
+} from '@vozavira/shared';
 import type {
   AuditLogRecord,
   DepartmentRecord,
   DoctorProfileRecord,
+  HospitalApplicationEventRecord,
+  HospitalApplicationRecord,
+  HospitalApplicationRevisionRecord,
+  HospitalLifecycleEventRecord,
   HospitalRecord,
   MembershipRecord,
   MembershipWithHospital,
@@ -53,6 +64,88 @@ export interface PlatformOverviewCounts {
   totalDepartments: number;
 }
 
+/** Applicant-supplied application fields (all optional except identity fields). */
+export interface ApplicationFields {
+  organizationName: string;
+  organizationType: OrganizationType;
+  otherTypeDescription?: string | null;
+  contactPersonName?: string | null;
+  contactEmail?: string | null;
+  contactPhone?: string | null;
+  addressLine1?: string | null;
+  addressLine2?: string | null;
+  city?: string | null;
+  stateRegion?: string | null;
+  postalCode?: string | null;
+  country?: string | null;
+  timeZone?: string | null;
+  website?: string | null;
+  registrationReference?: string | null;
+  description?: string | null;
+}
+
+export type ApplicationUpdateFields = Partial<ApplicationFields>;
+
+export interface ApplicationTransitionInput {
+  applicationId: string;
+  expectedVersion: number;
+  toStatus: HospitalApplicationStatus;
+  actorId: string;
+  correlationId: string;
+  message?: string | null;
+  internalNote?: string | null;
+  /** When set, a transactional audit entry is written in the same transaction. */
+  auditAction?: string;
+  /** Submit transitions snapshot an immutable revision. */
+  createRevision?: boolean;
+  /** Admin review actions stamp reviewerId/reviewedAt. */
+  reviewerId?: string;
+}
+
+export interface ApproveApplicationInput {
+  applicationId: string;
+  expectedVersion: number;
+  reviewerId: string;
+  correlationId: string;
+  internalNote?: string | null;
+}
+
+export interface ApproveApplicationResult {
+  application: HospitalApplicationRecord;
+  hospital: HospitalRecord;
+  alreadyApproved: boolean;
+}
+
+export interface HospitalLifecycleTransitionInput {
+  hospitalId: string;
+  expectedVersion: number;
+  targetStatus: HospitalLifecycleStatus;
+  reason: string;
+  actorId: string;
+  correlationId: string;
+}
+
+export interface AdminApplicationsQuery {
+  status?: HospitalApplicationStatus;
+  organizationType?: OrganizationType;
+  search?: string;
+  submittedFrom?: Date;
+  submittedTo?: Date;
+  skip: number;
+  take: number;
+}
+
+export interface ApplicationStatusCounts {
+  total: number;
+  draft: number;
+  submitted: number;
+  underReview: number;
+  changesRequested: number;
+  approved: number;
+  rejected: number;
+  withdrawn: number;
+}
+
 export interface VozAviraRepository {
   pingDatabase(): Promise<boolean>;
 
@@ -81,16 +174,23 @@ export interface VozAviraRepository {
   platformOverviewCounts(): Promise<PlatformOverviewCounts>;
   grantPlatformRole(userId: string, role: PlatformRole, assignedById: string | null): Promise<void>;
 
+  findUserById(userId: string): Promise<UserRecord | null>;
+
   // --- hospitals & memberships ---
   findHospitalById(hospitalId: string): Promise<HospitalRecord | null>;
   updateHospital(
     hospitalId: string,
     fields: Partial<
-      Pick<HospitalRecord, 'name' | 'contactEmail' | 'contactPhone' | 'address' | 'timeZone'>
+      Pick<
+        HospitalRecord,
+        'name' | 'contactEmail' | 'contactPhone' | 'address' | 'timeZone' | 'website'
+      >
     >,
   ): Promise<HospitalRecord>;
   listHospitals(query: {
     search?: string;
+    status?: HospitalRecord['status'];
+    organizationType?: OrganizationType;
     skip: number;
     take: number;
   }): Promise<PaginatedResult<HospitalRecord>>;
@@ -142,4 +242,48 @@ export interface VozAviraRepository {
     skip: number;
     take: number;
   }): Promise<PaginatedResult<AuditLogRecord>>;
+
+  // --- Phase 2.1: hospital onboarding applications ---
+  createApplication(input: {
+    applicantId: string;
+    fields: ApplicationFields;
+    correlationId: string;
+  }): Promise<HospitalApplicationRecord>;
+  findApplicationById(applicationId: string): Promise<HospitalApplicationRecord | null>;
+  listApplicationsByApplicant(
+    applicantId: string,
+    query: { skip: number; take: number },
+  ): Promise<PaginatedResult<HospitalApplicationRecord>>;
+  listAdminApplications(
+    query: AdminApplicationsQuery,
+  ): Promise<PaginatedResult<HospitalApplicationRecord>>;
+  countApplicationsByStatus(): Promise<ApplicationStatusCounts>;
+  /** Draft edit with optimistic concurrency; throws coded errors (see utils/errors). */
+  updateApplicationFields(input: {
+    applicationId: string;
+    expectedVersion: number;
+    fields: ApplicationUpdateFields;
+  }): Promise<HospitalApplicationRecord>;
+  /** Transactional state transition (+ event, optional revision, optional audit). */
+  transitionApplication(input: ApplicationTransitionInput): Promise<HospitalApplicationRecord>;
+  /**
+   * Transactional approval provisioning: creates Hospital + initial
+   * HOSPITAL_ADMIN membership + APPROVED transition + events + audit,
+   * all-or-nothing. Idempotent for already-approved applications.
+   */
+  approveApplication(input: ApproveApplicationInput): Promise<ApproveApplicationResult>;
+  listApplicationEvents(applicationId: string): Promise<HospitalApplicationEventRecord[]>;
+  listApplicationRevisions(applicationId: string): Promise<HospitalApplicationRevisionRecord[]>;
+
+  // --- Phase 2.1: hospital lifecycle ---
+  /** Transactional lifecycle transition (+ lifecycle event + audit). */
+  transitionHospitalLifecycle(input: HospitalLifecycleTransitionInput): Promise<HospitalRecord>;
+  listLifecycleEvents(
+    hospitalId: string,
+    query: { skip: number; take: number },
+  ): Promise<PaginatedResult<HospitalLifecycleEventRecord>>;
+  listAllLifecycleEvents(query: {
+    skip: number;
+    take: number;
+  }): Promise<PaginatedResult<HospitalLifecycleEventRecord>>;
 }
