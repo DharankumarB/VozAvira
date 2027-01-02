@@ -160,6 +160,32 @@ live Firebase project were touched.
    2.3 doctor professional verification, then scheduling/queue/payments/
    notifications/records.
 
+## 5.1 Phase 2.1.1 independent acceptance audit (post-report addendum)
+
+An independent audit (`docs/PHASE_2_1_1_AUDIT.md`) re-verified the
+candidate head `6edbbfc` against `main` `b5b38df` (PR open/MERGEABLE,
+CI run `53259965154` confirmed to belong to that head, diff scoped, no
+secrets, Phase 1 tests untouched) and traced every Phase 2.1 requirement
+to code, endpoints and executed tests. It found and fixed two real
+defects, each reproduced before the fix:
+
+- **F-1:** platform administrators could review/approve their *own*
+  applications (no separation-of-duties check). Now all four review
+  actions reject actor == applicant with `403 APPLICATION_ACCESS_DENIED`;
+  a second platform admin positive-control test proves the flow still works.
+- **F-3:** the applicant form kept a stale `expectedVersion` after submit,
+  breaking same-session withdraw (found by the new withdrawal E2E
+  journey). Submit/withdraw now track the server-returned version.
+
+Plus F-2: withdrawal E2E journey added (the one requested journey
+previously covered only at API level). Five accepted observations
+(slug/registration races degrade to clean rollback + conflict; PG
+rollback proof is in-memory injection + construction) are documented in
+the audit. Updated totals: API **100/100**, web **48/48**, Playwright
+**69 passed / 1 intentional skip / 0 failed** of 70 listed. CI run
+`53262401057` on audit head `ba7a40d`: **7/7 jobs green** (this addendum's
+docs-only head re-verified green on push).
+
 ## 6. Recommendation
 
 **READY**: all seven CI jobs are green on the PR head with the seeded

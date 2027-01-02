@@ -203,9 +203,11 @@ PG-level rollback proof limited to in-memory injection + construction
 
 ## 6. Audit verdict
 
-**CONDITIONAL PASS → PASS after F-1/F-2 fixes, subject to green CI on the
-audit head.** The single mandatory-spec failure (self-review by
-platform-admin applicants) is fixed with regression coverage; all other
+**PASS.** Both defects found by the audit (F-1 self-review, F-3 stale
+form version) are fixed with regression coverage at unit/API/E2E level;
+F-2 closed the withdrawal E2E gap. CI on the audit fix head (`ba7a40d`,
+run `53262401057`): all seven jobs green, Playwright **69 passed /
+1 intentional skip / 0 failed** (70 listed, both projects). All other
 audited guarantees held under independent reproduction. Merge only with
 all seven checks green on the final head; keep the PR open until
-independent review accepts.
+independent review accepts. Full traceability: `docs/PHASE_2_1_1_AUDIT.md` §§1–5.
