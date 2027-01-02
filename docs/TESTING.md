@@ -4,18 +4,18 @@
 
 | Suite                | Location                                  | Engine                          | Tests | Needs external services? |
 | -------------------- | ----------------------------------------- | ------------------------------- | ----- | ------------------------ |
-| Shared contracts     | `packages/shared/tests/*.test.ts` | Vitest                          | 30    | No                       |
-| API unit + integration | `apps/api/tests/unit`, `tests/integration` | Vitest + Supertest (in-memory repo, fake token verifier) | 100 | No |
-| Migration proof      | `apps/api/tests/db/migration.test.ts`     | Vitest + PGlite (embedded PostgreSQL) | 6 | No server needed |
-| Prisma-over-TCP      | `apps/api/tests/db/prisma.integration.test.ts` + `postgresPhase21{Rollback,Upgrade}.test.ts` | Vitest + real Prisma Client against isolated throwaway databases | 25 (4 + 15 + 6) | Yes: `TEST_DATABASE_URL` (fail-closed) |
-| Web component        | `apps/web/src/**/*.test.tsx`              | Vitest + React Testing Library  | 48    | No                       |
-| Web e2e              | `apps/web/tests/e2e/*.spec.ts`            | Playwright (chromium + mobile-chrome projects) | 70 listed | Yes: API + PostgreSQL + Auth emulator |
+| Shared contracts     | `packages/shared/tests/*.test.ts` | Vitest                          | 41    | No                       |
+| API unit + integration | `apps/api/tests/unit`, `tests/integration` | Vitest + Supertest (in-memory repo, fake token verifier) | 116 | No |
+| Migration proof      | `apps/api/tests/db/migration.test.ts`     | Vitest + PGlite (embedded PostgreSQL) | 11 | No server needed |
+| Prisma-over-TCP      | `apps/api/tests/db/prisma.integration.test.ts` + `postgresPhase21{Rollback,Upgrade}.test.ts` + `postgresPhase22{Rollback,Concurrency}.test.ts` | Vitest + real Prisma Client against isolated throwaway databases | 43 (4 + 15 + 6 + 8 + 10) | Yes: `TEST_DATABASE_URL` (fail-closed) |
+| Web component        | `apps/web/src/**/*.test.tsx`              | Vitest + React Testing Library  | 61    | No                       |
+| Web e2e              | `apps/web/tests/e2e/*.spec.ts`            | Playwright (chromium + mobile-chrome projects) | 104 listed | Yes: API + PostgreSQL + Auth emulator |
 
 Run everything that needs no services:
 
 ```bash
-npm run test            # shared + API + web (178 tests)
-npm run test:db --workspace=@vozavira/api   # +6 migration proofs
+npm run test            # shared + API + web (218 tests)
+npm run test:db --workspace=@vozavira/api   # +11 migration proofs
 ```
 
 ## What each suite proves
@@ -156,6 +156,51 @@ failure-injection tests remain supplementary unit-level evidence.
   suites grew; no Phase 1 assertion was weakened or removed (the only
   changed expectations are two error-code assertions in the new Phase 2.1
   suite documenting that permission checks run before the tenant guard).
+
+## Phase 2.2 additions
+
+- **Shared (41)** — department/membership/invitation state machines,
+  normalizers, token-shape schemas, permission invariants (15 new
+  permissions, hospital-admin only), strict invitee schemas.
+- **API integration (116)** — 16 new tests in
+  `tests/integration/staffManagement.test.ts` plus tenancy/health
+  updates: department conflicts/guards, assignment rules, lifecycle
+  gating, invitation lifecycle (fragment-only link shape, digest ≠ raw
+  token persisted, email binding, inviter re-checks), and rollback on
+  injected transactional-audit failure.
+- **PGlite migration proof (11)** — Phase 2.2 block applies all
+  migrations chunk-by-chunk exactly as the PostgreSQL harness splits
+  them, proves the `INACTIVE → ARCHIVED` rename, normalized-name
+  backfill on legacy rows, loud failure on legacy normalized
+  collisions, `pendingKey` uniqueness + CHECK sync, and composite-FK
+  cross-tenant rejection.
+- **Real-PostgreSQL Phase 2.2 suites (CI `database` job)** —
+  `postgresPhase22Rollback.test.ts` (8): deterministic trigger
+  failures at audit/membership write steps prove
+  accept/suspend/assign/archive/invite/revoke leave zero partial
+  writes. `postgresPhase22Concurrency.test.ts` (10): paired races
+  (double-accept, accept-vs-decline, accept-vs-rotate, double-suspend,
+  suspend-vs-revoke, duplicate department/invitation creation,
+  archive-vs-assign, archive-vs-invite, double-rotate) assert exactly
+  one winner and consistent persisted state. Both create/drop their
+  own throwaway database and fail closed without
+  `TEST_DATABASE_URL`; they did not execute in the authoring sandbox
+  (no PostgreSQL server or Prisma engines) — CI execution on the PR
+  head is the proof.
+- **Web RTL (61)** — 11 new tests (invitation acceptance incl.
+  fragment capture/stripping and no-storage assertions, departments
+  archive blocking, staff suspend gating/admin exclusion) and 2
+  `RequireAuth` tests for the inactive-membership workspace admission.
+- **Playwright J1–J17 (`staff-management.spec.ts`, 34 executions)** —
+  department CRUD/archive guard, one-time fragment links (never
+  rendered twice, stripped from URL, single-use), expiry distinct
+  state (fixture aged via direct test-DB update, mirroring
+  global-setup seeding), email mismatch with unconsumed link,
+  rotate/revoke kill-old-link, decline, suspend↔reactivate visibility
+  from both admin and staff sides, permanent revocation, department
+  reassignment with the doctor ≥1 rule, cross-tenant UI+API isolation,
+  overview counts moving with real activity. Listed locally (104
+  total); execution requires the seeded staging tier (CI `e2e` job).
 
 ## Honest limitations
 

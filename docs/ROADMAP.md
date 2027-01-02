@@ -38,10 +38,15 @@ Explicitly **not** approval-as-accreditation: approval onboards an
 organization into VozAvira; it does not verify government licensing or
 professional credentials.
 
-## Phase 2.2 — Organization administration depth (planned)
+## Phase 2.2 — Organization administration depth (this phase)
 
-Department CRUD hardening and general doctor/receptionist invitations with
-acceptance flows (Phase 2.1 provisions only the initial hospital admin).
+Department CRUD hardening (archive/restore lifecycle), staff directory
+and department assignment management, email-bound one-time doctor/
+receptionist invitations with acceptance flows, and membership
+lifecycle (suspend/reactivate/revoke). Phase 2.1 provisions only the
+initial hospital admin; Phase 2.2 covers everyone else. See
+`docs/PHASE_2_2_REPORT.md`. Merge is gated on the PR's CI (real-
+PostgreSQL suites + seeded e2e journeys J1–J17).
 
 ## Phase 2.3 — Professional verification (planned)
 
@@ -56,5 +61,5 @@ document/record uploads, prescriptions, and AI-assisted features — each
 with its own isolation, audit and privacy review before clinical data is
 ever admitted. Independent penetration testing, legal/privacy review, and
 any compliance certification remain outstanding gates before real patient
-data; nothing in Phases 1–2.1 claims production readiness with real
+data; nothing in Phases 1–2.2 claims production readiness with real
 clinical data.

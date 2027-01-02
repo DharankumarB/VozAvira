@@ -109,3 +109,82 @@ null and `lifecycleVersion = 1` — proven against real PostgreSQL by
 `postgresPhase21Upgrade.test.ts` in the CI `database` job (Phase 1
 migration → synthetic legacy fixtures → 2.1/2.1.2 migrations → preservation
 + Prisma-compat + drift assertions).
+
+## Phase 2.2 additions (department & staff management)
+
+Migration `20270104000000_phase22_department_staff_management` is
+forward-only and additive apart from the `DepartmentStatus` value
+rename below; the Phase 1 and 2.1 migrations are untouched.
+
+### Enums
+
+- `DepartmentStatus`: `ACTIVE | ARCHIVED` (`INACTIVE` renamed to
+  `ARCHIVED`; legacy rows keep their meaning as archived departments).
+- `StaffInvitationStatus`: `PENDING | ACCEPTED | DECLINED | REVOKED | EXPIRED`.
+
+### Extended models
+
+#### Department
+
+- `normalizedName` (NOT NULL after backfill): trimmed,
+  whitespace-collapsed, lowercased name; unique per hospital.
+- `code` / `normalizedCode` (nullable): display code and its
+  trimmed/uppercased form; normalized value unique per hospital when
+  present (PostgreSQL unique indexes still allow multiple NULLs).
+- `location`, `version` (default 1, optimistic concurrency),
+  `createdById`, `archivedAt`, `archivedById`.
+- Indexes: `(id, hospitalId)` unique (composite-FK parent),
+  `(hospitalId, normalizedName)` unique,
+  `(hospitalId, normalizedCode)` unique,
+  `(hospitalId, createdAt)`.
+
+#### HospitalMembership
+
+- `lifecycleVersion` (default 1), `suspendedAt`, `suspendedById`,
+  `revokedAt`, `revokedById`. CHECK constraints keep lifecycle
+  timestamps consistent with `status`. Memberships are revoked, never
+  deleted, in Phase 2.2.
+
+### New models
+
+#### HospitalStaffInvitation
+
+- `hospitalId`, `invitedEmail`, `normalizedEmail` (trim/lowercase),
+  `role` (`DOCTOR | RECEPTIONIST`), `status`, `tokenDigest`
+  (SHA-256, unique — raw tokens are never stored), `tokenVersion`.
+- `pendingKey`: persisted uniqueness value
+  `hospitalId|normalizedEmail|role`, unique, non-NULL exactly while
+  `PENDING` (CHECK-enforced; terminal transitions release it in the
+  same statement). The persisted-column design is required because
+  time-dependent predicates cannot be expressed in partial unique
+  indexes.
+- `expiresAt`, `invitedById`, `acceptedById`, `acceptedAt`,
+  `acceptedMembershipId` (unique), `declinedAt`, `revokedAt`,
+  `revokedById`, `version`.
+
+#### MembershipDepartment / InvitationDepartment
+
+Join tables (`membershipId|invitationId`, `departmentId`,
+`hospitalId`) with pair-uniqueness and **composite foreign keys**
+`(departmentId, hospitalId)` and `(membershipId|invitationId,
+hospitalId)` referencing the parents' `(id, hospitalId)` unique keys.
+Cross-tenant join rows are therefore impossible at the database
+level, not merely prevented by application checks.
+
+### Migration behavior on legacy data
+
+`normalizedName`/`normalizedCode` are backfilled from display values.
+No deduplication is attempted: if legacy rows collide under the
+normalized uniqueness rules, unique-index creation fails the
+migration loudly with the offending keys; resolve manually and
+re-run.
+
+### Phase 2.2 migration verification
+
+The PGlite suite (`tests/db/migration.test.ts`, 11 tests) applies all
+migrations chunk-by-chunk (the same statement splitting the
+PostgreSQL acceptance harness uses), proves the enum rename and
+normalized backfill on legacy rows, the loud collision failure,
+`pendingKey` uniqueness/CHECK sync, and composite-FK tenant
+isolation. The CI `database` job remains the authoritative
+real-engine proof (`migrate deploy` + drift diff on the PR head).
