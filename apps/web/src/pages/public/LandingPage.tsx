@@ -456,6 +456,32 @@ export function LandingPage() {
             </div>
           </div>
         </section>
+        <Section
+          tone="dark"
+          eyebrow="For hospitals & clinics"
+          title="Register your healthcare organization"
+          intro="Hospital onboarding is application-based: prepare your organization details, submit them for platform review, and receive administrator access to your VozAvira hospital workspace once approved."
+        >
+          <div className="flex flex-wrap gap-3">
+            <Link
+              to="/register-your-organization"
+              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-brand px-6 text-base font-semibold text-white shadow-sm transition-colors hover:bg-brand-dark"
+            >
+              Register your healthcare organization
+              <ArrowRight className="h-5 w-5" aria-hidden="true" />
+            </Link>
+            <Link
+              to="/login"
+              className="inline-flex min-h-12 items-center justify-center rounded-lg border border-white/30 px-6 text-base font-semibold text-white transition-colors hover:bg-white/10"
+            >
+              Sign in
+            </Link>
+          </div>
+          <p className="mt-4 text-sm text-white/60">
+            Submitting an application does not guarantee approval. You will need a verified VozAvira
+            account to start.
+          </p>
+        </Section>
       </main>
       <PublicFooter />
     </div>

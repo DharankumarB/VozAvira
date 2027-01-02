@@ -1,19 +1,31 @@
 import type {
+  AdminHospitalApplicationDetail,
   AdminUserSummary,
+  ApproveApplicationResult,
   AuditLogSummary,
   AuthProfile,
+  CreateHospitalApplicationInput,
   DepartmentSummary,
   DoctorProfileSummary,
+  HospitalApplicationDetail,
+  HospitalApplicationStats,
+  HospitalApplicationSummary,
+  HospitalLifecycleEventSummary,
+  HospitalLifecycleTransitionInput,
   HospitalSummary,
   PlatformOverview,
   StaffMemberSummary,
+  SubmitHospitalApplicationInput,
   SystemHealth,
   UpdateDoctorProfileInput,
   UpdateDepartmentInput,
+  UpdateHospitalApplicationInput,
   UpdateHospitalInput,
   UpdatePreferencesInput,
   UpdateProfileInput,
+  OrganizationType,
   UserPreferences,
+  WithdrawHospitalApplicationInput,
 } from '@vozavira/shared';
 import { apiGet, apiGetList, apiPatch, apiPost } from './apiClient';
 
@@ -115,9 +127,156 @@ export function fetchAdminOverview(): Promise<PlatformOverview> {
 }
 
 export function fetchAdminHospitals(
-  params: { page?: number; pageSize?: number; search?: string } = {},
+  params: {
+    page?: number;
+    pageSize?: number;
+    search?: string;
+    status?: HospitalSummary['status'];
+    organizationType?: OrganizationType;
+  } = {},
 ) {
   return apiGetList<HospitalSummary>('/admin/hospitals', { query: params });
+}
+
+// --- Phase 2.1: hospital onboarding applications (applicant) ---
+
+export function createHospitalApplication(
+  input: CreateHospitalApplicationInput,
+): Promise<HospitalApplicationSummary> {
+  return apiPost<HospitalApplicationSummary>('/hospital-applications', input);
+}
+
+export function fetchMyHospitalApplications(params: { page?: number; pageSize?: number } = {}) {
+  return apiGetList<HospitalApplicationSummary>('/hospital-applications/mine', {
+    query: params,
+  });
+}
+
+export function fetchHospitalApplication(
+  applicationId: string,
+): Promise<HospitalApplicationDetail> {
+  return apiGet<HospitalApplicationDetail>(`/hospital-applications/${applicationId}`);
+}
+
+export function updateHospitalApplication(
+  applicationId: string,
+  input: UpdateHospitalApplicationInput,
+): Promise<HospitalApplicationSummary> {
+  return apiPatch<HospitalApplicationSummary>(`/hospital-applications/${applicationId}`, input);
+}
+
+export function submitHospitalApplication(
+  applicationId: string,
+  input: SubmitHospitalApplicationInput,
+): Promise<HospitalApplicationSummary> {
+  return apiPost<HospitalApplicationSummary>(
+    `/hospital-applications/${applicationId}/submit`,
+    input,
+  );
+}
+
+export function withdrawHospitalApplication(
+  applicationId: string,
+  input: WithdrawHospitalApplicationInput,
+): Promise<HospitalApplicationSummary> {
+  return apiPost<HospitalApplicationSummary>(
+    `/hospital-applications/${applicationId}/withdraw`,
+    input,
+  );
+}
+
+// --- Phase 2.1: platform review workspace + lifecycle ---
+
+export function fetchAdminHospitalApplications(
+  params: {
+    page?: number;
+    pageSize?: number;
+    search?: string;
+    status?: HospitalApplicationSummary['status'];
+    organizationType?: OrganizationType;
+    submittedFrom?: string;
+    submittedTo?: string;
+  } = {},
+) {
+  return apiGetList<HospitalApplicationSummary>('/admin/hospital-applications', {
+    query: params,
+  });
+}
+
+export function fetchAdminHospitalApplicationStats(): Promise<HospitalApplicationStats> {
+  return apiGet<HospitalApplicationStats>('/admin/hospital-applications/stats');
+}
+
+export function fetchAdminHospitalApplication(
+  applicationId: string,
+): Promise<AdminHospitalApplicationDetail> {
+  return apiGet<AdminHospitalApplicationDetail>(`/admin/hospital-applications/${applicationId}`);
+}
+
+export function beginApplicationReview(
+  applicationId: string,
+  input: { expectedVersion: number },
+): Promise<HospitalApplicationSummary> {
+  return apiPost<HospitalApplicationSummary>(
+    `/admin/hospital-applications/${applicationId}/begin-review`,
+    input,
+  );
+}
+
+export function requestApplicationChanges(
+  applicationId: string,
+  input: { expectedVersion: number; message: string; internalNote?: string },
+): Promise<HospitalApplicationSummary> {
+  return apiPost<HospitalApplicationSummary>(
+    `/admin/hospital-applications/${applicationId}/request-changes`,
+    input,
+  );
+}
+
+export function approveHospitalApplication(
+  applicationId: string,
+  input: { expectedVersion: number; internalNote?: string },
+): Promise<ApproveApplicationResult> {
+  return apiPost<ApproveApplicationResult>(
+    `/admin/hospital-applications/${applicationId}/approve`,
+    input,
+  );
+}
+
+export function rejectHospitalApplication(
+  applicationId: string,
+  input: { expectedVersion: number; reason: string; internalNote?: string },
+): Promise<HospitalApplicationSummary> {
+  return apiPost<HospitalApplicationSummary>(
+    `/admin/hospital-applications/${applicationId}/reject`,
+    input,
+  );
+}
+
+export function fetchAdminHospital(hospitalId: string): Promise<HospitalSummary> {
+  return apiGet<HospitalSummary>(`/admin/hospitals/${hospitalId}`);
+}
+
+export function fetchHospitalLifecycle(
+  hospitalId: string,
+  params: { page?: number; pageSize?: number } = {},
+) {
+  return apiGetList<HospitalLifecycleEventSummary>(`/admin/hospitals/${hospitalId}/lifecycle`, {
+    query: params,
+  });
+}
+
+export function transitionHospitalLifecycle(
+  hospitalId: string,
+  input: HospitalLifecycleTransitionInput,
+): Promise<HospitalSummary> {
+  return apiPost<HospitalSummary>(`/admin/hospitals/${hospitalId}/lifecycle/transition`, input);
+}
+
+export function fetchAllLifecycleEvents(params: { page?: number; pageSize?: number } = {}) {
+  return apiGetList<HospitalLifecycleEventSummary>('/admin/lifecycle-events', {
+    query: params,
+  });
 }
 
 export function fetchAdminUsers(

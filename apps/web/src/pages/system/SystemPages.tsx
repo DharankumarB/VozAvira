@@ -121,3 +121,46 @@ export function UnexpectedErrorPage() {
     </SystemShell>
   );
 }
+
+export function OrganizationRestrictedPage() {
+  const { profile, refreshProfile } = useAuth();
+  const alternatives = (profile?.memberships ?? []).filter(
+    (m) => m.status === 'ACTIVE' && m.hospitalStatus === 'ACTIVE',
+  );
+  const restricted = (profile?.memberships ?? []).filter(
+    (m) => m.hospitalStatus === 'SUSPENDED' || m.hospitalStatus === 'DISABLED',
+  );
+  return (
+    <SystemShell
+      icon={<ShieldAlert className="h-7 w-7" aria-hidden="true" />}
+      title="Organization access restricted"
+      message={
+        restricted.length > 0
+          ? `${restricted.map((m) => m.hospitalName).join(', ')} ${restricted.length === 1 ? 'is' : 'are'} currently ${restricted[0]?.hospitalStatus === 'SUSPENDED' ? 'suspended' : 'disabled'} by the platform, so hospital workspaces there are unavailable. Your account and memberships are preserved.`
+          : 'The organization for this workspace is currently suspended or disabled by the platform, so its hospital resources are unavailable. Your other workspaces are not affected.'
+      }
+    >
+      {alternatives.length > 0 ? (
+        alternatives.map((m) => (
+          <Link key={m.id} to="/hospital/overview" className={buttonClass('primary', 'md')}>
+            Open {m.hospitalName}
+          </Link>
+        ))
+      ) : (
+        <Link to="/patient/overview" className={buttonClass('primary', 'md')}>
+          Go to patient workspace
+        </Link>
+      )}
+      <button
+        type="button"
+        className={buttonClass('secondary', 'md')}
+        onClick={() => void refreshProfile()}
+      >
+        Refresh status
+      </button>
+      <Link to="/" className={buttonClass('secondary', 'md')}>
+        Home
+      </Link>
+    </SystemShell>
+  );
+}

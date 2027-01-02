@@ -31,6 +31,23 @@ export interface ApiMockFns {
   updateDoctorProfile: MockFn;
   fetchAdminOverview: MockFn;
   fetchAdminHospitals: MockFn;
+  createHospitalApplication: MockFn;
+  fetchMyHospitalApplications: MockFn;
+  fetchHospitalApplication: MockFn;
+  updateHospitalApplication: MockFn;
+  submitHospitalApplication: MockFn;
+  withdrawHospitalApplication: MockFn;
+  fetchAdminHospitalApplications: MockFn;
+  fetchAdminHospitalApplicationStats: MockFn;
+  fetchAdminHospitalApplication: MockFn;
+  beginApplicationReview: MockFn;
+  requestApplicationChanges: MockFn;
+  approveHospitalApplication: MockFn;
+  rejectHospitalApplication: MockFn;
+  fetchAdminHospital: MockFn;
+  fetchHospitalLifecycle: MockFn;
+  transitionHospitalLifecycle: MockFn;
+  fetchAllLifecycleEvents: MockFn;
   fetchAdminUsers: MockFn;
   fetchAdminAuditLogs: MockFn;
   fetchSystemHealth: MockFn;
@@ -79,6 +96,23 @@ function registry(): MockRegistry {
         updateDoctorProfile: fn(),
         fetchAdminOverview: fn(),
         fetchAdminHospitals: fn(),
+        createHospitalApplication: fn(),
+        fetchMyHospitalApplications: fn(),
+        fetchHospitalApplication: fn(),
+        updateHospitalApplication: fn(),
+        submitHospitalApplication: fn(),
+        withdrawHospitalApplication: fn(),
+        fetchAdminHospitalApplications: fn(),
+        fetchAdminHospitalApplicationStats: fn(),
+        fetchAdminHospitalApplication: fn(),
+        beginApplicationReview: fn(),
+        requestApplicationChanges: fn(),
+        approveHospitalApplication: fn(),
+        rejectHospitalApplication: fn(),
+        fetchAdminHospital: fn(),
+        fetchHospitalLifecycle: fn(),
+        transitionHospitalLifecycle: fn(),
+        fetchAllLifecycleEvents: fn(),
         fetchAdminUsers: fn(),
         fetchAdminAuditLogs: fn(),
         fetchSystemHealth: fn(),
@@ -119,10 +153,28 @@ export function mockApiModule() {
   return mockApi;
 }
 
+const emptyList = { items: [], meta: { page: 1, pageSize: 20, total: 0, totalPages: 0 } };
+const emptyStats = {
+  total: 0,
+  draft: 0,
+  submitted: 0,
+  underReview: 0,
+  changesRequested: 0,
+  approved: 0,
+  rejected: 0,
+  withdrawn: 0,
+};
+
 export function resetApiMocks(): void {
   for (const fn of Object.values(mockApi)) fn.mockReset();
   mockApi.fetchMyHospitals.mockResolvedValue([]);
   mockApi.fetchDepartments.mockResolvedValue([]);
+  mockApi.fetchMyHospitalApplications.mockResolvedValue(emptyList);
+  mockApi.fetchAdminHospitalApplications.mockResolvedValue(emptyList);
+  mockApi.fetchAdminHospitalApplicationStats.mockResolvedValue(emptyStats);
+  mockApi.fetchHospitalLifecycle.mockResolvedValue(emptyList);
+  mockApi.fetchAllLifecycleEvents.mockResolvedValue(emptyList);
+  mockApi.fetchAdminHospitals.mockResolvedValue(emptyList);
 }
 
 export function makeProfile(overrides: Partial<AuthProfile> = {}): AuthProfile {

@@ -173,6 +173,45 @@ const SettingsPage = lazy(() =>
 const HelpPage = lazy(() =>
   import('@/pages/shared/HelpPage').then((m) => ({ default: m.HelpPage })),
 );
+// Phase 2.1 onboarding + lifecycle pages
+const HospitalOnboardingEntryPage = lazy(() =>
+  import('@/pages/onboarding/HospitalOnboardingEntryPage').then((m) => ({
+    default: m.HospitalOnboardingEntryPage,
+  })),
+);
+const ApplicantApplicationsPage = lazy(() =>
+  import('@/pages/onboarding/ApplicantApplicationsPage').then((m) => ({
+    default: m.ApplicantApplicationsPage,
+  })),
+);
+const HospitalApplicationFormPage = lazy(() =>
+  import('@/pages/onboarding/HospitalApplicationFormPage').then((m) => ({
+    default: m.HospitalApplicationFormPage,
+  })),
+);
+const PlatformHospitalApplicationsPage = lazy(() =>
+  import('@/pages/platform/PlatformHospitalApplicationsPage').then((m) => ({
+    default: m.PlatformHospitalApplicationsPage,
+  })),
+);
+const PlatformApplicationReviewPage = lazy(() =>
+  import('@/pages/platform/PlatformApplicationReviewPage').then((m) => ({
+    default: m.PlatformApplicationReviewPage,
+  })),
+);
+const PlatformHospitalDetailPage = lazy(() =>
+  import('@/pages/platform/PlatformHospitalDetailPage').then((m) => ({
+    default: m.PlatformHospitalDetailPage,
+  })),
+);
+const PlatformLifecycleHistoryPage = lazy(() =>
+  import('@/pages/platform/PlatformLifecycleHistoryPage').then((m) => ({
+    default: m.PlatformLifecycleHistoryPage,
+  })),
+);
+const OrganizationRestrictedPage = lazy(() =>
+  import('@/pages/system/SystemPages').then((m) => ({ default: m.OrganizationRestrictedPage })),
+);
 
 function Workspace({
   workspace,
@@ -232,6 +271,23 @@ export function AppRouter() {
           }
         />
         <Route path="/403" element={<ForbiddenPage />} />
+        {/* Phase 2.1: public entry — unauthenticated → login, unverified → verify flow */}
+        <Route
+          path="/register-your-organization"
+          element={
+            <RequireAuth requireVerified>
+              <HospitalOnboardingEntryPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/organization-restricted"
+          element={
+            <RequireAuth>
+              <OrganizationRestrictedPage />
+            </RequireAuth>
+          }
+        />
 
         {/* Smart home redirect */}
         <Route path="/dashboard" element={<DashboardRedirect />} />
@@ -300,6 +356,32 @@ export function AppRouter() {
           element={
             <Workspace workspace="patient" roles={['PATIENT']}>
               <HelpPage />
+            </Workspace>
+          }
+        />
+
+        {/* Phase 2.1: applicant onboarding (patient workspace layout, verified) */}
+        <Route
+          path="/patient/hospital-applications"
+          element={
+            <Workspace workspace="patient" roles={['PATIENT']} requireVerified>
+              <ApplicantApplicationsPage />
+            </Workspace>
+          }
+        />
+        <Route
+          path="/patient/hospital-applications/new"
+          element={
+            <Workspace workspace="patient" roles={['PATIENT']} requireVerified>
+              <HospitalApplicationFormPage />
+            </Workspace>
+          }
+        />
+        <Route
+          path="/patient/hospital-applications/:applicationId"
+          element={
+            <Workspace workspace="patient" roles={['PATIENT']} requireVerified>
+              <HospitalApplicationFormPage />
             </Workspace>
           }
         />
@@ -544,6 +626,39 @@ export function AppRouter() {
           element={
             <Workspace workspace="platform" roles={['PLATFORM_ADMIN']} requireVerified>
               <SettingsPage />
+            </Workspace>
+          }
+        />
+        {/* Phase 2.1: application review workspace + organization lifecycle */}
+        <Route
+          path="/platform/hospital-applications"
+          element={
+            <Workspace workspace="platform" roles={['PLATFORM_ADMIN']} requireVerified>
+              <PlatformHospitalApplicationsPage />
+            </Workspace>
+          }
+        />
+        <Route
+          path="/platform/hospital-applications/:applicationId"
+          element={
+            <Workspace workspace="platform" roles={['PLATFORM_ADMIN']} requireVerified>
+              <PlatformApplicationReviewPage />
+            </Workspace>
+          }
+        />
+        <Route
+          path="/platform/hospitals/:hospitalId"
+          element={
+            <Workspace workspace="platform" roles={['PLATFORM_ADMIN']} requireVerified>
+              <PlatformHospitalDetailPage />
+            </Workspace>
+          }
+        />
+        <Route
+          path="/platform/lifecycle"
+          element={
+            <Workspace workspace="platform" roles={['PLATFORM_ADMIN']} requireVerified>
+              <PlatformLifecycleHistoryPage />
             </Workspace>
           }
         />

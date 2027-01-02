@@ -47,6 +47,7 @@ const NAV_BY_WORKSPACE: Record<WorkspaceKey, NavItem[]> = {
     { to: '/patient/appointments', label: 'Appointments', icon: CalendarDays },
     { to: '/patient/queue', label: 'Live Queue', icon: Activity },
     { to: '/patient/notifications', label: 'Notifications', icon: Bell },
+    { to: '/patient/hospital-applications', label: 'Register Organization', icon: Building2 },
     { to: '/patient/profile', label: 'My Profile', icon: UserRound },
     { to: '/patient/settings', label: 'Settings', icon: SettingsIcon },
     { to: '/patient/help', label: 'Help', icon: LifeBuoy },
@@ -82,7 +83,9 @@ const NAV_BY_WORKSPACE: Record<WorkspaceKey, NavItem[]> = {
   ],
   platform: [
     { to: '/platform/overview', label: 'Platform Overview', icon: Gauge },
+    { to: '/platform/hospital-applications', label: 'Hospital Applications', icon: ClipboardCheck },
     { to: '/platform/hospitals', label: 'Hospitals', icon: Building2 },
+    { to: '/platform/lifecycle', label: 'Lifecycle History', icon: ScrollText },
     { to: '/platform/users', label: 'Users', icon: Users },
     { to: '/platform/system-health', label: 'System Health', icon: Activity },
     { to: '/platform/audit-logs', label: 'Audit Logs', icon: ScrollText },
