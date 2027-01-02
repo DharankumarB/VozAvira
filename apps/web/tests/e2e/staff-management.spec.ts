@@ -376,8 +376,10 @@ test.describe('Phase 2.2 — staff invitations', () => {
     const dialog = page.getByRole('dialog');
     await dialog.getByLabel(/invited email address/i).fill(inviteeEmail());
     await dialog.getByLabel(/role/i).selectOption('DOCTOR');
-    await dialog.getByRole('button', { name: /create invitation link/i }).click();
-    await expect(dialog.getByText(/must include at least one department/i)).toBeVisible();
+    // The dialog rejects before submit: explanatory message + disabled
+    // submit (the API independently returns 400 for the same payload).
+    await expect(dialog.getByText(/join at least one department/i)).toBeVisible();
+    await expect(dialog.getByRole('button', { name: /create invitation link/i })).toBeDisabled();
   });
 
   test('J10: rotating an invitation kills the old link and the new link works', async ({
