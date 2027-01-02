@@ -46,7 +46,7 @@ receptionist invitations with acceptance flows, and membership
 lifecycle (suspend/reactivate/revoke). Phase 2.1 provisions only the
 initial hospital admin; Phase 2.2 covers everyone else. See
 `docs/PHASE_2_2_REPORT.md`. Merge is gated on the PR's CI (real-
-PostgreSQL suites + seeded e2e journeys J1–J17).
+PostgreSQL suites + seeded e2e journeys J1–J21).
 
 ## Phase 2.3 — Professional verification (planned)
 

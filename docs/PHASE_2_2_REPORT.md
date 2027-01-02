@@ -79,7 +79,7 @@ unreachable — those suites execute in CI, §3):
 | API unit + integration (Supertest, in-memory repo) | 120/120 pass (100 prior + 20 Phase 2.2/2.2.1 in `staffManagement.test.ts`: department guards/conflicts, assignment rules, lifecycle gating, invitation token discipline incl. fragment-only link shape, digest≠raw persistence, email binding, transactional inviter re-checks, role-escalation rejection, restricted-workspace denial matrix for suspended/revoked memberships, raw-token log-capture + redactor assertions) |
 | Migration proof (PGlite, embedded PostgreSQL) | 11/11 pass: all migrations apply cleanly **chunk-by-chunk** (the CI harness splitter), enum rename + normalized backfill on legacy rows, loud failure on legacy normalized collisions, `pendingKey` uniqueness/CHECK sync, composite tenant FKs |
 | Web component tests (RTL) | 64/64 pass (48 prior + 11 Phase 2.2 pages + 2 guard tests + 3 `DoctorOverviewPage` restricted-workspace tests: fragment stripping, archive blocking explanation, suspend reason/confirmation gating, admin-membership exclusion, inactive-membership guard admission, suspended/revoked minimal display with no profile fetch) |
-| Playwright | **104 listed, 103 passed, 1 skipped, 0 failed** in CI (see §3) |
+| Playwright | **112 listed, 111 passed, 1 skipped, 0 failed** in CI (see §3, §3.4) |
 | Typecheck (all workspaces, strict) | clean |
 | Production builds (API + web) | pass |
 | Prisma `validate`/`generate` | pass locally via dummy engines; real-engine proof is the CI `database` job (drift gate + suite execution) |
@@ -167,18 +167,20 @@ from every environment) and fixed without weakening any assertion:
 
 ### 3.1 Rollback traceability (real PostgreSQL, `postgresPhase22Rollback.test.ts`)
 
-All 15 required scenarios are covered, each asserting persisted
-state after the injected failure (positive controls included):
+All 17 failure scenarios are covered, each asserting persisted
+state after the injected failure (positive control included):
 department create audit (audit INSERT), department update audit,
-department archive event (audit INSERT), invitation create audit,
-invitation rotation update+audit, membership insertion during
-acceptance, department-assignment join insertion, doctor-profile
-initialization during acceptance, invitation state-update claim
-during acceptance, acceptance audit, suspend audit, reactivate audit,
-revoke audit, membership-event creation (acceptance provisioning),
-and reassignment audit (assignment audit failure). Pre-existing
-Phase 2.1 rollback suite (15 tests) still passes against the 2.2
-schema in the same job.
+department archive event (audit INSERT), department restore (audit
+INSERT, **added by the Phase 2.2.2 audit**), invitation create audit,
+invitation rotation update+audit, invitation revoke audit,
+invitation decline (audit INSERT, **added by the Phase 2.2.2 audit**),
+membership insertion during acceptance, department-assignment join
+insertion, doctor-profile initialization during acceptance,
+invitation state-update claim during acceptance, acceptance audit,
+suspend audit, reactivate audit, revoke audit, and reassignment
+audit (assignment audit failure). Pre-existing Phase 2.1 rollback
+suite (15 tests) still passes against the 2.2 schema in the same job.
+Full boundary map: `docs/PHASE_2_2_2_AUDIT.md` §9.
 
 ### 3.2 Concurrency traceability (real PostgreSQL, `postgresPhase22Concurrency.test.ts`)
 
@@ -228,6 +230,34 @@ rejected by the strict schema).
 Live Firebase projects are never touched; the emulator + CI path
 remains the verification substitute, exactly as in prior phases.
 
+### 3.4 Phase 2.2.2 independent audit (executed)
+
+Full audit: `docs/PHASE_2_2_2_AUDIT.md`. On audited head `cf16790`
+the audit found four mandatory gaps, fixed on this branch with no
+production-logic changes except F-3:
+
+- **F-1 (seed typecheck):** `prisma/seed.ts` now included in
+  `apps/api/tsconfig.test.json`, so the CI typecheck job rejects a
+  schema-incompatible seed edit at compile time (the Phase 2.2.1
+  runtime-only failure class). No `any`/casts in the seed.
+- **F-2 (rollback):** deterministic audit-failure tests added for
+  department restore and invitation decline (suite 16 → 18 tests).
+- **F-4 (E2E):** journeys J18 (archive+restore success in-browser),
+  J19 (unverified invitee state, link unconsumed), J20 (mid-session
+  suspension seen on reload with no department data), J21 (no
+  horizontal overflow on admin pages at 375px, measured post-load).
+- **F-3 (defect found by J21):** `/hospital/staff` overflowed to
+  794px at 375px — a Tailwind `sr-only` span in the last table header
+  was absolutely positioned at the wide table's right edge and, its
+  containing block being the initial containing block, escaped the
+  scroll wrapper's clipping into document scrollable overflow. Fixed
+  with `aria-label="Open"` on the `<th>` (same accessible name).
+
+Evidence runs: `53297117110` @ `1bdf82c` 6/7 green (J21 caught F-3);
+`53300397886` @ `0b47c66` **7/7 green, Playwright 111 passed /
+1 skipped** (112 listed = 70 prior + J1–J21 × 2 projects), database
+job 70 real-PostgreSQL tests (rollback now 18).
+
 ## 4. Security posture highlights
 
 Raw invitation tokens are never persisted (SHA-256 digests only),
@@ -251,16 +281,18 @@ data, no production database, no live Firebase project was touched.
    and the PostgreSQL suites; §3 records the executed green run and
    the defects it exposed. Any future `database`-job failure is a
    release blocker.
-2. **E2E journeys are long** (17 journeys, several multi-login
-   flows) and initially contained several test-side defects
-   (locators written against assumed markup, hash-only navigations,
-   modal-dialog interactions) that CI exposed one by one because the
-   suite aborts its tail on failure-budget/job-timeout. All are
-   fixed (§3); if new flakes appear, fix fixture isolation/locators
-   — never by skipping or weakening assertions. J7 ages an
-   invitation via direct test-database update (the only way to
-   time-travel TTL), mirroring the global-setup direct-seeding
-   convention.
+2. **E2E journeys are long** (21 journeys after the Phase 2.2.2
+   audit additions, several multi-login flows) and initially
+   contained several test-side defects (locators written against
+   assumed markup, hash-only navigations, modal-dialog interactions)
+   that CI exposed one by one because the suite aborts its tail on
+   failure-budget/job-timeout. All are fixed (§3, §3.4); if new flakes
+   appear, fix fixture isolation/locators — never by skipping or
+   weakening assertions. J7 ages an invitation via direct test-DB
+   update (the only way to time-travel TTL), mirroring the
+   global-setup direct-seeding convention. Layout assertions must
+   measure after data load (J21's network-idle wait), not against
+   loading skeletons.
 3. **Revocation is one-way in Phase 2.2** by design; a governed
    restore path needs its own acceptance review (identity proofing,
    audit, re-invitation semantics) in a later phase.

@@ -205,17 +205,23 @@ failure-injection tests remain supplementary unit-level evidence.
   `RequireAuth` tests for the inactive-membership workspace admission,
   and 3 `DoctorOverviewPage` restricted-workspace tests (suspended /
   revoked minimal display with no profile fetch; active control).
-- **Playwright J1–J17 (`staff-management.spec.ts`, 34 executions)** —
+- **Playwright J1–J21 (`staff-management.spec.ts`, 42 executions)** —
   department CRUD/archive guard, one-time fragment links (never
   rendered twice, stripped from URL, single-use), expiry distinct
   state (fixture aged via direct test-DB update, mirroring
   global-setup seeding), email mismatch with unconsumed link,
-  rotate/revoke kill-old-link, decline, suspend↔reactivate visibility
-  from both admin and staff sides, permanent revocation, department
-  reassignment with the doctor ≥1 rule, cross-tenant UI+API isolation,
-  overview counts moving with real activity. Listed locally (104
-  total); executed in CI `e2e` job: **103 passed / 1 skipped /
-  0 failed** (Phase 2.2.1 verification run).
+  unverified-invitee state with unconsumed link (J19, added by the
+  Phase 2.2.2 audit), rotate/revoke kill-old-link, decline,
+  suspend↔reactivate visibility from both admin and staff sides
+  including mid-session suspension on reload (J20, audit-added),
+  permanent revocation, department reassignment with the doctor ≥1
+  rule, archive+restore success end-to-end (J18, audit-added),
+  cross-tenant UI+API isolation, overview counts moving with real
+  activity, and no horizontal overflow on hospital admin pages at
+  375px measured after data load (J21, audit-added — caught a real
+  `sr-only`-in-table-header layout defect, fixed). Listed locally
+  (112 total); executed in CI `e2e` job: **111 passed / 1 skipped /
+  0 failed** (Phase 2.2.2 audit verification run `53300397886`).
 
 ## Honest limitations
 
