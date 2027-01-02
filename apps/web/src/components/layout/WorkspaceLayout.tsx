@@ -399,7 +399,7 @@ export function WorkspaceLayout({
 
         <main
           id="workspace-main"
-          className="mx-auto w-full max-w-shell flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8"
+          className="mx-auto w-full min-w-0 max-w-shell flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8"
         >
           {children}
         </main>

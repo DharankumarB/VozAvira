@@ -816,6 +816,9 @@ test.describe('Phase 2.2 — responsive admin pages', () => {
     for (const { path, heading } of pages) {
       await page.goto(path);
       await expect(page.getByRole('heading', { name: heading }).first()).toBeVisible();
+      // Measure only after the page's data queries settle, so the check
+      // covers the loaded table layout rather than the loading skeleton.
+      await page.waitForLoadState('networkidle');
       const overflow = await page.evaluate(() => {
         const doc = document.documentElement;
         return { scrollWidth: doc.scrollWidth, clientWidth: doc.clientWidth };

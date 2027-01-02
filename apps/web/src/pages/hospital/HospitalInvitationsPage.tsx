@@ -355,8 +355,8 @@ export function HospitalInvitationsPage() {
                 message="Try a different search or status filter."
               />
             ) : (
-              <Card className="overflow-hidden">
-                <div className="overflow-x-auto">
+              <Card className="min-w-0 overflow-hidden">
+                <div className="min-w-0 overflow-x-auto">
                   <table className="w-full min-w-[40rem] text-left text-sm">
                     <thead>
                       <tr className="border-b border-line bg-lavender/60 text-xs uppercase tracking-wide text-muted dark:bg-white/5">
