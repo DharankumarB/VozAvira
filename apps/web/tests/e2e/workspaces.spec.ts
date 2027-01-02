@@ -81,16 +81,21 @@ test.describe('doctor journey', () => {
     const doctor = users['e2e.doctor.a@vozavira.test']!;
     await loginViaUi(page, doctor.email, doctor.password);
     await expect(page).toHaveURL(/\/doctor\/overview/);
-    await expect(page.getByText(/e2e city general/i).first()).toBeVisible();
+    // The topbar hospital name is hidden below the md breakpoint; assert the
+    // visible Hospital affiliation card in the page content instead.
+    await expect(page.getByRole('heading', { name: /hospital affiliation/i })).toBeVisible();
+    await expect(page.getByText(/e2e city general/i).last()).toBeVisible();
 
     await page.goto('/doctor/profile');
     await expect(page.getByText(/verification status/i)).toBeVisible();
     const specialization = page.getByLabel(/specialization/i);
-    await specialization.fill('Cardiology (e2e)');
+    // Unique per attempt for the same cross-project reason as the phone test.
+    const specializationValue = `Cardiology (e2e ${Date.now()})`;
+    await specialization.fill(specializationValue);
     await page.getByRole('button', { name: /save professional profile/i }).click();
     await expect(page.getByText('Professional profile saved.')).toBeVisible();
     await page.reload();
-    await expect(page.getByLabel(/specialization/i)).toHaveValue('Cardiology (e2e)');
+    await expect(page.getByLabel(/specialization/i)).toHaveValue(specializationValue);
 
     // Self-verification is impossible in the UI and via the API (covered in API tests).
     await expect(page.getByLabel(/verification status/i)).toHaveCount(0);
@@ -113,7 +118,10 @@ test.describe('receptionist & hospital admin journeys', () => {
     const receptionist = users['e2e.receptionist.a@vozavira.test']!;
     await loginViaUi(page, receptionist.email, receptionist.password);
     await expect(page).toHaveURL(/\/receptionist\/overview/);
-    await expect(page.getByText(/e2e city general/i).first()).toBeVisible();
+    // The topbar hospital name is hidden below the md breakpoint; assert the
+    // visible Hospital affiliation card in the page content instead.
+    await expect(page.getByRole('heading', { name: /hospital affiliation/i })).toBeVisible();
+    await expect(page.getByText(/e2e city general/i).last()).toBeVisible();
     await page.goto('/receptionist/walk-in');
     await expect(page.getByText(/coming in a future phase/i)).toBeVisible();
   });
