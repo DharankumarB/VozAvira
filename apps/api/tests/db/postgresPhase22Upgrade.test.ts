@@ -106,7 +106,7 @@ async function insertLegacyFixture(client: PrismaClient): Promise<void> {
   ] as const) {
     await raw(
       `INSERT INTO "HospitalMembership" ("id", "userId", "hospitalId", "role", "status", "createdAt", "updatedAt")
-       VALUES ($1::uuid, $2::uuid, $3::uuid, $4::text, 'ACTIVE', now(), now())`,
+       VALUES ($1::uuid, $2::uuid, $3::uuid, $4::"MembershipRole", 'ACTIVE', now(), now())`,
       id,
       userId,
       ids.hospitalA,
