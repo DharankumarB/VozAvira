@@ -418,6 +418,9 @@ test.describe('Phase 2.2 — staff invitations', () => {
     await page.goto(invitation.invitationPath);
     await expect(page.getByRole('heading', { name: /invitation link is invalid/i })).toBeVisible();
     await page.goto(newLink);
+    // Same route, hash-only change: the browser does not remount the
+    // accept page, so force a full load to read the rotated token.
+    await page.reload();
     await expect(page.getByText(/invited to join/i)).toBeVisible();
     await page.getByRole('button', { name: /accept invitation/i }).click();
     await page.waitForURL(/\/receptionist\/overview/, { timeout: 20_000 });
