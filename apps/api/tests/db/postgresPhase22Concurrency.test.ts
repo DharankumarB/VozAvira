@@ -4,6 +4,7 @@ import { PrismaVozAviraRepository } from '../../src/repositories/prismaRepositor
 import { DepartmentService } from '../../src/services/departmentService.js';
 import { StaffService } from '../../src/services/staffService.js';
 import { StaffInvitationService } from '../../src/services/staffInvitationService.js';
+import { HospitalLifecycleService } from '../../src/services/hospitalLifecycleService.js';
 import { createLogger } from '../../src/utils/logger.js';
 import type { AuthenticatedUser } from '../../src/middleware/authenticate.js';
 import {
@@ -36,6 +37,7 @@ let prisma: PrismaClient;
 let departments: DepartmentService;
 let staff: StaffService;
 let invitations: StaffInvitationService;
+let lifecycle: HospitalLifecycleService;
 
 function adminActor(userId: string): AuthenticatedUser {
   return { userId } as unknown as AuthenticatedUser;
@@ -166,6 +168,7 @@ beforeAll(async () => {
   departments = new DepartmentService(repo, logger);
   staff = new StaffService(repo, logger);
   invitations = new StaffInvitationService(repo, logger, 72 * 3_600_000);
+  lifecycle = new HospitalLifecycleService(repo, logger);
 }, 180_000);
 
 afterAll(async () => {
@@ -533,5 +536,316 @@ describe('real PostgreSQL Phase 2.2 concurrency invariants', () => {
     });
     expect(invitation.version).toBe(created.invitation.version + 1);
     expect(invitation.tokenVersion).toBe(2);
+  });
+
+  it('accept vs invitation revocation race ends in exactly one consistent terminal state', async () => {
+    const fixture = await seedHospital();
+    const email = `accept-revoke-${uniqueSuffix()}@example.test`;
+    const invitee = await seedInvitee(email);
+    const created = await invitations.create(
+      fixture.admin,
+      fixture.hospitalId,
+      { email, role: 'RECEPTIONIST', departmentIds: [] },
+      'corr-accept-vs-revoke-seed',
+    );
+    const token = tokenFromPath(created.invitationPath);
+
+    const results = await Promise.allSettled([
+      invitations.accept(inviteeActor(invitee.id, email), token, 'corr-accept-vs-revoke-accept'),
+      invitations.revoke(
+        fixture.admin,
+        fixture.hospitalId,
+        created.invitation.id,
+        { expectedVersion: created.invitation.version, reason: REASON },
+        'corr-accept-vs-revoke-revoke',
+      ),
+    ]);
+    expectExactlyOneFulfilled(results);
+    const loser = results.find((r) => r.status === 'rejected')!;
+    expect(['INVITATION_INVALID', 'INVITATION_NOT_PENDING']).toContain(errorCodeOf(loser));
+
+    const invitation = await prisma.hospitalStaffInvitation.findUniqueOrThrow({
+      where: { id: created.invitation.id },
+    });
+    const membershipCount = await prisma.hospitalMembership.count({
+      where: { userId: invitee.id, hospitalId: fixture.hospitalId },
+    });
+    if (invitation.status === 'ACCEPTED') {
+      expect(membershipCount).toBe(1);
+    } else {
+      expect(invitation.status).toBe('REVOKED');
+      expect(membershipCount).toBe(0);
+    }
+    expect(invitation.pendingKey).toBeNull();
+  });
+
+  it('accept vs hospital suspension race never provisions into a suspended hospital', async () => {
+    const fixture = await seedHospital();
+    const departmentId = await seedDepartment(fixture);
+    const email = `accept-suspend-${uniqueSuffix()}@example.test`;
+    const invitee = await seedInvitee(email);
+    const created = await invitations.create(
+      fixture.admin,
+      fixture.hospitalId,
+      { email, role: 'DOCTOR', departmentIds: [departmentId] },
+      'corr-accept-vs-suspend-seed',
+    );
+    const token = tokenFromPath(created.invitationPath);
+
+    const results = await Promise.allSettled([
+      invitations.accept(inviteeActor(invitee.id, email), token, 'corr-accept-vs-suspend-accept'),
+      lifecycle.transitionLifecycle(
+        adminActor(fixture.adminId),
+        fixture.hospitalId,
+        { targetStatus: 'SUSPENDED', reason: REASON, expectedVersion: 1 },
+        'corr-accept-vs-suspend-suspend',
+      ),
+    ]);
+
+    const hospital = await prisma.hospital.findUniqueOrThrow({ where: { id: fixture.hospitalId } });
+    expect(hospital.status).toBe('SUSPENDED');
+    const invitation = await prisma.hospitalStaffInvitation.findUniqueOrThrow({
+      where: { id: created.invitation.id },
+    });
+    const membershipCount = await prisma.hospitalMembership.count({
+      where: { userId: invitee.id, hospitalId: fixture.hospitalId },
+    });
+    if (results[0]!.status === 'fulfilled') {
+      // Acceptance committed before the suspension landed.
+      expect(invitation.status).toBe('ACCEPTED');
+      expect(membershipCount).toBe(1);
+    } else {
+      expect(errorCodeOf(results[0]!)).toBe('HOSPITAL_SUSPENDED');
+      expect(invitation.status).toBe('PENDING');
+      expect(invitation.pendingKey).not.toBeNull();
+      expect(membershipCount).toBe(0);
+    }
+  });
+
+  it('accept vs inviter authority loss never provisions without an eligible inviter', async () => {
+    const fixture = await seedHospital();
+    const departmentId = await seedDepartment(fixture);
+    const email = `accept-inviter-${uniqueSuffix()}@example.test`;
+    const invitee = await seedInvitee(email);
+    const created = await invitations.create(
+      fixture.admin,
+      fixture.hospitalId,
+      { email, role: 'DOCTOR', departmentIds: [departmentId] },
+      'corr-accept-vs-inviter-seed',
+    );
+    const token = tokenFromPath(created.invitationPath);
+
+    // Operator-side authority loss (no API suspends admin memberships by
+    // design): flip the inviter's membership mid-flight as an operator would.
+    const results = await Promise.allSettled([
+      invitations.accept(inviteeActor(invitee.id, email), token, 'corr-accept-vs-inviter-accept'),
+      prisma.hospitalMembership.update({
+        where: { userId_hospitalId: { userId: fixture.adminId, hospitalId: fixture.hospitalId } },
+        data: { status: 'SUSPENDED' },
+      }),
+    ]);
+
+    const invitation = await prisma.hospitalStaffInvitation.findUniqueOrThrow({
+      where: { id: created.invitation.id },
+    });
+    const membershipCount = await prisma.hospitalMembership.count({
+      where: { userId: invitee.id, hospitalId: fixture.hospitalId },
+    });
+    if (results[0]!.status === 'fulfilled') {
+      expect(invitation.status).toBe('ACCEPTED');
+      expect(membershipCount).toBe(1);
+    } else {
+      expect(errorCodeOf(results[0]!)).toBe('INVITING_ADMIN_INELIGIBLE');
+      expect(invitation.status).toBe('PENDING');
+      expect(invitation.pendingKey).not.toBeNull();
+      expect(membershipCount).toBe(0);
+      expect(
+        await prisma.doctorProfile.count({
+          where: { userId: invitee.id, hospitalId: fixture.hospitalId },
+        }),
+      ).toBe(0);
+    }
+  });
+
+  it('accept vs department archive race: archive is always blocked, acceptance always lands', async () => {
+    const fixture = await seedHospital();
+    const departmentId = await seedDepartment(fixture);
+    const email = `accept-archive-${uniqueSuffix()}@example.test`;
+    const invitee = await seedInvitee(email);
+    const created = await invitations.create(
+      fixture.admin,
+      fixture.hospitalId,
+      { email, role: 'DOCTOR', departmentIds: [departmentId] },
+      'corr-accept-vs-archive-seed',
+    );
+    const token = tokenFromPath(created.invitationPath);
+
+    const results = await Promise.allSettled([
+      invitations.accept(inviteeActor(invitee.id, email), token, 'corr-accept-vs-archive-accept'),
+      departments.archive(
+        fixture.admin,
+        fixture.hospitalId,
+        departmentId,
+        { expectedVersion: 1, reason: REASON },
+        'corr-accept-vs-archive-archive',
+      ),
+    ]);
+
+    expect(results[0]!.status).toBe('fulfilled');
+    expect(results[1]!.status).toBe('rejected');
+    expect(errorCodeOf(results[1]!)).toBe('DEPARTMENT_IN_USE');
+    const department = await prisma.department.findUniqueOrThrow({ where: { id: departmentId } });
+    expect(department.status).toBe('ACTIVE');
+    const membership = await prisma.hospitalMembership.findUniqueOrThrow({
+      where: { userId_hospitalId: { userId: invitee.id, hospitalId: fixture.hospitalId } },
+    });
+    expect(
+      await prisma.membershipDepartment.count({
+        where: { membershipId: membership.id, departmentId },
+      }),
+    ).toBe(1);
+  });
+
+  it('concurrent accepts of two role invitations for one person create one membership and at most one profile', async () => {
+    const fixture = await seedHospital();
+    const departmentId = await seedDepartment(fixture);
+    const email = `dual-role-${uniqueSuffix()}@example.test`;
+    const invitee = await seedInvitee(email);
+    const doctorInvite = await invitations.create(
+      fixture.admin,
+      fixture.hospitalId,
+      { email, role: 'DOCTOR', departmentIds: [departmentId] },
+      'corr-dual-doctor-seed',
+    );
+    const receptionistInvite = await invitations.create(
+      fixture.admin,
+      fixture.hospitalId,
+      { email, role: 'RECEPTIONIST', departmentIds: [] },
+      'corr-dual-receptionist-seed',
+    );
+    const actor = inviteeActor(invitee.id, email);
+
+    const results = await Promise.allSettled([
+      invitations.accept(actor, tokenFromPath(doctorInvite.invitationPath), 'corr-dual-doctor'),
+      invitations.accept(
+        actor,
+        tokenFromPath(receptionistInvite.invitationPath),
+        'corr-dual-receptionist',
+      ),
+    ]);
+    expectExactlyOneFulfilled(results);
+
+    const memberships = await prisma.hospitalMembership.findMany({
+      where: { userId: invitee.id, hospitalId: fixture.hospitalId },
+    });
+    expect(memberships).toHaveLength(1);
+    const profiles = await prisma.doctorProfile.count({
+      where: { userId: invitee.id, hospitalId: fixture.hospitalId },
+    });
+    expect(profiles).toBe(memberships[0]!.role === 'DOCTOR' ? 1 : 0);
+  });
+
+  it('stale membership versions are rejected without side effects after a transition', async () => {
+    const fixture = await seedHospital();
+    const departmentId = await seedDepartment(fixture);
+    const { membershipId } = await seedMembership(fixture, 'RECEPTIONIST');
+    await staff.suspend(
+      fixture.admin,
+      fixture.hospitalId,
+      membershipId,
+      { expectedVersion: 1, reason: REASON },
+      'corr-stale-seed-suspend',
+    );
+
+    await expect(
+      staff.assignDepartments(
+        fixture.admin,
+        fixture.hospitalId,
+        membershipId,
+        { departmentIds: [departmentId], expectedVersion: 1 },
+        'corr-stale-assign',
+      ),
+    ).rejects.toMatchObject({ code: 'MEMBERSHIP_VERSION_CONFLICT' });
+    await expect(
+      staff.reactivate(
+        fixture.admin,
+        fixture.hospitalId,
+        membershipId,
+        { expectedVersion: 1, reason: REASON },
+        'corr-stale-reactivate',
+      ),
+    ).rejects.toMatchObject({ code: 'MEMBERSHIP_VERSION_CONFLICT' });
+
+    const membership = await prisma.hospitalMembership.findUniqueOrThrow({
+      where: { id: membershipId },
+    });
+    expect(membership.status).toBe('SUSPENDED');
+    expect(membership.lifecycleVersion).toBe(2);
+    expect(await prisma.membershipDepartment.count({ where: { membershipId } })).toBe(0);
+
+    // The current version still works — the membership is not wedged.
+    const reactivated = await staff.reactivate(
+      fixture.admin,
+      fixture.hospitalId,
+      membershipId,
+      { expectedVersion: 2, reason: REASON },
+      'corr-stale-recover',
+    );
+    expect(reactivated.status).toBe('ACTIVE');
+  });
+
+  it('concurrent accepts of an expired invitation both fail EXPIRED and release the pending key', async () => {
+    const fixture = await seedHospital();
+    const email = `expired-race-${uniqueSuffix()}@example.test`;
+    const invitee = await seedInvitee(email);
+    const created = await invitations.create(
+      fixture.admin,
+      fixture.hospitalId,
+      { email, role: 'RECEPTIONIST', departmentIds: [] },
+      'corr-expired-seed',
+    );
+    const token = tokenFromPath(created.invitationPath);
+    await prisma.hospitalStaffInvitation.update({
+      where: { id: created.invitation.id },
+      data: { expiresAt: new Date(Date.now() - 60_000) },
+    });
+    const actor = inviteeActor(invitee.id, email);
+
+    const results = await Promise.allSettled([
+      invitations.accept(actor, token, 'corr-expired-1'),
+      invitations.accept(actor, token, 'corr-expired-2'),
+    ]);
+    expect(results.every((r) => r.status === 'rejected')).toBe(true);
+    for (const result of results) {
+      expect(errorCodeOf(result)).toBe('INVITATION_EXPIRED');
+    }
+
+    // Both accepts rolled back (the in-transaction expiry flip is undone
+    // with the throw), so the row is still PENDING-but-expired by the
+    // clock and no membership exists. The next create expires it
+    // transactionally and releases the pending key.
+    const invitation = await prisma.hospitalStaffInvitation.findUniqueOrThrow({
+      where: { id: created.invitation.id },
+    });
+    expect(invitation.status).toBe('PENDING');
+    expect(
+      await prisma.hospitalMembership.count({
+        where: { userId: invitee.id, hospitalId: fixture.hospitalId },
+      }),
+    ).toBe(0);
+
+    // The pending slot is free: a fresh invitation for the same email succeeds.
+    const fresh = await invitations.create(
+      fixture.admin,
+      fixture.hospitalId,
+      { email, role: 'RECEPTIONIST', departmentIds: [] },
+      'corr-expired-fresh',
+    );
+    expect(fresh.invitation.status).toBe('PENDING');
+    const expiredRow = await prisma.hospitalStaffInvitation.findUniqueOrThrow({
+      where: { id: created.invitation.id },
+    });
+    expect(expiredRow.status).toBe('EXPIRED');
+    expect(expiredRow.pendingKey).toBeNull();
   });
 });

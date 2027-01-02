@@ -23,6 +23,8 @@ export interface TestContext {
   app: Express;
   repo: InMemoryVozAviraRepository;
   verifier: AuthVerifier;
+  /** The app logger instance, so tests can capture log output. */
+  logger: ReturnType<typeof createLogger>;
   /** Mint a token and sync the identity (the real registration→sync path). */
   syncUser: (
     payload: FakeTokenPayload,
@@ -39,6 +41,7 @@ export function makeTestApp(options: { verifier?: AuthVerifier } = {}): TestCont
     app,
     repo,
     verifier,
+    logger,
     tokenFor,
     async syncUser(payload) {
       const token = tokenFor(payload);

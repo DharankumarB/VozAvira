@@ -267,7 +267,7 @@ test.describe('Phase 2.2 — staff invitations', () => {
 
     const dialog = page.getByRole('dialog');
     await dialog.getByLabel(/invited email address/i).fill(email);
-    await dialog.getByLabel(/^role$/i).selectOption('RECEPTIONIST');
+    await dialog.getByLabel(/role/i).selectOption('RECEPTIONIST');
     await dialog.getByRole('button', { name: /create invitation link/i }).click();
 
     await expect(page.getByRole('heading', { name: /invitation link created/i })).toBeVisible();
@@ -371,7 +371,7 @@ test.describe('Phase 2.2 — staff invitations', () => {
     await page.getByRole('button', { name: /invite staff member/i }).click();
     const dialog = page.getByRole('dialog');
     await dialog.getByLabel(/invited email address/i).fill(inviteeEmail());
-    await dialog.getByLabel(/^role$/i).selectOption('DOCTOR');
+    await dialog.getByLabel(/role/i).selectOption('DOCTOR');
     await dialog.getByRole('button', { name: /create invitation link/i }).click();
     await expect(dialog.getByText(/must include at least one department/i)).toBeVisible();
   });

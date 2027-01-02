@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
+import { redactSensitive } from '../../src/utils/logger.js';
 import { bearer, makeTestApp, type TestContext } from '../helpers/makeApp.js';
 
 /**
@@ -915,5 +916,242 @@ describe('Phase 2.2 invitation acceptance (invitee surface)', () => {
       .get(`/api/v1/hospitals/${w.hospitalA}/my-membership`)
       .set('Authorization', bearer(w.tokens.newDoctor!));
     expect(ownA.status).toBe(403);
+  });
+});
+
+describe('Phase 2.2.1 restricted workspace (suspended/revoked memberships)', () => {
+  it('existing session loses hospital access instantly on suspension; patient workspace survives', async () => {
+    const w = await seedWorld();
+    const doctorId = await membershipIdOf(w, w.userIds.doctorLegacy!);
+    const before = await request(w.ctx.app)
+      .get(`/api/v1/hospitals/${w.hospitalA}/my-membership`)
+      .set('Authorization', bearer(w.tokens.doctorLegacy!));
+    expect(before.status).toBe(200);
+
+    const suspended = await request(w.ctx.app)
+      .post(`/api/v1/hospitals/${w.hospitalA}/staff/${doctorId}/suspend`)
+      .set('Authorization', bearer(w.tokens.adminA!))
+      .send({ expectedVersion: 1, reason: REASON });
+    expect(suspended.status).toBe(200);
+
+    // The SAME pre-suspension bearer token is re-evaluated server-side
+    // (membership state is read from the repository per request).
+    const after = await request(w.ctx.app)
+      .get(`/api/v1/hospitals/${w.hospitalA}/my-membership`)
+      .set('Authorization', bearer(w.tokens.doctorLegacy!));
+    expect(after.status).toBe(403);
+    expect(after.body.error.code).toBe('MEMBERSHIP_INACTIVE');
+    expect(JSON.stringify(after.body)).not.toContain('Cardiology');
+    expect(JSON.stringify(after.body)).not.toContain('staffOptions');
+
+    // Permission-gated endpoints deny before the tenant guard runs: a
+    // suspended member holds no permissions, hence FORBIDDEN (the tenant
+    // guard's MEMBERSHIP_INACTIVE covers guard-only routes such as
+    // my-membership above). Either way: denied, with no data.
+    const departments = await request(w.ctx.app)
+      .get(`/api/v1/hospitals/${w.hospitalA}/departments`)
+      .set('Authorization', bearer(w.tokens.doctorLegacy!));
+    expect(departments.status).toBe(403);
+    expect(departments.body.error.code).toBe('FORBIDDEN');
+    expect(JSON.stringify(departments.body)).not.toContain('Cardiology');
+
+    const profile = await request(w.ctx.app)
+      .get('/api/v1/profile')
+      .set('Authorization', bearer(w.tokens.doctorLegacy!));
+    expect(profile.status).toBe(200);
+  });
+
+  it('revoked memberships get the restricted state; reactivation restores access exactly', async () => {
+    const w = await seedWorld();
+    const receptionistId = await membershipIdOf(w, w.userIds.recepLegacy!);
+    let res = await request(w.ctx.app)
+      .post(`/api/v1/hospitals/${w.hospitalA}/staff/${receptionistId}/revoke`)
+      .set('Authorization', bearer(w.tokens.adminA!))
+      .send({ expectedVersion: 1, reason: REASON });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+
+    const blocked = await request(w.ctx.app)
+      .get(`/api/v1/hospitals/${w.hospitalA}/departments`)
+      .set('Authorization', bearer(w.tokens.recepLegacy!));
+    expect(blocked.status).toBe(403);
+    expect(blocked.body.error.code).toBe('FORBIDDEN');
+
+    // Personal patient workspace unaffected by a hospital revocation.
+    const profile = await request(w.ctx.app)
+      .get('/api/v1/profile')
+      .set('Authorization', bearer(w.tokens.recepLegacy!));
+    expect(profile.status).toBe(200);
+
+    // Reactivate-from-revoked is terminal-blocked; only an admin suspend
+    // path can restore, and it works on the same token (no re-login proof
+    // needed because state is re-read per request).
+    const doctorId = await membershipIdOf(w, w.userIds.doctorLegacy!);
+    res = await request(w.ctx.app)
+      .post(`/api/v1/hospitals/${w.hospitalA}/staff/${doctorId}/suspend`)
+      .set('Authorization', bearer(w.tokens.adminA!))
+      .send({ expectedVersion: 1, reason: REASON });
+    expect(res.status).toBe(200);
+    res = await request(w.ctx.app)
+      .post(`/api/v1/hospitals/${w.hospitalA}/staff/${doctorId}/reactivate`)
+      .set('Authorization', bearer(w.tokens.adminA!))
+      .send({ expectedVersion: 2, reason: REASON });
+    expect(res.status).toBe(200);
+    const restored = await request(w.ctx.app)
+      .get(`/api/v1/hospitals/${w.hospitalA}/my-membership`)
+      .set('Authorization', bearer(w.tokens.doctorLegacy!));
+    expect(restored.status).toBe(200);
+    expect(restored.body.data.status).toBe('ACTIVE');
+  });
+});
+
+describe('Phase 2.2.1 invitation security deepening', () => {
+  it('acceptance rechecks the inviter authority transactionally; role restoration never escalates', async () => {
+    const w = await seedWorld();
+    const dept = await createDepartment(w, 'Cardiology');
+    const created = await createInvitation(w, {
+      email: 'new-doc@city.example',
+      role: 'DOCTOR',
+      departmentIds: [dept.id],
+    });
+    const rawToken = tokenFromPath(created.body.data.invitationPath);
+
+    // Hospital A suspended (all memberships lose hospital access).
+    w.ctx.repo.hospitals.get(w.hospitalA)!.status = 'SUSPENDED';
+    const hospitalBlocked = await request(w.ctx.app)
+      .post('/api/v1/staff-invitations/accept')
+      .set('Authorization', bearer(w.tokens.newDoctor!))
+      .send({ token: rawToken });
+    expect(hospitalBlocked.status).toBe(403);
+    expect(hospitalBlocked.body.error.code).toBe('HOSPITAL_SUSPENDED');
+    expect(w.ctx.repo.memberships.size).toBe(4);
+
+    w.ctx.repo.hospitals.get(w.hospitalA)!.status = 'ACTIVE';
+
+    // Inviter A is now only a DOCTOR in hospital A → ineligible. (Re-find
+    // the row after every attempt: failed transactions restore snapshots,
+    // detaching previously captured object references.)
+    const findInviterMembership = () =>
+      [...w.ctx.repo.memberships.values()].find(
+        (m) => m.userId === w.userIds.adminA && m.hospitalId === w.hospitalA,
+      )!;
+    const originalRole = findInviterMembership().role;
+    findInviterMembership().role = 'DOCTOR';
+    const ineligible = await request(w.ctx.app)
+      .post('/api/v1/staff-invitations/accept')
+      .set('Authorization', bearer(w.tokens.newDoctor!))
+      .send({ token: rawToken });
+    expect(ineligible.status).toBe(409);
+    expect(ineligible.body.error.code).toBe('INVITING_ADMIN_INELIGIBLE');
+    expect(w.ctx.repo.memberships.size).toBe(4);
+
+    // Restoring the inviter makes the SAME token usable again — proof the
+    // invitation was never consumed by the rejected attempts.
+    findInviterMembership().role = originalRole;
+    const accepted = await request(w.ctx.app)
+      .post('/api/v1/staff-invitations/accept')
+      .set('Authorization', bearer(w.tokens.newDoctor!))
+      .send({ token: rawToken });
+    expect(accepted.status, JSON.stringify(accepted.body)).toBe(201);
+    expect(accepted.body.data.role).toBe('DOCTOR');
+
+    // Restoration cannot escalate: the accept schema rejects a smuggled
+    // `role` key outright (strict schema), and the granted role always
+    // comes from the invitation row — never from the request body.
+    const recepInvite = await createInvitation(w, {
+      email: 'new-rec@city.example',
+      role: 'RECEPTIONIST',
+      departmentIds: [],
+    });
+    const recepToken = tokenFromPath(recepInvite.body.data.invitationPath);
+    const forged = await request(w.ctx.app)
+      .post('/api/v1/staff-invitations/accept')
+      .set('Authorization', bearer(w.tokens.newRecep!))
+      .send({ token: recepToken, role: 'HOSPITAL_ADMIN' });
+    expect(forged.status).toBe(400);
+    expect(forged.body.error.code).toBe('VALIDATION_FAILED');
+    const clean = await request(w.ctx.app)
+      .post('/api/v1/staff-invitations/accept')
+      .set('Authorization', bearer(w.tokens.newRecep!))
+      .send({ token: recepToken });
+    expect(clean.status, JSON.stringify(clean.body)).toBe(201);
+    expect(clean.body.data.role).toBe('RECEPTIONIST');
+  });
+
+  it('raw tokens never reach logs; every admin response excludes digest/pendingKey fields', async () => {
+    const w = await seedWorld();
+    const dept = await createDepartment(w, 'Cardiology');
+    const infoSpy = vi.spyOn(w.ctx.logger, 'info').mockImplementation(() => undefined);
+    const warnSpy = vi.spyOn(w.ctx.logger, 'warn').mockImplementation(() => undefined);
+    const errorSpy = vi.spyOn(w.ctx.logger, 'error').mockImplementation(() => undefined);
+
+    try {
+      const created = await createInvitation(w, {
+        email: 'new-doc@city.example',
+        role: 'DOCTOR',
+        departmentIds: [dept.id],
+      });
+      expect(created.status).toBe(201);
+      const rawToken = tokenFromPath(created.body.data.invitationPath);
+
+      const stored = [...w.ctx.repo.staffInvitations.values()][0]!;
+      const digestBase64 = Buffer.from(stored.tokenDigest).toString('base64url');
+      const digestHex = Buffer.from(stored.tokenDigest).toString('hex');
+      expect(JSON.stringify(created.body)).not.toContain(digestBase64);
+      expect(JSON.stringify(created.body)).not.toContain(digestHex);
+      expect(JSON.stringify(created.body)).not.toContain(stored.pendingKey);
+
+      const rotated = await request(w.ctx.app)
+        .post(
+          `/api/v1/hospitals/${w.hospitalA}/staff-invitations/${created.body.data.invitation.id}/rotate`,
+        )
+        .set('Authorization', bearer(w.tokens.adminA!))
+        .send({ expectedVersion: created.body.data.invitation.version });
+      expect(rotated.status).toBe(200);
+      const newToken = tokenFromPath(rotated.body.data.invitationPath);
+      expect(JSON.stringify(rotated.body)).not.toContain('pendingKey');
+
+      const preview = await request(w.ctx.app)
+        .post('/api/v1/staff-invitations/preview')
+        .set('Authorization', bearer(w.tokens.newDoctor!))
+        .send({ token: newToken });
+      expect(preview.status).toBe(200);
+      expect(JSON.stringify(preview.body)).not.toContain(newToken);
+      expect(preview.body.data).not.toHaveProperty('invitedEmail');
+
+      const accepted = await request(w.ctx.app)
+        .post('/api/v1/staff-invitations/accept')
+        .set('Authorization', bearer(w.tokens.newDoctor!))
+        .send({ token: newToken });
+      expect(accepted.status).toBe(201);
+      expect(JSON.stringify(accepted.body)).not.toContain(newToken);
+
+      await request(w.ctx.app)
+        .get(`/api/v1/hospitals/${w.hospitalA}/staff-invitations`)
+        .set('Authorization', bearer(w.tokens.adminA!));
+
+      const logged = JSON.stringify([
+        ...infoSpy.mock.calls,
+        ...warnSpy.mock.calls,
+        ...errorSpy.mock.calls,
+      ]);
+      expect(logged).not.toContain(rawToken);
+      expect(logged).not.toContain(newToken);
+      expect(logged).not.toContain(digestBase64);
+
+      // Defence in depth: the shared redactor masks token-shaped fields
+      // even if a future log statement includes them accidentally.
+      const redacted = redactSensitive({
+        token: newToken,
+        note: 'ok',
+        nested: { authorization: `Bearer ${newToken}` },
+      }) as { token: string; nested: { authorization: string } };
+      expect(redacted.token).toBe('[REDACTED]');
+      expect(redacted.nested.authorization).toBe('[REDACTED]');
+      expect(JSON.stringify(redacted)).not.toContain(newToken);
+    } finally {
+      infoSpy.mockRestore();
+      warnSpy.mockRestore();
+      errorSpy.mockRestore();
+    }
   });
 });

@@ -435,4 +435,237 @@ describe('real PostgreSQL Phase 2.2 transactional rollback', () => {
     expect(invitation.pendingKey).not.toBeNull();
     expect(invitation.version).toBe(created.invitation.version);
   });
+
+  it('department creation rolls back when the audit insert fails (no department row)', async () => {
+    const fixture = await seedHospital();
+    const name = `RollbackDept ${uniqueSuffix()}`;
+
+    await injectFailure(prisma, { table: 'AuditLog', event: 'INSERT' });
+    await expect(
+      departments.create(fixture.admin, fixture.hospitalId, { name }, 'corr-dept-create-fail'),
+    ).rejects.toBeTruthy();
+
+    expect(
+      await prisma.department.count({
+        where: { hospitalId: fixture.hospitalId, normalizedName: name.toLowerCase() },
+      }),
+    ).toBe(0);
+  });
+
+  it('department update rolls back when the audit insert fails (name and version unchanged)', async () => {
+    const fixture = await seedHospital();
+    const departmentId = await seedDepartment(fixture);
+    const before = await prisma.department.findUniqueOrThrow({ where: { id: departmentId } });
+
+    await injectFailure(prisma, { table: 'AuditLog', event: 'INSERT' });
+    await expect(
+      departments.update(
+        fixture.admin,
+        fixture.hospitalId,
+        departmentId,
+        { name: `Renamed ${uniqueSuffix()}`, expectedVersion: 1 },
+        'corr-dept-update-fail',
+      ),
+    ).rejects.toBeTruthy();
+
+    const after = await prisma.department.findUniqueOrThrow({ where: { id: departmentId } });
+    expect(after.name).toBe(before.name);
+    expect(after.normalizedName).toBe(before.normalizedName);
+    expect(after.version).toBe(1);
+  });
+
+  it('invitation rotation rolls back when the audit insert fails (digest and versions unchanged)', async () => {
+    const fixture = await seedHospital();
+    const email = `rotate-${uniqueSuffix()}@example.test`;
+    const created = await invitations.create(
+      fixture.admin,
+      fixture.hospitalId,
+      { email, role: 'RECEPTIONIST', departmentIds: [] },
+      'corr-rotate-seed',
+    );
+    const before = await prisma.hospitalStaffInvitation.findUniqueOrThrow({
+      where: { id: created.invitation.id },
+    });
+
+    await injectFailure(prisma, { table: 'AuditLog', event: 'INSERT' });
+    await expect(
+      invitations.rotate(
+        fixture.admin,
+        fixture.hospitalId,
+        created.invitation.id,
+        { expectedVersion: created.invitation.version },
+        'corr-rotate-fail',
+      ),
+    ).rejects.toBeTruthy();
+
+    const after = await prisma.hospitalStaffInvitation.findUniqueOrThrow({
+      where: { id: created.invitation.id },
+    });
+    expect(Buffer.from(after.tokenDigest).equals(Buffer.from(before.tokenDigest))).toBe(true);
+    expect(after.version).toBe(before.version);
+    expect(after.tokenVersion).toBe(before.tokenVersion);
+    expect(after.status).toBe('PENDING');
+    expect(after.pendingKey).toBe(before.pendingKey);
+  });
+
+  it('department assignment rolls back when the join insert fails (prior joins intact)', async () => {
+    const fixture = await seedHospital();
+    const deptA = await seedDepartment(fixture);
+    const deptB = await seedDepartment(fixture);
+    const { membershipId } = await seedMembership(fixture, 'RECEPTIONIST');
+    await prisma.membershipDepartment.create({
+      data: { membershipId, departmentId: deptA, hospitalId: fixture.hospitalId },
+    });
+
+    await injectFailure(prisma, { table: 'MembershipDepartment', event: 'INSERT' });
+    await expect(
+      staff.assignDepartments(
+        fixture.admin,
+        fixture.hospitalId,
+        membershipId,
+        { departmentIds: [deptB], expectedVersion: 1 },
+        'corr-assign-join-fail',
+      ),
+    ).rejects.toBeTruthy();
+
+    const joins = await prisma.membershipDepartment.findMany({
+      where: { membershipId },
+      select: { departmentId: true },
+    });
+    expect(joins.map((j) => j.departmentId)).toEqual([deptA]);
+    const membership = await prisma.hospitalMembership.findUniqueOrThrow({
+      where: { id: membershipId },
+    });
+    expect(membership.lifecycleVersion).toBe(1);
+  });
+
+  it('acceptance rolls back when doctor profile initialization fails (no membership, invitation usable)', async () => {
+    const fixture = await seedHospital();
+    const departmentId = await seedDepartment(fixture);
+    const email = `doctor-${uniqueSuffix()}@example.test`;
+    const invitee = await seedInvitee(email);
+    const created = await invitations.create(
+      fixture.admin,
+      fixture.hospitalId,
+      { email, role: 'DOCTOR', departmentIds: [departmentId] },
+      'corr-accept-profile-fail-seed',
+    );
+
+    await injectFailure(prisma, { table: 'DoctorProfile', event: 'INSERT' });
+    await expect(
+      invitations.accept(
+        inviteeActor(invitee.id, email),
+        tokenFromPath(created.invitationPath),
+        'corr-accept-profile-fail',
+      ),
+    ).rejects.toBeTruthy();
+
+    expect(
+      await prisma.hospitalMembership.count({
+        where: { userId: invitee.id, hospitalId: fixture.hospitalId },
+      }),
+    ).toBe(0);
+    expect(await prisma.membershipDepartment.count({ where: { departmentId } })).toBe(0);
+    const invitation = await prisma.hospitalStaffInvitation.findUniqueOrThrow({
+      where: { id: created.invitation.id },
+    });
+    expect(invitation.status).toBe('PENDING');
+    expect(invitation.pendingKey).not.toBeNull();
+  });
+
+  it('acceptance rolls back when the invitation state update fails (claim is atomic with provisioning)', async () => {
+    const fixture = await seedHospital();
+    const departmentId = await seedDepartment(fixture);
+    const email = `doctor-${uniqueSuffix()}@example.test`;
+    const invitee = await seedInvitee(email);
+    const created = await invitations.create(
+      fixture.admin,
+      fixture.hospitalId,
+      { email, role: 'DOCTOR', departmentIds: [departmentId] },
+      'corr-accept-claim-fail-seed',
+    );
+    const before = await prisma.hospitalStaffInvitation.findUniqueOrThrow({
+      where: { id: created.invitation.id },
+    });
+
+    await injectFailure(prisma, { table: 'HospitalStaffInvitation', event: 'UPDATE' });
+    await expect(
+      invitations.accept(
+        inviteeActor(invitee.id, email),
+        tokenFromPath(created.invitationPath),
+        'corr-accept-claim-fail',
+      ),
+    ).rejects.toBeTruthy();
+
+    expect(
+      await prisma.hospitalMembership.count({
+        where: { userId: invitee.id, hospitalId: fixture.hospitalId },
+      }),
+    ).toBe(0);
+    expect(
+      await prisma.doctorProfile.count({
+        where: { userId: invitee.id, hospitalId: fixture.hospitalId },
+      }),
+    ).toBe(0);
+    const invitation = await prisma.hospitalStaffInvitation.findUniqueOrThrow({
+      where: { id: created.invitation.id },
+    });
+    expect(invitation.status).toBe('PENDING');
+    expect(invitation.pendingKey).toBe(before.pendingKey);
+    expect(invitation.version).toBe(before.version);
+    expect(invitation.acceptedMembershipId).toBeNull();
+  });
+
+  it('reactivation rolls back when the audit insert fails (membership stays SUSPENDED)', async () => {
+    const fixture = await seedHospital();
+    const { membershipId } = await seedMembership(fixture, 'RECEPTIONIST');
+    await staff.suspend(
+      fixture.admin,
+      fixture.hospitalId,
+      membershipId,
+      { expectedVersion: 1, reason: REASON },
+      'corr-reactivate-seed-suspend',
+    );
+
+    await injectFailure(prisma, { table: 'AuditLog', event: 'INSERT' });
+    await expect(
+      staff.reactivate(
+        fixture.admin,
+        fixture.hospitalId,
+        membershipId,
+        { expectedVersion: 2, reason: REASON },
+        'corr-reactivate-fail',
+      ),
+    ).rejects.toBeTruthy();
+
+    const membership = await prisma.hospitalMembership.findUniqueOrThrow({
+      where: { id: membershipId },
+    });
+    expect(membership.status).toBe('SUSPENDED');
+    expect(membership.lifecycleVersion).toBe(2);
+    expect(membership.suspendedAt).not.toBeNull();
+  });
+
+  it('revocation rolls back when the audit insert fails (membership stays ACTIVE)', async () => {
+    const fixture = await seedHospital();
+    const { membershipId } = await seedMembership(fixture, 'RECEPTIONIST');
+
+    await injectFailure(prisma, { table: 'AuditLog', event: 'INSERT' });
+    await expect(
+      staff.revoke(
+        fixture.admin,
+        fixture.hospitalId,
+        membershipId,
+        { expectedVersion: 1, reason: REASON },
+        'corr-revoke-member-fail',
+      ),
+    ).rejects.toBeTruthy();
+
+    const membership = await prisma.hospitalMembership.findUniqueOrThrow({
+      where: { id: membershipId },
+    });
+    expect(membership.status).toBe('ACTIVE');
+    expect(membership.lifecycleVersion).toBe(1);
+    expect(membership.revokedAt).toBeNull();
+  });
 });

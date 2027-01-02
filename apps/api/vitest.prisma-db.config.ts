@@ -12,6 +12,7 @@ export default defineConfig({
       'tests/db/postgresPhase21Upgrade.test.ts',
       'tests/db/postgresPhase22Rollback.test.ts',
       'tests/db/postgresPhase22Concurrency.test.ts',
+      'tests/db/postgresPhase22Upgrade.test.ts',
     ],
     testTimeout: 120_000,
   },

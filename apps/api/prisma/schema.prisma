@@ -123,6 +123,8 @@ model User {
   acceptedStaffInvitations HospitalStaffInvitation[] @relation("InvitationAcceptor")
   createdDepartments   Department[]              @relation("DepartmentCreator")
   archivedDepartments  Department[]              @relation("DepartmentArchiver")
+  suspendedMemberships HospitalMembership[]     @relation("MembershipSuspendedBy")
+  revokedMemberships   HospitalMembership[]     @relation("MembershipRevokedBy")
   approvedHospitals    Hospital[]               @relation("HospitalApprovedBy")
   statusChangedHospitals Hospital[]             @relation("HospitalStatusChangedBy")
 
@@ -250,6 +252,8 @@ model HospitalMembership {
 
   user       User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
   hospital   Hospital              @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
+  suspendedBy User?                @relation("MembershipSuspendedBy", fields: [suspendedById], references: [id], onDelete: SetNull)
+  revokedBy   User?                @relation("MembershipRevokedBy", fields: [revokedById], references: [id], onDelete: SetNull)
   departments MembershipDepartment[]
   acceptedInvitation HospitalStaffInvitation? @relation("InvitationAcceptedMembership")
 

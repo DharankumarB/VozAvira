@@ -137,8 +137,11 @@ test.describe('receptionist & hospital admin journeys', () => {
 
     await page.goto('/hospital/departments');
     const deptName = `E2E Dept ${Date.now()}`;
-    await page.getByLabel(/department name/i).fill(deptName);
+    // Creation happens in a dialog opened from the page action button.
     await page.getByRole('button', { name: /create department/i }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByLabel(/department name/i).fill(deptName);
+    await dialog.getByRole('button', { name: /create department/i }).click();
     await expect(page.getByText('Department created.')).toBeVisible();
     await expect(page.getByRole('cell', { name: deptName })).toBeVisible();
 
