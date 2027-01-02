@@ -7,5 +7,12 @@
     "rootDir": "../..",
     "types": ["node", "vitest/globals"]
   },
-  "include": ["src", "tests", "prisma/seed.ts", "vitest.config.ts", "vitest.db.config.ts"]
+  "include": [
+    "src",
+    "tests",
+    "index.ts",
+    "prisma/seed.ts",
+    "vitest.config.ts",
+    "vitest.db.config.ts"
+  ]
 }

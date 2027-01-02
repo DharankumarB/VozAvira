@@ -48,6 +48,16 @@ initial hospital admin; Phase 2.2 covers everyone else. See
 `docs/PHASE_2_2_REPORT.md`. Merge is gated on the PR's CI (real-
 PostgreSQL suites + seeded e2e journeys J1–J21).
 
+## D0 — Vercel deployment compatibility (this phase)
+
+Repository preparation for two Vercel projects (frontend/backend) on Neon
+PostgreSQL + Firebase Auth: serverless Express entry + shared bootstrap,
+committed `vercel.json` for both projects, pooled/direct Neon connection
+model (`directUrl`, no new migration), deployment security/runbook docs, and
+D0 regression tests. Nothing deployed; live provisioning is gated:
+**D1** Neon + Firebase staging setup, **D2** first deploys + smoke
+verification. See `docs/D0_DEPLOYMENT_COMPATIBILITY_REPORT.md`.
+
 ## Phase 2.3 — Professional verification (planned)
 
 Doctor credential submission and platform verification workflow — kept

@@ -1,46 +1,36 @@
-import 'dotenv/config';
-import { PrismaClient } from '@prisma/client';
-import { loadConfig } from './config/env.js';
-import { createFirebaseAuthVerifier } from './config/firebaseAdmin.js';
-import { PrismaVozAviraRepository } from './repositories/prismaRepository.js';
-import { createLogger } from './utils/logger.js';
-import { createApp } from './app.js';
+import { createServerApp, disconnectPrisma } from './bootstrap.js';
 
-const logger = createLogger(process.env.LOG_LEVEL ?? 'info');
-const config = loadConfig();
-const prisma = new PrismaClient();
-const repo = new PrismaVozAviraRepository(prisma);
-const authVerifier = createFirebaseAuthVerifier(config, logger);
+/**
+ * Local/traditional HTTP entry point (development, CI e2e, self-hosted).
+ * The Vercel serverless deployment uses `apps/api/index.ts` instead, which
+ * imports the same `createServerApp()` graph from `bootstrap.ts` without
+ * listening. Fail-closed production checks live in `loadConfig()` and in
+ * `createServerApp()` — an unsafe configuration must never serve traffic.
+ */
+async function main(): Promise<void> {
+  let serverApp;
+  try {
+    serverApp = createServerApp();
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : 'Failed to start VozAvira API.');
+    process.exit(1);
+  }
 
-if (config.isProduction && authVerifier.providerKind === 'unconfigured') {
-  logger.error('Refusing to start in production without a configured Firebase Admin verifier.');
-  process.exit(1);
-}
-if (!config.databaseUrl && config.isProduction) {
-  logger.error('DATABASE_URL is required in production.');
-  process.exit(1);
-}
-
-const app = createApp({ config, repo, authVerifier, logger });
-
-const server = app.listen(config.port, () => {
-  logger.info(
-    {
-      port: config.port,
-      env: config.nodeEnv,
-      authProvider: authVerifier.providerKind,
-    },
-    'VozAvira API listening',
-  );
-});
-
-async function shutdown(signal: string) {
-  logger.info({ signal }, 'Shutting down');
-  server.close(async () => {
-    await prisma.$disconnect().catch(() => undefined);
-    process.exit(0);
+  const { app, config, logger } = serverApp;
+  const server = app.listen(config.port, () => {
+    logger.info({ port: config.port, env: config.nodeEnv }, 'VozAvira API listening');
   });
-  setTimeout(() => process.exit(1), 10_000).unref();
+
+  const shutdown = (signal: string): void => {
+    logger.info({ signal }, 'Shutting down');
+    server.close(async () => {
+      await disconnectPrisma();
+      process.exit(0);
+    });
+    setTimeout(() => process.exit(1), 10_000).unref();
+  };
+  process.on('SIGTERM', () => shutdown('SIGTERM'));
+  process.on('SIGINT', () => shutdown('SIGINT'));
 }
-process.on('SIGTERM', () => void shutdown('SIGTERM'));
-process.on('SIGINT', () => void shutdown('SIGINT'));
+
+void main();

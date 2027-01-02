@@ -51,7 +51,22 @@ export function createApp(deps: CreateAppDeps) {
     next();
   });
 
-  app.use(helmet());
+  // Frame/HSTS values aligned with apps/api/vercel.json edge headers so the
+  // function and the platform never emit conflicting duplicates (D0.1).
+  app.use(
+    helmet({
+      frameguard: { action: 'deny' },
+      hsts: { maxAge: 63_072_000, includeSubDomains: true, preload: true },
+    }),
+  );
+  // Authenticated clinical-workspace data must never sit in a shared cache
+  // (CDN/proxy) or browser back-forward cache after sign-out (D0 §29). The
+  // API has no public cacheable responses, so `no-store` applies globally,
+  // including errors and health/ready. Health checks don't need caching.
+  app.use((_req: Request, res: Response, next: NextFunction) => {
+    res.setHeader('Cache-Control', 'no-store');
+    next();
+  });
   app.use(
     cors({
       origin(origin, callback) {

@@ -205,6 +205,16 @@ failure-injection tests remain supplementary unit-level evidence.
   `RequireAuth` tests for the inactive-membership workspace admission,
   and 3 `DoctorOverviewPage` restricted-workspace tests (suspended /
   revoked minimal display with no profile fetch; active control).
+- **D0 deployment guards (API 13 + Web 4)** — committed `vercel.json`
+  shapes (Express backend with shared/prisma-generate build, SPA fallback +
+  cache/security header split on the frontend), serverless entry contract
+  (`index.ts` exports the app, `bootstrap.ts` never listens and caches one
+  PrismaClient on `globalThis`, `server.ts` remains the only `listen` site),
+  production DB-URL rules (pooled-without-direct fails closed, malformed URLs
+  rejected by field name only), `Cache-Control: no-store` on health + error
+  responses, `.env.example` public-`VITE_` allowlist, shared-package
+  resolution from the API workspace, and apiClient absolute-vs-relative base
+  URL resolution. See `docs/D0_DEPLOYMENT_COMPATIBILITY_REPORT.md`.
 - **Playwright J1–J21 (`staff-management.spec.ts`, 42 executions)** —
   department CRUD/archive guard, one-time fragment links (never
   rendered twice, stripped from URL, single-use), expiry distinct

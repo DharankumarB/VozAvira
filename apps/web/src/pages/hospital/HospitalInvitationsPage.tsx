@@ -31,6 +31,7 @@ import {
   roleLabel,
 } from '@/components/hospital/staffUi';
 import { friendlyErrorMessage } from '@/utils/authErrors';
+import { buildInvitationLink } from '@/lib/invitationLink';
 import { useActiveHospital } from '@/hooks/useActiveHospital';
 import { membershipForRole } from '@/utils/workspace';
 
@@ -169,7 +170,16 @@ export function HospitalInvitationsPage() {
   });
 
   const doctorNeedsDepartment = inviteRole === 'DOCTOR' && inviteDepartments.length === 0;
-  const absoluteLink = linkResult ? `${window.location.origin}${linkResult.invitationPath}` : '';
+  // Trusted-origin pinning (D0.1 §7): when VITE_PUBLIC_APP_ORIGIN is set for
+  // this environment, links always point at that frontend origin — never at
+  // whatever deployment the admin happens to be using.
+  const absoluteLink = linkResult
+    ? buildInvitationLink(
+        linkResult.invitationPath,
+        window.location.origin,
+        import.meta.env.VITE_PUBLIC_APP_ORIGIN,
+      )
+    : '';
 
   const copyLink = async () => {
     try {

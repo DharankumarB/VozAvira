@@ -70,7 +70,18 @@ Never run `npm run db:seed` in production — the script refuses when
   the schema changes in Phase 1 are additive, so older code tolerates newer
   schema. Re-run the full CI check suite on the rollback candidate first.
 
-## 6. Pre-launch gates (not yet satisfied by Phase 1 alone)
+## 6. D0 — Vercel deployment compatibility (added)
+
+The repo is prepared for two Vercel projects (`vozavira-frontend` →
+`apps/web`, `vozavira-backend` → `apps/api`) on Neon + Firebase without any
+runtime behaviour change. Start with `docs/VERCEL_DEPLOYMENT.md` (settings
+tables), then `docs/NEON_DATABASE_SETUP.md`, `docs/FIREBASE_STAGING_SETUP.md`,
+`docs/ENVIRONMENT_VARIABLES.md`, `docs/DEPLOYMENT_SECURITY.md`, and
+`docs/RELEASE_RUNBOOK.md`. Summary + acceptance evidence:
+`docs/D0_DEPLOYMENT_COMPATIBILITY_REPORT.md`. Nothing has been deployed;
+live provisioning/verification are gated phases D1/D2.
+
+## 7. Pre-launch gates (not yet satisfied by Phase 1 alone)
 
 - [ ] All seven CI jobs green on the release commit, including `e2e`.
 - [ ] Independent security review / penetration test (see docs/SECURITY.md).
