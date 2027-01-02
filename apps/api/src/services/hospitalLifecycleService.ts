@@ -48,6 +48,27 @@ export class HospitalLifecycleService {
     );
   }
 
+  /**
+   * Separation of duties: a platform admin who is also the applicant must
+   * never review, request changes on, reject, or approve their own
+   * application (permission checks alone cannot express this, because the
+   * PATIENT baseline lets platform admins hold applications). A missing
+   * application falls through so the repository raises the usual 404.
+   */
+  private async assertReviewerNotApplicant(
+    actor: AuthenticatedUser,
+    applicationId: string,
+  ): Promise<void> {
+    const application = await this.repo.findApplicationById(applicationId);
+    if (application && application.applicantId === actor.userId) {
+      throw new AppError(
+        403,
+        ERROR_CODES.APPLICATION_ACCESS_DENIED,
+        'You cannot review your own hospital application. Another platform administrator must handle it.',
+      );
+    }
+  }
+
   async listApplications(page: PaginationQuery, query: AdminHospitalApplicationsQuery) {
     const result = await this.repo.listAdminApplications({
       ...(query.status ? { status: query.status } : {}),
@@ -98,6 +119,7 @@ export class HospitalLifecycleService {
     input: ExpectedVersionInput,
     correlationId: string,
   ) {
+    await this.assertReviewerNotApplicant(actor, applicationId);
     try {
       const updated = await this.repo.transitionApplication({
         applicationId,
@@ -120,6 +142,7 @@ export class HospitalLifecycleService {
     input: RequestChangesInput,
     correlationId: string,
   ) {
+    await this.assertReviewerNotApplicant(actor, applicationId);
     try {
       const updated = await this.repo.transitionApplication({
         applicationId,
@@ -144,6 +167,7 @@ export class HospitalLifecycleService {
     input: RejectApplicationInput,
     correlationId: string,
   ) {
+    await this.assertReviewerNotApplicant(actor, applicationId);
     try {
       const updated = await this.repo.transitionApplication({
         applicationId,
@@ -173,6 +197,7 @@ export class HospitalLifecycleService {
     input: ApproveApplicationInput,
     correlationId: string,
   ) {
+    await this.assertReviewerNotApplicant(actor, applicationId);
     try {
       const result = await this.repo.approveApplication({
         applicationId,

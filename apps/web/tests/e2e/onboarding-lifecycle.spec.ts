@@ -325,6 +325,61 @@ test.describe('hospital onboarding & lifecycle (Phase 2.1)', () => {
     await signOutViaUi(page);
   });
 
+  test('applicant withdraws a submitted application (terminal)', async ({ page, request }) => {
+    const third = await createApplicant(request);
+    const suffix = uniqueSuffix();
+
+    await loginViaUi(page, third.email, third.password);
+    await page.goto('/patient/hospital-applications/new');
+    await fillApplicationForm(page, {
+      name: `E2E Withdrawal Clinic ${suffix}`,
+      registrationReference: `E2E-WD-${suffix}`,
+      contactEmail: third.email,
+      postalCode: '600005',
+    });
+    await page.getByRole('button', { name: /save draft/i }).click();
+    await expect(page.getByText(/draft saved/i)).toBeVisible();
+    const withdrawnPath = new URL(page.url()).pathname;
+    await checkAcknowledgements(page);
+    await page.getByRole('button', { name: /submit application/i }).click();
+    await expect(page.getByText(/application submitted for review/i)).toBeVisible();
+
+    await page
+      .getByRole('button', { name: /^withdraw application$/i })
+      .first()
+      .click();
+    await expect(page.getByRole('heading', { name: /withdraw this application/i })).toBeVisible();
+    await page
+      .getByLabel(/reason \(optional\)/i)
+      .fill('Withdrawing for the Phase 2.1.1 e2e audit check.');
+    await page
+      .getByRole('button', { name: /^withdraw application$/i })
+      .last()
+      .click();
+    await expect(page.getByText(/application withdrawn/i)).toBeVisible();
+    await expect(page.getByText(/^withdrawn$/i).first()).toBeVisible();
+    await signOutViaUi(page);
+
+    // Terminal: a further submit attempt is rejected by the API state machine.
+    const token = await freshToken(request, third.email, third.password);
+    const detail = await request.get(`${API_BASE}${withdrawnPath.replace('/patient', '')}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    expect(detail.status()).toBe(200);
+    const detailBody = await detail.json();
+    const applicationId = detailBody.data.id as string;
+    const version = detailBody.data.version as number;
+    const resubmit = await request.post(
+      `${API_BASE}/hospital-applications/${applicationId}/submit`,
+      {
+        headers: { Authorization: `Bearer ${token}` },
+        data: { expectedVersion: version, confirmAuthority: true, acknowledgePrivacy: true },
+      },
+    );
+    expect(resubmit.status()).toBe(409);
+    expect((await resubmit.json()).error.code).toBe('INVALID_APPLICATION_TRANSITION');
+  });
+
   test('api: concurrent approvals against PostgreSQL create exactly one hospital', async ({
     request,
   }) => {

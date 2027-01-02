@@ -270,6 +270,17 @@ describe('hospital onboarding applications (applicant surface)', () => {
     expect(staleSubmit.body.error.code).toBe('APPLICATION_VERSION_CONFLICT');
   });
 
+  it('duplicate submission is rejected — no double-submit from SUBMITTED', async () => {
+    const w = await world();
+    const submitted = await submittedApplication(w);
+    const again = await submitApplication(w, submitted.id, submitted.version);
+    expect(again.status).toBe(409);
+    expect(again.body.error.code).toBe('INVALID_APPLICATION_TRANSITION');
+    expect((await w.ctx.repo.findApplicationById(submitted.id))?.status).toBe('SUBMITTED');
+    const revisions = await w.ctx.repo.listApplicationRevisions(submitted.id);
+    expect(revisions).toHaveLength(1);
+  });
+
   it('unverified users cannot create applications', async () => {
     const w = await world();
     const unverified = await w.ctx.syncUser({
@@ -466,6 +477,71 @@ describe('platform review workflow', () => {
       .get('/api/v1/admin/hospital-applications?organizationType=DENTAL_CLINIC')
       .set('Authorization', bearer(w.platform.token));
     expect(byType.body.data).toEqual([]);
+  });
+
+  it('platform admin cannot review or approve their OWN application; a second platform admin can', async () => {
+    const w = await world();
+    const officer2 = await w.ctx.syncUser({
+      uid: 'uid-platform-2',
+      email: 'officer2@vozavira.example',
+      verified: true,
+      name: 'Officer Two',
+    });
+    await w.ctx.repo.grantPlatformRole(officer2.profile.id as string, 'PLATFORM_ADMIN', null);
+
+    // The platform admin applies as an ordinary verified user (PATIENT baseline).
+    const draft = await createDraft(
+      w,
+      { organizationName: 'Self Review Hospital', registrationReference: 'TN-SELF-1' },
+      w.platform.token,
+    );
+    const submitted = await submitApplication(w, draft.id, draft.version, w.platform.token);
+    expect(submitted.status, JSON.stringify(submitted.body)).toBe(200);
+    const v = submitted.body.data.version as number;
+
+    const selfAttempt = (path: string, body: Record<string, unknown>) =>
+      request(w.ctx.app)
+        .post(`/api/v1/admin/hospital-applications/${draft.id}/${path}`)
+        .set('Authorization', bearer(w.platform.token))
+        .send(body);
+
+    const beginSelf = await selfAttempt('begin-review', { expectedVersion: v });
+    expect(beginSelf.status).toBe(403);
+    expect(beginSelf.body.error.code).toBe('APPLICATION_ACCESS_DENIED');
+
+    const approveSelf = await selfAttempt('approve', { expectedVersion: v });
+    expect(approveSelf.status).toBe(403);
+    expect(approveSelf.body.error.code).toBe('APPLICATION_ACCESS_DENIED');
+
+    // Blocked attempts left the application untouched.
+    expect((await w.ctx.repo.findApplicationById(draft.id))?.status).toBe('SUBMITTED');
+
+    // A second platform admin drives the flow.
+    const begun = await request(w.ctx.app)
+      .post(`/api/v1/admin/hospital-applications/${draft.id}/begin-review`)
+      .set('Authorization', bearer(officer2.token))
+      .send({ expectedVersion: v });
+    expect(begun.status, JSON.stringify(begun.body)).toBe(200);
+
+    // The applicant-officer still cannot reject/request-changes their own application.
+    const rejectSelf = await selfAttempt('reject', {
+      expectedVersion: begun.body.data.version,
+      reason: 'Self-rejection attempt with sufficient length.',
+    });
+    expect(rejectSelf.status).toBe(403);
+    const changesSelf = await selfAttempt('request-changes', {
+      expectedVersion: begun.body.data.version,
+      message: 'Self-requested changes with sufficient length.',
+    });
+    expect(changesSelf.status).toBe(403);
+    expect((await w.ctx.repo.findApplicationById(draft.id))?.status).toBe('UNDER_REVIEW');
+
+    const approved = await request(w.ctx.app)
+      .post(`/api/v1/admin/hospital-applications/${draft.id}/approve`)
+      .set('Authorization', bearer(officer2.token))
+      .send({ expectedVersion: begun.body.data.version });
+    expect(approved.status, JSON.stringify(approved.body)).toBe(200);
+    expect(approved.body.data.hospital.status).toBe('ACTIVE');
   });
 });
 

@@ -149,7 +149,7 @@ writes are transactional (see docs/SECURITY.md).
 | Code | HTTP | Meaning |
 |---|---|---|
 | `APPLICATION_NOT_FOUND` | 404 | Application missing or owned by someone else |
-| `APPLICATION_ACCESS_DENIED` | 403 | Reserved in the shared contract; non-owner access currently answers `APPLICATION_NOT_FOUND` (no existence leak) |
+| `APPLICATION_ACCESS_DENIED` | 403 | Separation of duties: a platform admin cannot review/approve their own application (Phase 2.1.1 audit fix); non-owner applicant access still answers `APPLICATION_NOT_FOUND` |
 | `APPLICATION_NOT_EDITABLE` | 409 | Edit attempted outside DRAFT/CHANGES_REQUESTED |
 | `INVALID_APPLICATION_TRANSITION` | 409 | State machine forbids the transition |
 | `APPLICATION_VERSION_CONFLICT` | 409 | Stale `expectedVersion` (optimistic concurrency) |
