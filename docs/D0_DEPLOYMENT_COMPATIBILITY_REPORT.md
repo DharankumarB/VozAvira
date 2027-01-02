@@ -72,6 +72,28 @@ Firebase popup auth. Vercel mechanism choices follow current official
 documentation (Express zero-config entry detection; Fluid-compute duration
 defaults; Neon pooled/direct guidance for Prisma 6).
 
+## 4a. D0.1 independent acceptance addendum
+
+An independent audit of this implementation (PR #5 at `60ae400f`) found and
+corrected nine defects — four HIGH (Express entry-detection import,
+wrong-entry packaging risk via `dist/server.js`/`main`, devDependencies
+omission risk in production installs, CSP `connect-src` blocking the
+backend origin), four MEDIUM (SPA fallback swallowing missing assets,
+helmet/edge header conflicts, unconditional `window.location.origin` for
+invitation links → now `VITE_PUBLIC_APP_ORIGIN` pinning, CI count
+reporting), and one LOW (whole-URL pooler substring matching → hostname-
+scoped). Full findings, severities, root causes, and per-area evidence:
+`docs/D0_1_ACCEPTANCE_AUDIT.md`. Superseded statements in §2/§3 above:
+the API `tsc` step no longer runs in the Vercel build, `package.json` `main`
+is `./index.ts`, install commands use `npm ci --include=dev`, the SPA
+rewrite excludes static assets, and invitation origins are pinnable per
+environment. Current counts (annotation-verified in CI): Shared 41,
+API 136, Web RTL 75, PGlite 11, Real-PostgreSQL 70, Playwright 111 passed /
+1 skipped. Verdict after corrections: **READY FOR INDEPENDENT REVIEW /
+APPROVED for controlled merge** under the §14 conditions; live-environment
+verification (D2/D3) and automation wiring (D6) remain explicitly pending,
+including the staging access-control gate in `DEPLOYMENT_SECURITY.md`.
+
 ## 5. Preserved open items (unchanged by D0)
 
 §44 observations (department search name-only; invitation GET-by-id may not
