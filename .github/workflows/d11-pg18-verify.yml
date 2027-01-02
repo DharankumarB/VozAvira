@@ -1,0 +1,96 @@
+name: D1.1 TEMP PostgreSQL 18 verification (do not merge as-is)
+
+# Temporary evidence workflow for D1.1: runs the existing database-job steps
+# (migrate deploy on an empty DB, drift check, seed, real-PostgreSQL suite)
+# against PostgreSQL 18 instead of 16. The permanent CI matrix is untouched.
+# Remove this file after the D1.1 report is accepted.
+
+on:
+  push:
+    branches: [arena/ebfa5c56-vozavira]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pg18-verify:
+    name: PG18 migrate + drift + seed + Prisma suite
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: vozavira
+          POSTGRES_PASSWORD: vozavira
+          POSTGRES_DB: vozavira
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U vozavira -d vozavira"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      postgres-shadow:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: vozavira
+          POSTGRES_PASSWORD: vozavira
+          POSTGRES_DB: vozavira_shadow
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U vozavira -d vozavira_shadow"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://vozavira:vozavira@localhost:5432/vozavira
+      DATABASE_URL_UNPOOLED: postgresql://vozavira:vozavira@localhost:5432/vozavira
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run build:shared
+      - name: Record PostgreSQL server version
+        run: |
+          PGPASSWORD=vozavira psql -h localhost -U vozavira -d vozavira -tAc "SELECT version();"
+      - name: Validate Neon-shaped pooled/direct URLs parse under Prisma 6.19 (offline)
+        working-directory: apps/api
+        env:
+          DATABASE_URL: postgresql://u:p@ep-example-123456-pooler.ap-southeast-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require&connection_limit=1&pool_timeout=10
+          DATABASE_URL_UNPOOLED: postgresql://u:p@ep-example-123456.ap-southeast-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require
+        run: npx prisma validate
+      - name: Generate Prisma Client
+        run: npm run db:generate --workspace=@vozavira/api
+      - name: Apply migrations to an empty database
+        run: npm run db:migrate:deploy --workspace=@vozavira/api
+      - name: Verify migrations match schema.prisma (no drift)
+        working-directory: apps/api
+        run: |
+          set +e
+          npx prisma migrate diff \
+            --from-migrations prisma/migrations \
+            --to-schema-datamodel prisma/schema.prisma \
+            --shadow-database-url postgresql://vozavira:vozavira@localhost:5433/vozavira_shadow \
+            --exit-code > drift.sql 2>&1
+          code=$?
+          set -e
+          cat drift.sql
+          if [ "$code" -ne 0 ]; then
+            ESCAPED=$(sed ':a;N;$!ba;s/\n/%0A/g' drift.sql | head -c 3500)
+            echo "::error title=Schema drift between migration.sql and schema.prisma::$ESCAPED"
+            exit 1
+          fi
+          echo "No drift: migration.sql matches schema.prisma."
+      - name: Seed smoke test (synthetic dev data, CI only)
+        run: npm run db:seed --workspace=@vozavira/api
+        env:
+          ALLOW_SEED: 'true'
+      - name: Prisma-over-TCP integration suite (PG18)
+        run: npm run test:db:prisma --workspace=@vozavira/api -- --reporter=default --reporter=json --outputFile.json=/tmp/postgres18-results.json
+        env:
+          TEST_DATABASE_URL: postgresql://vozavira:vozavira@localhost:5432/vozavira
+      - name: Report test counts (D1.1)
+        if: always()
+        run: node scripts/report-test-counts.mjs /tmp/postgres18-results.json real-postgres-pg18 vitest
