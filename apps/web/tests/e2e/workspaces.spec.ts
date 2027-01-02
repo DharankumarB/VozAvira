@@ -47,14 +47,18 @@ test.describe('patient journey', () => {
     await page.reload();
     await expect(page).toHaveURL(/\/patient\/overview/);
 
-    // Profile update persists across reload.
+    // Profile update persists across reload. The number is unique per
+    // attempt: both Playwright projects share one seeded database, so a
+    // fixed number saved by the chromium run (or a prior retry) would make
+    // the mobile fill a no-op and leave Save disabled (form not dirty).
+    const phoneNumber = `+91 90000 ${String(Date.now()).slice(-5)}`;
     await page.goto('/patient/profile');
     const phone = page.getByLabel(/phone number/i);
-    await phone.fill('+91 90000 42424');
+    await phone.fill(phoneNumber);
     await page.getByRole('button', { name: /save changes/i }).click();
     await expect(page.getByText('Profile saved.')).toBeVisible();
     await page.reload();
-    await expect(page.getByLabel(/phone number/i)).toHaveValue('+91 90000 42424');
+    await expect(page.getByLabel(/phone number/i)).toHaveValue(phoneNumber);
 
     // Upcoming modules are honest, not simulated.
     await page.goto('/patient/appointments');
