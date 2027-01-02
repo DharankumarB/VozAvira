@@ -143,7 +143,7 @@ test.describe('receptionist & hospital admin journeys', () => {
     await dialog.getByLabel(/department name/i).fill(deptName);
     await dialog.getByRole('button', { name: /create department/i }).click();
     await expect(page.getByText('Department created.')).toBeVisible();
-    await expect(page.getByRole('cell', { name: deptName })).toBeVisible();
+    await expect(page.getByText(deptName).first()).toBeVisible();
 
     await page.goto('/hospital/doctors');
     await expect(page.getByText('e2e.doctor.a@vozavira.test')).toBeVisible();

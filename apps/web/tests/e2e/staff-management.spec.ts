@@ -605,8 +605,10 @@ test.describe('Phase 2.2 — membership lifecycle & assignments', () => {
     await page.getByRole('button', { name: /manage departments/i }).click();
     const dialog2 = page.getByRole('dialog');
     await dialog2.getByLabel(new RegExp(deptB.name)).uncheck();
-    await dialog2.getByRole('button', { name: /save assignments/i }).click();
+    // Pre-submit rejection: explanatory alert + disabled Save (the API
+    // independently enforces the same rule).
     await expect(dialog2.getByText(/must belong to at least one department/i)).toBeVisible();
+    await expect(dialog2.getByRole('button', { name: /save assignments/i })).toBeDisabled();
   });
 });
 
