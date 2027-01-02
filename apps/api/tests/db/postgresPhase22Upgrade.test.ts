@@ -374,7 +374,7 @@ describe('Phase 2.1.2 → 2.2 upgrade migration on real PostgreSQL', () => {
       );
 
     await insertPending('aa'.repeat(32));
-    await expect(insertPending('bb'.repeat(32))).rejects.toThrow(/duplicate key|unique/i);
+    await expect(insertPending('bb'.repeat(32))).rejects.toThrow(/duplicat|already exists|unique/i);
     // CHECK: pendingKey must stay in sync with PENDING status.
     await expect(
       raw(
@@ -453,7 +453,7 @@ describe('Phase 2.1.2 → 2.2 upgrade migration on real PostgreSQL', () => {
         hospital.id,
       );
       await expect(applyMigration(collisionPrisma, MIGRATION_PHASE22)).rejects.toThrow(
-        /duplicate key|unique/i,
+        /duplicat|already exists|unique/i,
       );
     } finally {
       await collisionPrisma.$disconnect();

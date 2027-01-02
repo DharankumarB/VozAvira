@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, screen } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
   fakeAuthUser,
@@ -48,6 +48,7 @@ describe('ProfilePage', () => {
     const user = userEvent.setup();
     renderWithProviders(<ProfilePage />);
     const nameInput = await screen.findByLabelText(/full name/i);
+    await waitFor(() => expect(nameInput).not.toBeDisabled());
     await user.clear(nameInput);
     await user.type(nameInput, 'Pat Renamed');
     await user.type(screen.getByLabelText(/phone number/i), '+91 90000 11111');
@@ -101,6 +102,7 @@ describe('ProfilePage', () => {
     );
     renderWithProviders(<ProfilePage />);
     const nameInput = await screen.findByLabelText(/full name/i);
+    await waitFor(() => expect(nameInput).not.toBeDisabled());
     await user.clear(nameInput);
     await user.type(nameInput, 'Changed Name');
     await user.click(screen.getByRole('button', { name: /save changes/i }));
