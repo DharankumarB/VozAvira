@@ -246,8 +246,21 @@ function Workspace({
   requireVerified?: boolean | undefined;
   children: ReactNode;
 }) {
+  // Doctor/receptionist workspaces stay reachable with a suspended or
+  // revoked membership so the pages can explain the restricted state;
+  // the API enforces MEMBERSHIP_INACTIVE on every data call.
+  const inactiveMembershipRoles =
+    workspace === 'doctor'
+      ? (['DOCTOR'] as const)
+      : workspace === 'receptionist'
+        ? (['RECEPTIONIST'] as const)
+        : undefined;
   return (
-    <RequireAuth roles={roles} requireVerified={requireVerified}>
+    <RequireAuth
+      roles={roles}
+      requireVerified={requireVerified}
+      allowInactiveMembershipRoles={inactiveMembershipRoles}
+    >
       <WorkspaceLayout workspace={workspace}>{children}</WorkspaceLayout>
     </RequireAuth>
   );
