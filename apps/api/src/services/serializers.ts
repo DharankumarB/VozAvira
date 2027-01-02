@@ -2,12 +2,14 @@ import { effectiveRoles, type AuthProfile, type PaginationMeta } from '@vozavira
 import type {
   AuditLogRecord,
   DepartmentRecord,
+  DepartmentRow,
   DoctorProfileRecord,
   HospitalApplicationEventRecord,
   HospitalApplicationRecord,
   HospitalApplicationRevisionRecord,
   HospitalLifecycleEventRecord,
   HospitalRecord,
+  StaffInvitationRow,
   StaffRow,
   AdminUserRow,
   UserPreferencesRecord,
@@ -236,19 +238,54 @@ export function toStaffMember(row: StaffRow) {
     role: row.role,
     status: row.status,
     accountStatus: row.user.accountStatus,
+    departments: row.departments.map((d) => ({ id: d.id, name: d.name, status: d.status })),
+    verificationStatus: row.verificationStatus,
+    lifecycleVersion: row.lifecycleVersion,
+    suspendedAt: row.suspendedAt?.toISOString() ?? null,
+    revokedAt: row.revokedAt?.toISOString() ?? null,
     joinedAt: row.createdAt.toISOString(),
   };
 }
 
-export function toDepartment(record: DepartmentRecord) {
+export function toDepartment(row: DepartmentRow) {
   return {
-    id: record.id,
-    hospitalId: record.hospitalId,
-    name: record.name,
-    description: record.description,
-    status: record.status,
-    createdAt: record.createdAt.toISOString(),
-    updatedAt: record.updatedAt.toISOString(),
+    id: row.id,
+    hospitalId: row.hospitalId,
+    name: row.name,
+    code: row.code,
+    description: row.description,
+    location: row.location,
+    status: row.status,
+    version: row.version,
+    createdById: row.createdById,
+    archivedAt: row.archivedAt?.toISOString() ?? null,
+    archivedById: row.archivedById,
+    staffCount: row.staffCount,
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+  };
+}
+
+export function toStaffInvitation(row: StaffInvitationRow) {
+  return {
+    id: row.id,
+    hospitalId: row.hospitalId,
+    invitedEmail: row.invitedEmail,
+    role: row.role,
+    status: row.status,
+    departmentIds: row.departments.map((d) => d.id),
+    departments: row.departments.map((d) => ({ id: d.id, name: d.name, status: d.status })),
+    expiresAt: row.expiresAt.toISOString(),
+    version: row.version,
+    tokenVersion: row.tokenVersion,
+    invitedById: row.invitedById,
+    acceptedById: row.acceptedById,
+    acceptedMembershipId: row.acceptedMembershipId,
+    acceptedAt: row.acceptedAt?.toISOString() ?? null,
+    declinedAt: row.declinedAt?.toISOString() ?? null,
+    revokedAt: row.revokedAt?.toISOString() ?? null,
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
   };
 }
 

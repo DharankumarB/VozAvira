@@ -13,6 +13,8 @@ export const testConfig: AppConfig = {
   corsAllowedOrigins: ['http://localhost:5173'],
   rateLimitWindowMs: 60_000,
   rateLimitMax: 10_000,
+  staffInvitationTtlMs: 72 * 3_600_000,
+  staffInvitationRateLimitMax: 10_000,
   firebase: {},
   isProduction: false,
 };

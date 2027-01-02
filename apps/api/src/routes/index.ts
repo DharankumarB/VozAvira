@@ -7,13 +7,25 @@ import {
   approveApplicationSchema,
   auditLogsQuerySchema,
   beginReviewApplicationSchema,
+  acceptStaffInvitationSchema,
+  assignDepartmentsSchema,
   createDepartmentSchema,
   createHospitalApplicationSchema,
+  createStaffInvitationSchema,
+  declineStaffInvitationSchema,
+  departmentArchiveSchema,
+  departmentQuerySchema,
+  departmentRestoreSchema,
   hospitalLifecycleTransitionSchema,
   hospitalStaffQuerySchema,
   lifecycleEventsQuerySchema,
+  membershipTransitionSchema,
   paginationQuerySchema,
   provisionMembershipSchema,
+  revokeStaffInvitationSchema,
+  rotateStaffInvitationSchema,
+  staffInvitationPreviewSchema,
+  staffInvitationsQuerySchema,
   rejectApplicationSchema,
   requestChangesSchema,
   submitHospitalApplicationSchema,
@@ -36,6 +48,9 @@ import type { DoctorService } from '../services/doctorService.js';
 import type { AdminService } from '../services/adminService.js';
 import type { HospitalApplicationService } from '../services/hospitalApplicationService.js';
 import type { HospitalLifecycleService } from '../services/hospitalLifecycleService.js';
+import type { DepartmentService } from '../services/departmentService.js';
+import type { StaffService } from '../services/staffService.js';
+import type { StaffInvitationService } from '../services/staffInvitationService.js';
 import { createHealthController } from '../controllers/healthController.js';
 import { createAuthController } from '../controllers/authController.js';
 import { createProfileController } from '../controllers/profileController.js';
@@ -46,6 +61,11 @@ import {
   createHospitalApplicationController,
   createPlatformHospitalController,
 } from '../controllers/hospitalApplicationController.js';
+import { createDepartmentController } from '../controllers/departmentController.js';
+import { createStaffController } from '../controllers/staffController.js';
+import { createStaffInvitationController } from '../controllers/staffInvitationController.js';
+import rateLimit from 'express-rate-limit';
+import { ERROR_CODES } from '@vozavira/shared';
 import {
   authenticate,
   requireAccountActive,
@@ -61,6 +81,8 @@ import { openApiSpec } from './openapi.js';
 const hospitalParams = z.object({ hospitalId: uuidSchema }).strict();
 const departmentParams = z.object({ hospitalId: uuidSchema, departmentId: uuidSchema }).strict();
 const applicationParams = z.object({ applicationId: uuidSchema }).strict();
+const membershipParams = z.object({ hospitalId: uuidSchema, membershipId: uuidSchema }).strict();
+const invitationParams = z.object({ hospitalId: uuidSchema, invitationId: uuidSchema }).strict();
 
 export interface RouteServices {
   authService: AuthService;
@@ -70,6 +92,9 @@ export interface RouteServices {
   adminService: AdminService;
   hospitalApplicationService: HospitalApplicationService;
   hospitalLifecycleService: HospitalLifecycleService;
+  departmentService: DepartmentService;
+  staffService: StaffService;
+  staffInvitationService: StaffInvitationService;
 }
 
 /**
@@ -96,6 +121,27 @@ export function createApiRouter(deps: {
   const admin = createAdminController(services.adminService, config, authVerifier);
   const applications = createHospitalApplicationController(services.hospitalApplicationService);
   const platformHospitals = createPlatformHospitalController(services.hospitalLifecycleService);
+  const departmentsCtrl = createDepartmentController(services.departmentService);
+  const staffCtrl = createStaffController(services.staffService);
+  const invitationsCtrl = createStaffInvitationController(services.staffInvitationService);
+
+  // Stricter per-IP cap for invitation surfaces (token-bearing). The store
+  // is in-memory per process — see docs/SECURITY.md (Phase 2.4 hardens this).
+  const invitationLimiter = rateLimit({
+    windowMs: config.rateLimitWindowMs,
+    limit: config.staffInvitationRateLimitMax,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    handler: (req, res) => {
+      res.status(429).json({
+        error: {
+          code: ERROR_CODES.RATE_LIMITED,
+          message: 'Too many invitation requests. Please retry shortly.',
+          correlationId: req.correlationId ?? 'unknown',
+        },
+      });
+    },
+  });
 
   const authenticated = authenticate(authVerifier, repo);
   const personalMw: RequestHandler[] = [
@@ -161,41 +207,211 @@ export function createApiRouter(deps: {
     requireHospitalAccess(repo, { roles: ['HOSPITAL_ADMIN'], allowPlatformAdmin: true }),
     hospitals.updateHospital,
   );
-  router.get(
-    '/hospitals/:hospitalId/staff',
-    ...tenantMw,
-    validate({ params: hospitalParams, query: hospitalStaffQuerySchema }),
-    requireAnyPermission(['hospital.staff.read.own', 'platform.hospitals.read']),
-    requireHospitalAccess(repo, {
-      roles: ['HOSPITAL_ADMIN'],
-      allowPlatformAdmin: true,
-      readOnly: true,
-    }),
-    hospitals.listStaff,
-  );
+  // --- Phase 2.2: departments (tenant-guarded; no platform bypass) ---
   router.get(
     '/hospitals/:hospitalId/departments',
     ...tenantMw,
-    validate({ params: hospitalParams }),
-    requireAnyPermission(['hospital.departments.read.own', 'platform.hospitals.read']),
-    requireHospitalAccess(repo, { allowPlatformAdmin: true, readOnly: true }),
-    hospitals.listDepartments,
+    validate({ params: hospitalParams, query: departmentQuerySchema }),
+    requireAnyPermission(['hospital.departments.read.own']),
+    requireHospitalAccess(repo, {}),
+    departmentsCtrl.list,
+  );
+  router.get(
+    '/hospitals/:hospitalId/departments/:departmentId',
+    ...tenantMw,
+    validate({ params: departmentParams }),
+    requireAnyPermission(['hospital.departments.read.own']),
+    requireHospitalAccess(repo, {}),
+    departmentsCtrl.get,
   );
   router.post(
     '/hospitals/:hospitalId/departments',
     ...tenantMw,
     validate({ params: hospitalParams, body: createDepartmentSchema }),
-    requirePermission('hospital.departments.write.own'),
+    requirePermission('hospital.departments.create'),
     requireHospitalAccess(repo, { roles: ['HOSPITAL_ADMIN'] }),
-    hospitals.createDepartment,
+    departmentsCtrl.create,
   );
   router.patch(
     '/hospitals/:hospitalId/departments/:departmentId',
     ...tenantMw,
     validate({ params: departmentParams, body: updateDepartmentSchema }),
-    requirePermission('hospital.departments.write.own'),
+    requirePermission('hospital.departments.update'),
     requireHospitalAccess(repo, { roles: ['HOSPITAL_ADMIN'] }),
-    hospitals.updateDepartment,
+    departmentsCtrl.update,
+  );
+  router.post(
+    '/hospitals/:hospitalId/departments/:departmentId/archive',
+    ...tenantMw,
+    validate({ params: departmentParams, body: departmentArchiveSchema }),
+    requirePermission('hospital.departments.archive'),
+    requireHospitalAccess(repo, { roles: ['HOSPITAL_ADMIN'] }),
+    departmentsCtrl.archive,
+  );
+  router.post(
+    '/hospitals/:hospitalId/departments/:departmentId/restore',
+    ...tenantMw,
+    validate({ params: departmentParams, body: departmentRestoreSchema }),
+    requirePermission('hospital.departments.restore'),
+    requireHospitalAccess(repo, { roles: ['HOSPITAL_ADMIN'] }),
+    departmentsCtrl.restore,
+  );
+  router.get(
+    '/hospitals/:hospitalId/departments/:departmentId/history',
+    ...tenantMw,
+    validate({ params: departmentParams, query: paginationQuerySchema }),
+    requirePermission('hospital.departments.history.read'),
+    requireHospitalAccess(repo, { roles: ['HOSPITAL_ADMIN'] }),
+    departmentsCtrl.history,
+  );
+
+  // --- Phase 2.2: staff directory & membership lifecycle ---
+  // /summary and /my-membership are registered before /:membershipId.
+  router.get(
+    '/hospitals/:hospitalId/staff/summary',
+    ...tenantMw,
+    validate({ params: hospitalParams }),
+    requirePermission('hospital.staff.read'),
+    requireHospitalAccess(repo, { roles: ['HOSPITAL_ADMIN'] }),
+    staffCtrl.summary,
+  );
+  router.get(
+    '/hospitals/:hospitalId/my-membership',
+    ...tenantMw,
+    validate({ params: hospitalParams }),
+    requireHospitalAccess(repo, {}),
+    staffCtrl.own,
+  );
+  router.get(
+    '/hospitals/:hospitalId/staff',
+    ...tenantMw,
+    validate({ params: hospitalParams, query: hospitalStaffQuerySchema }),
+    requirePermission('hospital.staff.read'),
+    requireHospitalAccess(repo, { roles: ['HOSPITAL_ADMIN'] }),
+    staffCtrl.list,
+  );
+  router.get(
+    '/hospitals/:hospitalId/staff/:membershipId',
+    ...tenantMw,
+    validate({ params: membershipParams }),
+    requirePermission('hospital.staff.read'),
+    requireHospitalAccess(repo, { roles: ['HOSPITAL_ADMIN'] }),
+    staffCtrl.get,
+  );
+  router.put(
+    '/hospitals/:hospitalId/staff/:membershipId/departments',
+    ...tenantMw,
+    validate({ params: membershipParams, body: assignDepartmentsSchema }),
+    requirePermission('hospital.staff.departments.manage'),
+    requireHospitalAccess(repo, { roles: ['HOSPITAL_ADMIN'] }),
+    staffCtrl.assignDepartments,
+  );
+  router.post(
+    '/hospitals/:hospitalId/staff/:membershipId/suspend',
+    ...tenantMw,
+    validate({ params: membershipParams, body: membershipTransitionSchema }),
+    requirePermission('hospital.staff.suspend'),
+    requireHospitalAccess(repo, { roles: ['HOSPITAL_ADMIN'] }),
+    staffCtrl.suspend,
+  );
+  router.post(
+    '/hospitals/:hospitalId/staff/:membershipId/reactivate',
+    ...tenantMw,
+    validate({ params: membershipParams, body: membershipTransitionSchema }),
+    requirePermission('hospital.staff.reactivate'),
+    requireHospitalAccess(repo, { roles: ['HOSPITAL_ADMIN'] }),
+    staffCtrl.reactivate,
+  );
+  router.post(
+    '/hospitals/:hospitalId/staff/:membershipId/revoke',
+    ...tenantMw,
+    validate({ params: membershipParams, body: membershipTransitionSchema }),
+    requirePermission('hospital.staff.revoke'),
+    requireHospitalAccess(repo, { roles: ['HOSPITAL_ADMIN'] }),
+    staffCtrl.revoke,
+  );
+  router.get(
+    '/hospitals/:hospitalId/staff/:membershipId/history',
+    ...tenantMw,
+    validate({ params: membershipParams, query: paginationQuerySchema }),
+    requirePermission('hospital.staff.history.read'),
+    requireHospitalAccess(repo, { roles: ['HOSPITAL_ADMIN'] }),
+    staffCtrl.history,
+  );
+
+  // --- Phase 2.2: staff invitations (hospital-admin surface) ---
+  router.get(
+    '/hospitals/:hospitalId/staff-invitations',
+    ...tenantMw,
+    validate({ params: hospitalParams, query: staffInvitationsQuerySchema }),
+    requirePermission('hospital.staffInvitations.read'),
+    requireHospitalAccess(repo, { roles: ['HOSPITAL_ADMIN'] }),
+    invitationsCtrl.list,
+  );
+  router.post(
+    '/hospitals/:hospitalId/staff-invitations',
+    invitationLimiter,
+    ...tenantMw,
+    validate({ params: hospitalParams, body: createStaffInvitationSchema }),
+    requirePermission('hospital.staffInvitations.create'),
+    requireHospitalAccess(repo, { roles: ['HOSPITAL_ADMIN'] }),
+    invitationsCtrl.create,
+  );
+  router.get(
+    '/hospitals/:hospitalId/staff-invitations/:invitationId',
+    ...tenantMw,
+    validate({ params: invitationParams }),
+    requirePermission('hospital.staffInvitations.read'),
+    requireHospitalAccess(repo, { roles: ['HOSPITAL_ADMIN'] }),
+    invitationsCtrl.get,
+  );
+  router.post(
+    '/hospitals/:hospitalId/staff-invitations/:invitationId/rotate',
+    invitationLimiter,
+    ...tenantMw,
+    validate({ params: invitationParams, body: rotateStaffInvitationSchema }),
+    requirePermission('hospital.staffInvitations.rotate'),
+    requireHospitalAccess(repo, { roles: ['HOSPITAL_ADMIN'] }),
+    invitationsCtrl.rotate,
+  );
+  router.post(
+    '/hospitals/:hospitalId/staff-invitations/:invitationId/revoke',
+    ...tenantMw,
+    validate({ params: invitationParams, body: revokeStaffInvitationSchema }),
+    requirePermission('hospital.staffInvitations.revoke'),
+    requireHospitalAccess(repo, { roles: ['HOSPITAL_ADMIN'] }),
+    invitationsCtrl.revoke,
+  );
+  router.get(
+    '/hospitals/:hospitalId/staff-invitations/:invitationId/history',
+    ...tenantMw,
+    validate({ params: invitationParams, query: paginationQuerySchema }),
+    requirePermission('hospital.staffInvitations.read'),
+    requireHospitalAccess(repo, { roles: ['HOSPITAL_ADMIN'] }),
+    invitationsCtrl.history,
+  );
+
+  // --- Phase 2.2: invitation invitee surface (POST-only; token in body) ---
+  router.post(
+    '/staff-invitations/preview',
+    invitationLimiter,
+    ...tenantMw,
+    validate({ body: staffInvitationPreviewSchema }),
+    invitationsCtrl.preview,
+  );
+  router.post(
+    '/staff-invitations/accept',
+    invitationLimiter,
+    ...tenantMw,
+    validate({ body: acceptStaffInvitationSchema }),
+    invitationsCtrl.accept,
+  );
+  router.post(
+    '/staff-invitations/decline',
+    invitationLimiter,
+    ...tenantMw,
+    validate({ body: declineStaffInvitationSchema }),
+    invitationsCtrl.decline,
   );
   router.post(
     '/hospitals/:hospitalId/memberships',

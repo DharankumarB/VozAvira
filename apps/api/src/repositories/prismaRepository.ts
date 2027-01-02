@@ -1,7 +1,8 @@
-import type { PrismaClient } from '@prisma/client';
+import type { Prisma, PrismaClient } from '@prisma/client';
 import {
   canTransitionApplication,
   canTransitionHospitalLifecycle,
+  canTransitionMembership,
   ERROR_CODES,
   type AccountStatus,
   type HospitalApplicationStatus,
@@ -16,6 +17,19 @@ import type {
   ApproveApplicationInput,
   ApproveApplicationResult,
   ApplicationFields,
+  AcceptStaffInvitationRepoInput,
+  AssignDepartmentsInput,
+  CreateDepartmentRepoInput,
+  CreateStaffInvitationRepoInput,
+  DeclineStaffInvitationRepoInput,
+  DepartmentLifecycleRepoInput,
+  DepartmentListQuery,
+  MembershipTransitionRepoInput,
+  RotateStaffInvitationRepoInput,
+  RevokeStaffInvitationRepoInput,
+  StaffInvitationsRepoQuery,
+  StaffListQuery,
+  UpdateDepartmentRepoInput,
   CreateIdentityInput,
   HospitalLifecycleTransitionInput,
   PlatformOverviewCounts,
@@ -26,6 +40,10 @@ import type {
 import type {
   AuditLogRecord,
   DepartmentRecord,
+  DepartmentRow,
+  StaffCountsRecord,
+  StaffInvitationRecord,
+  StaffInvitationRow,
   DoctorProfileRecord,
   HospitalApplicationEventRecord,
   HospitalApplicationRecord,
@@ -314,25 +332,275 @@ export class PrismaVozAviraRepository implements VozAviraRepository {
     return membership ? toMembershipRecord(membership) : null;
   }
 
-  async listStaff(
-    hospitalId: string,
-    query: { role?: MembershipRole; skip: number; take: number },
-  ): Promise<PaginatedResult<StaffRow>> {
-    const where = { hospitalId, ...(query.role ? { role: query.role } : {}) };
+  async listStaff(hospitalId: string, query: StaffListQuery): Promise<PaginatedResult<StaffRow>> {
+    const where = {
+      hospitalId,
+      ...(query.role ? { role: query.role } : {}),
+      ...(query.status ? { status: query.status } : {}),
+      ...(query.departmentId
+        ? { departments: { some: { departmentId: query.departmentId } } }
+        : {}),
+      ...(query.search
+        ? {
+            user: {
+              OR: [
+                { fullName: { contains: query.search, mode: 'insensitive' as const } },
+                { email: { contains: query.search, mode: 'insensitive' as const } },
+              ],
+            },
+          }
+        : {}),
+    };
     const [total, rows] = await this.prisma.$transaction([
       this.prisma.hospitalMembership.count({ where }),
       this.prisma.hospitalMembership.findMany({
         where,
-        include: { user: true },
-        orderBy: { createdAt: 'asc' },
+        include: staffInclude,
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
         skip: query.skip,
         take: query.take,
       }),
     ]);
+    const verification = await this.verificationByUserId(hospitalId, rows);
+    return { total, items: rows.map((row) => toStaffRow(row, verification)) };
+  }
+
+  async findStaffByMembershipId(
+    hospitalId: string,
+    membershipId: string,
+  ): Promise<StaffRow | null> {
+    const row = await this.prisma.hospitalMembership.findFirst({
+      where: { id: membershipId, hospitalId },
+      include: staffInclude,
+    });
+    if (!row) return null;
+    const verification = await this.verificationByUserId(hospitalId, [row]);
+    return toStaffRow(row, verification);
+  }
+
+  async getOwnMembership(userId: string, hospitalId: string): Promise<StaffRow | null> {
+    const row = await this.prisma.hospitalMembership.findUnique({
+      where: { userId_hospitalId: { userId, hospitalId } },
+      include: staffInclude,
+    });
+    if (!row) return null;
+    const verification = await this.verificationByUserId(hospitalId, [row]);
+    return toStaffRow(row, verification);
+  }
+
+  /** Doctor verification status per user (same hospital only). */
+  private async verificationByUserId(
+    hospitalId: string,
+    rows: Array<{ userId: string; role: MembershipRole }>,
+  ): Promise<Map<string, DoctorProfileRecord['verificationStatus']>> {
+    const doctorIds = rows.filter((r) => r.role === 'DOCTOR').map((r) => r.userId);
+    const map = new Map<string, DoctorProfileRecord['verificationStatus']>();
+    if (doctorIds.length === 0) return map;
+    const profiles = await this.prisma.doctorProfile.findMany({
+      where: { hospitalId, userId: { in: doctorIds } },
+      select: { userId: true, verificationStatus: true },
+    });
+    for (const profile of profiles) map.set(profile.userId, profile.verificationStatus);
+    return map;
+  }
+
+  async staffCounts(hospitalId: string, now: Date): Promise<StaffCountsRecord> {
+    const [departmentGroups, roleGroups, suspendedStaff, pendingInvitations] = await Promise.all([
+      this.prisma.department.groupBy({
+        by: ['status'],
+        where: { hospitalId },
+        _count: { _all: true },
+      }),
+      this.prisma.hospitalMembership.groupBy({
+        by: ['role'],
+        where: { hospitalId, status: 'ACTIVE' },
+        _count: { _all: true },
+      }),
+      this.prisma.hospitalMembership.count({ where: { hospitalId, status: 'SUSPENDED' } }),
+      this.prisma.hospitalStaffInvitation.count({
+        where: { hospitalId, status: 'PENDING', expiresAt: { gt: now } },
+      }),
+    ]);
+    let activeDepartments = 0;
+    let archivedDepartments = 0;
+    for (const group of departmentGroups) {
+      if (group.status === 'ACTIVE') activeDepartments = group._count._all;
+      if (group.status === 'ARCHIVED') archivedDepartments = group._count._all;
+    }
+    let activeDoctors = 0;
+    let activeReceptionists = 0;
+    for (const group of roleGroups) {
+      if (group.role === 'DOCTOR') activeDoctors = group._count._all;
+      if (group.role === 'RECEPTIONIST') activeReceptionists = group._count._all;
+    }
     return {
-      total,
-      items: rows.map((row) => ({ ...toMembershipRecord(row), user: toUserRecord(row.user) })),
+      activeDepartments,
+      archivedDepartments,
+      activeDoctors,
+      activeReceptionists,
+      suspendedStaff,
+      pendingInvitations,
     };
+  }
+
+  async assignDepartments(input: AssignDepartmentsInput): Promise<StaffRow> {
+    return this.prisma.$transaction(async (tx) => {
+      const membership = await tx.hospitalMembership.findFirst({
+        where: { id: input.membershipId, hospitalId: input.hospitalId },
+      });
+      if (!membership) throw membershipNotFound();
+      assertStaffManageable(membership, input.actorId);
+      if (membership.status === 'REVOKED') {
+        throw codedRepoError(
+          ERROR_CODES.MEMBERSHIP_REVOKED,
+          409,
+          'This membership has been revoked and can no longer be changed.',
+        );
+      }
+      if (membership.lifecycleVersion !== input.expectedVersion) throw membershipVersionConflict();
+      const departmentIds = [...new Set(input.departmentIds)];
+      if (membership.role === 'DOCTOR' && departmentIds.length === 0) {
+        throw codedRepoError(
+          ERROR_CODES.VALIDATION_FAILED,
+          400,
+          'A doctor must belong to at least one department.',
+        );
+      }
+      const departments = await tx.department.findMany({
+        where: { id: { in: departmentIds }, hospitalId: input.hospitalId },
+        select: { id: true, status: true },
+      });
+      if (departments.length !== departmentIds.length) {
+        throw codedRepoError(
+          ERROR_CODES.CROSS_TENANT_ASSIGNMENT,
+          409,
+          'One or more departments do not belong to this hospital.',
+        );
+      }
+      if (departments.some((d) => d.status === 'ARCHIVED')) {
+        throw codedRepoError(
+          ERROR_CODES.DEPARTMENT_ARCHIVED,
+          409,
+          'Archived departments cannot receive staff assignments. Restore the department first.',
+        );
+      }
+      const previous = await tx.membershipDepartment.findMany({
+        where: { membershipId: membership.id },
+        orderBy: { createdAt: 'asc' },
+        select: { departmentId: true },
+      });
+      await tx.membershipDepartment.deleteMany({ where: { membershipId: membership.id } });
+      if (departmentIds.length > 0) {
+        await tx.membershipDepartment.createMany({
+          data: departmentIds.map((departmentId) => ({
+            membershipId: membership.id,
+            departmentId,
+            hospitalId: input.hospitalId,
+          })),
+        });
+      }
+      const claimed = await tx.hospitalMembership.updateMany({
+        where: { id: membership.id, lifecycleVersion: input.expectedVersion },
+        data: { lifecycleVersion: { increment: 1 } },
+      });
+      if (claimed.count !== 1) throw membershipVersionConflict();
+      await auditInTx(tx, {
+        actorUserId: input.actorId,
+        hospitalId: input.hospitalId,
+        action: 'hospital.staff.departments.assign',
+        resourceType: 'hospital_membership',
+        resourceId: membership.id,
+        correlationId: input.correlationId,
+        outcome: 'SUCCESS',
+        previousState: previous.map((d) => d.departmentId).join(','),
+        newState: departmentIds.join(','),
+      });
+      const fresh = await tx.hospitalMembership.findUniqueOrThrow({
+        where: { id: membership.id },
+        include: staffInclude,
+      });
+      const profiles = await tx.doctorProfile.findMany({
+        where: { hospitalId: input.hospitalId, userId: membership.userId },
+        select: { userId: true, verificationStatus: true },
+      });
+      return toStaffRow(fresh, new Map(profiles.map((pr) => [pr.userId, pr.verificationStatus])));
+    });
+  }
+
+  async transitionMembership(input: MembershipTransitionRepoInput): Promise<StaffRow> {
+    return this.prisma.$transaction(async (tx) => {
+      const membership = await tx.hospitalMembership.findFirst({
+        where: { id: input.membershipId, hospitalId: input.hospitalId },
+      });
+      if (!membership) throw membershipNotFound();
+      assertStaffManageable(membership, input.actorId);
+      if (membership.lifecycleVersion !== input.expectedVersion) throw membershipVersionConflict();
+      if (!canTransitionMembership(membership.status, input.targetStatus)) {
+        if (membership.status === 'REVOKED') {
+          throw codedRepoError(
+            ERROR_CODES.MEMBERSHIP_REVOKED,
+            409,
+            'This membership has been revoked. Revocation is permanent and cannot be undone.',
+          );
+        }
+        throw codedRepoError(
+          ERROR_CODES.INVALID_MEMBERSHIP_TRANSITION,
+          409,
+          `Membership cannot move from ${membership.status} to ${input.targetStatus}.`,
+        );
+      }
+      if (input.targetStatus === 'ACTIVE') {
+        const user = await tx.user.findUnique({ where: { id: membership.userId } });
+        if (!user || user.accountStatus !== 'ACTIVE') {
+          throw codedRepoError(
+            ERROR_CODES.CONFLICT,
+            409,
+            'That user account is not active, so the membership cannot be reactivated.',
+          );
+        }
+      }
+      const data =
+        input.targetStatus === 'SUSPENDED'
+          ? { status: input.targetStatus, suspendedAt: input.now, suspendedById: input.actorId }
+          : input.targetStatus === 'REVOKED'
+            ? { status: input.targetStatus, revokedAt: input.now, revokedById: input.actorId }
+            : { status: input.targetStatus, suspendedAt: null, suspendedById: null };
+      const claimed = await tx.hospitalMembership.updateMany({
+        where: {
+          id: membership.id,
+          lifecycleVersion: input.expectedVersion,
+          status: membership.status,
+        },
+        data: { ...data, lifecycleVersion: { increment: 1 } },
+      });
+      if (claimed.count !== 1) throw membershipVersionConflict();
+      await auditInTx(tx, {
+        actorUserId: input.actorId,
+        hospitalId: input.hospitalId,
+        action:
+          input.targetStatus === 'SUSPENDED'
+            ? 'hospital.staff.suspend'
+            : input.targetStatus === 'REVOKED'
+              ? 'hospital.staff.revoke'
+              : 'hospital.staff.reactivate',
+        resourceType: 'hospital_membership',
+        resourceId: membership.id,
+        correlationId: input.correlationId,
+        outcome: 'SUCCESS',
+        previousState: membership.status,
+        newState: input.targetStatus,
+        reason: input.reason,
+      });
+      const fresh = await tx.hospitalMembership.findUniqueOrThrow({
+        where: { id: membership.id },
+        include: staffInclude,
+      });
+      const profiles = await tx.doctorProfile.findMany({
+        where: { hospitalId: input.hospitalId, userId: membership.userId },
+        select: { userId: true, verificationStatus: true },
+      });
+      return toStaffRow(fresh, new Map(profiles.map((pr) => [pr.userId, pr.verificationStatus])));
+    });
   }
 
   async countMembershipsByRole(
@@ -418,36 +686,227 @@ export class PrismaVozAviraRepository implements VozAviraRepository {
     return rows.map(toDepartmentRecord);
   }
 
-  async createDepartment(input: {
-    hospitalId: string;
-    name: string;
-    description: string | null;
-  }): Promise<DepartmentRecord> {
-    const created = await this.prisma.department.create({
-      data: {
-        hospitalId: input.hospitalId,
-        name: input.name,
-        description: input.description,
-        status: 'ACTIVE',
-      },
-    });
-    return toDepartmentRecord(created);
+  async listDepartmentsPage(
+    hospitalId: string,
+    query: DepartmentListQuery,
+  ): Promise<PaginatedResult<DepartmentRow>> {
+    const where = {
+      hospitalId,
+      ...(query.status ? { status: query.status } : {}),
+      ...(query.search
+        ? {
+            OR: [
+              { name: { contains: query.search, mode: 'insensitive' as const } },
+              {
+                normalizedName: {
+                  contains: query.search.toLowerCase(),
+                  mode: 'insensitive' as const,
+                },
+              },
+            ],
+          }
+        : {}),
+    };
+    const [total, rows] = await this.prisma.$transaction([
+      this.prisma.department.count({ where }),
+      this.prisma.department.findMany({
+        where,
+        include: departmentCountInclude,
+        orderBy: [{ name: 'asc' }, { id: 'asc' }],
+        skip: query.skip,
+        take: query.take,
+      }),
+    ]);
+    return { total, items: rows.map(toDepartmentRow) };
   }
 
-  async updateDepartment(
+  async findDepartmentById(
     hospitalId: string,
     departmentId: string,
-    fields: Partial<Pick<DepartmentRecord, 'name' | 'description' | 'status'>>,
-  ): Promise<DepartmentRecord | null> {
-    const existing = await this.prisma.department.findFirst({
+  ): Promise<DepartmentRow | null> {
+    const row = await this.prisma.department.findFirst({
       where: { id: departmentId, hospitalId },
+      include: departmentCountInclude,
     });
-    if (!existing) return null;
-    const updated = await this.prisma.department.update({
-      where: { id: departmentId },
-      data: fields,
+    return row ? toDepartmentRow(row) : null;
+  }
+
+  async createDepartment(input: CreateDepartmentRepoInput): Promise<DepartmentRow> {
+    return this.prisma.$transaction(async (tx) => {
+      const created = await tx.department.create({
+        data: {
+          hospitalId: input.hospitalId,
+          name: input.name,
+          normalizedName: input.normalizedName,
+          code: input.code,
+          normalizedCode: input.normalizedCode,
+          description: input.description,
+          location: input.location,
+          status: 'ACTIVE',
+          createdById: input.createdById,
+        },
+        include: departmentCountInclude,
+      });
+      await auditInTx(tx, {
+        actorUserId: input.createdById,
+        hospitalId: input.hospitalId,
+        action: 'hospital.department.create',
+        resourceType: 'department',
+        resourceId: created.id,
+        correlationId: input.correlationId,
+        outcome: 'SUCCESS',
+        previousState: null,
+        newState: 'ACTIVE',
+      });
+      return toDepartmentRow(created);
     });
-    return toDepartmentRecord(updated);
+  }
+
+  async updateDepartment(input: UpdateDepartmentRepoInput): Promise<DepartmentRow> {
+    return this.prisma.$transaction(async (tx) => {
+      const current = await tx.department.findFirst({
+        where: { id: input.departmentId, hospitalId: input.hospitalId },
+      });
+      if (!current) throw departmentNotFound();
+      if (current.version !== input.expectedVersion) throw departmentVersionConflict();
+      if (current.status === 'ARCHIVED') {
+        throw codedRepoError(
+          ERROR_CODES.DEPARTMENT_ARCHIVED,
+          409,
+          'This department is archived. Restore it before editing.',
+        );
+      }
+      const claimed = await tx.department.updateMany({
+        where: { id: input.departmentId, version: input.expectedVersion },
+        data: { ...input.fields, version: { increment: 1 } },
+      });
+      if (claimed.count !== 1) throw departmentVersionConflict();
+      await auditInTx(tx, {
+        actorUserId: input.actorId,
+        hospitalId: input.hospitalId,
+        action: 'hospital.department.update',
+        resourceType: 'department',
+        resourceId: input.departmentId,
+        correlationId: input.correlationId,
+        outcome: 'SUCCESS',
+        previousState: current.status,
+        newState: current.status,
+      });
+      const fresh = await tx.department.findUniqueOrThrow({
+        where: { id: input.departmentId },
+        include: departmentCountInclude,
+      });
+      return toDepartmentRow(fresh);
+    });
+  }
+
+  async archiveDepartment(input: DepartmentLifecycleRepoInput): Promise<DepartmentRow> {
+    return this.prisma.$transaction(async (tx) => {
+      const current = await tx.department.findFirst({
+        where: { id: input.departmentId, hospitalId: input.hospitalId },
+      });
+      if (!current) throw departmentNotFound();
+      if (current.version !== input.expectedVersion) throw departmentVersionConflict();
+      if (current.status !== 'ACTIVE') {
+        throw codedRepoError(
+          ERROR_CODES.DEPARTMENT_INVALID_TRANSITION,
+          409,
+          'Only an active department can be archived.',
+        );
+      }
+      const [staffCount, pendingCount] = await Promise.all([
+        tx.membershipDepartment.count({
+          where: {
+            departmentId: input.departmentId,
+            membership: { status: { in: ['ACTIVE', 'SUSPENDED'] } },
+          },
+        }),
+        tx.invitationDepartment.count({
+          where: {
+            departmentId: input.departmentId,
+            invitation: { status: 'PENDING', expiresAt: { gt: input.now } },
+          },
+        }),
+      ]);
+      if (staffCount > 0 || pendingCount > 0) {
+        throw codedRepoError(
+          ERROR_CODES.DEPARTMENT_IN_USE,
+          409,
+          `This department cannot be archived yet: ${staffCount} staff assignment(s) and ${pendingCount} pending invitation(s) still reference it. Reassign staff or resolve the invitations first.`,
+        );
+      }
+      const claimed = await tx.department.updateMany({
+        where: { id: input.departmentId, version: input.expectedVersion },
+        data: {
+          status: 'ARCHIVED',
+          archivedAt: input.now,
+          archivedById: input.actorId,
+          version: { increment: 1 },
+        },
+      });
+      if (claimed.count !== 1) throw departmentVersionConflict();
+      await auditInTx(tx, {
+        actorUserId: input.actorId,
+        hospitalId: input.hospitalId,
+        action: 'hospital.department.archive',
+        resourceType: 'department',
+        resourceId: input.departmentId,
+        correlationId: input.correlationId,
+        outcome: 'SUCCESS',
+        previousState: 'ACTIVE',
+        newState: 'ARCHIVED',
+        reason: input.reason ?? null,
+      });
+      const fresh = await tx.department.findUniqueOrThrow({
+        where: { id: input.departmentId },
+        include: departmentCountInclude,
+      });
+      return toDepartmentRow(fresh);
+    });
+  }
+
+  async restoreDepartment(input: DepartmentLifecycleRepoInput): Promise<DepartmentRow> {
+    return this.prisma.$transaction(async (tx) => {
+      const current = await tx.department.findFirst({
+        where: { id: input.departmentId, hospitalId: input.hospitalId },
+      });
+      if (!current) throw departmentNotFound();
+      if (current.version !== input.expectedVersion) throw departmentVersionConflict();
+      if (current.status !== 'ARCHIVED') {
+        throw codedRepoError(
+          ERROR_CODES.DEPARTMENT_INVALID_TRANSITION,
+          409,
+          'Only an archived department can be restored.',
+        );
+      }
+      const claimed = await tx.department.updateMany({
+        where: { id: input.departmentId, version: input.expectedVersion },
+        data: {
+          status: 'ACTIVE',
+          archivedAt: null,
+          archivedById: null,
+          version: { increment: 1 },
+        },
+      });
+      if (claimed.count !== 1) throw departmentVersionConflict();
+      await auditInTx(tx, {
+        actorUserId: input.actorId,
+        hospitalId: input.hospitalId,
+        action: 'hospital.department.restore',
+        resourceType: 'department',
+        resourceId: input.departmentId,
+        correlationId: input.correlationId,
+        outcome: 'SUCCESS',
+        previousState: 'ARCHIVED',
+        newState: 'ACTIVE',
+        reason: input.reason ?? null,
+      });
+      const fresh = await tx.department.findUniqueOrThrow({
+        where: { id: input.departmentId },
+        include: departmentCountInclude,
+      });
+      return toDepartmentRow(fresh);
+    });
   }
 
   async createAuditEntry(entry: NewAuditEntry): Promise<void> {
@@ -475,12 +934,16 @@ export class PrismaVozAviraRepository implements VozAviraRepository {
   async listAuditLogs(query: {
     hospitalId?: string;
     action?: string;
+    resourceType?: string;
+    resourceId?: string;
     skip: number;
     take: number;
   }): Promise<PaginatedResult<AuditLogRecord>> {
     const where = {
       ...(query.hospitalId ? { hospitalId: query.hospitalId } : {}),
       ...(query.action ? { action: query.action } : {}),
+      ...(query.resourceType ? { resourceType: query.resourceType } : {}),
+      ...(query.resourceId ? { resourceId: query.resourceId } : {}),
     };
     const [total, rows] = await this.prisma.$transaction([
       this.prisma.auditLog.count({ where }),
@@ -492,6 +955,449 @@ export class PrismaVozAviraRepository implements VozAviraRepository {
       }),
     ]);
     return { total, items: rows.map(toAuditLogRecord) };
+  }
+
+  // --- Phase 2.2: staff invitations ---
+  async createStaffInvitation(input: CreateStaffInvitationRepoInput): Promise<StaffInvitationRow> {
+    return this.prisma.$transaction(async (tx) => {
+      await expireStaleInvitations(tx, input.hospitalId, input.now);
+      await assertHospitalInvitationable(tx, input.hospitalId);
+      await validateInvitationDepartments(tx, input.hospitalId, input.role, input.departmentIds);
+      const pending = await tx.hospitalStaffInvitation.findFirst({
+        where: { pendingKey: input.pendingKey },
+        select: { id: true },
+      });
+      if (pending) {
+        throw codedRepoError(
+          ERROR_CODES.INVITATION_ALREADY_PENDING,
+          409,
+          'An unexpired invitation for this email and role is already pending. Rotate or revoke it instead of creating a duplicate.',
+        );
+      }
+      const invitedUser = await tx.user.findFirst({
+        where: { email: { equals: input.normalizedEmail, mode: 'insensitive' } },
+        select: { id: true },
+      });
+      if (invitedUser) {
+        const existing = await tx.hospitalMembership.findUnique({
+          where: {
+            userId_hospitalId: { userId: invitedUser.id, hospitalId: input.hospitalId },
+          },
+          select: { status: true },
+        });
+        if (existing) {
+          if (existing.status === 'REVOKED') {
+            throw codedRepoError(
+              ERROR_CODES.MEMBERSHIP_REVOKED,
+              409,
+              'This person has a revoked membership in this hospital and cannot be re-invited in Phase 2.2.',
+            );
+          }
+          throw codedRepoError(
+            ERROR_CODES.MEMBERSHIP_ALREADY_EXISTS,
+            409,
+            existing.status === 'SUSPENDED'
+              ? 'This person already has a suspended membership in this hospital. Reactivate it instead of inviting again.'
+              : 'This person already has a membership in this hospital.',
+          );
+        }
+      }
+      const created = await tx.hospitalStaffInvitation.create({
+        data: {
+          hospitalId: input.hospitalId,
+          invitedEmail: input.invitedEmail,
+          normalizedEmail: input.normalizedEmail,
+          role: input.role,
+          status: 'PENDING',
+          tokenDigest: bytesOf(input.tokenDigest),
+          pendingKey: input.pendingKey,
+          expiresAt: input.expiresAt,
+          invitedById: input.invitedById,
+        },
+      });
+      if (input.departmentIds.length > 0) {
+        await tx.invitationDepartment.createMany({
+          data: input.departmentIds.map((departmentId) => ({
+            invitationId: created.id,
+            departmentId,
+            hospitalId: input.hospitalId,
+          })),
+        });
+      }
+      await auditInTx(tx, {
+        actorUserId: input.actorId,
+        hospitalId: input.hospitalId,
+        action: 'hospital.staffInvitation.create',
+        resourceType: 'staff_invitation',
+        resourceId: created.id,
+        correlationId: input.correlationId,
+        outcome: 'SUCCESS',
+        previousState: null,
+        newState: 'PENDING',
+      });
+      const fresh = await tx.hospitalStaffInvitation.findUniqueOrThrow({
+        where: { id: created.id },
+        include: invitationInclude,
+      });
+      return toStaffInvitationRow(fresh);
+    });
+  }
+
+  async listStaffInvitations(
+    hospitalId: string,
+    query: StaffInvitationsRepoQuery,
+    now: Date,
+  ): Promise<PaginatedResult<StaffInvitationRow>> {
+    return this.prisma.$transaction(async (tx) => {
+      await expireStaleInvitations(tx, hospitalId, now);
+      const where = {
+        hospitalId,
+        ...(query.status ? { status: query.status } : {}),
+        ...(query.search
+          ? {
+              normalizedEmail: {
+                contains: query.search.toLowerCase(),
+                mode: 'insensitive' as const,
+              },
+            }
+          : {}),
+      };
+      const [total, rows] = await Promise.all([
+        tx.hospitalStaffInvitation.count({ where }),
+        tx.hospitalStaffInvitation.findMany({
+          where,
+          include: invitationInclude,
+          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+          skip: query.skip,
+          take: query.take,
+        }),
+      ]);
+      return { total, items: rows.map(toStaffInvitationRow) };
+    });
+  }
+
+  async findStaffInvitationById(
+    hospitalId: string,
+    invitationId: string,
+  ): Promise<StaffInvitationRow | null> {
+    const row = await this.prisma.hospitalStaffInvitation.findFirst({
+      where: { id: invitationId, hospitalId },
+      include: invitationInclude,
+    });
+    return row ? toStaffInvitationRow(row) : null;
+  }
+
+  async rotateStaffInvitation(input: RotateStaffInvitationRepoInput): Promise<StaffInvitationRow> {
+    return this.prisma.$transaction(async (tx) => {
+      const current = await tx.hospitalStaffInvitation.findFirst({
+        where: { id: input.invitationId, hospitalId: input.hospitalId },
+      });
+      if (!current) throw invitationNotFound();
+      if (current.status === 'PENDING' && current.expiresAt <= input.now) {
+        await expireInvitationRow(tx, current.id);
+        throw invitationExpired();
+      }
+      if (current.status !== 'PENDING') throw invitationNotPending(current.status);
+      if (current.version !== input.expectedVersion) throw invitationVersionConflict();
+      const claimed = await tx.hospitalStaffInvitation.updateMany({
+        where: { id: current.id, status: 'PENDING', version: input.expectedVersion },
+        data: {
+          tokenDigest: bytesOf(input.newTokenDigest),
+          tokenVersion: { increment: 1 },
+          version: { increment: 1 },
+          expiresAt: input.newExpiresAt,
+        },
+      });
+      if (claimed.count !== 1) throw invitationVersionConflict();
+      await auditInTx(tx, {
+        actorUserId: input.actorId,
+        hospitalId: input.hospitalId,
+        action: 'hospital.staffInvitation.rotate',
+        resourceType: 'staff_invitation',
+        resourceId: current.id,
+        correlationId: input.correlationId,
+        outcome: 'SUCCESS',
+        previousState: `PENDING tokenVersion=${current.tokenVersion}`,
+        newState: `PENDING tokenVersion=${current.tokenVersion + 1}`,
+      });
+      const fresh = await tx.hospitalStaffInvitation.findUniqueOrThrow({
+        where: { id: current.id },
+        include: invitationInclude,
+      });
+      return toStaffInvitationRow(fresh);
+    });
+  }
+
+  async revokeStaffInvitation(input: RevokeStaffInvitationRepoInput): Promise<StaffInvitationRow> {
+    return this.prisma.$transaction(async (tx) => {
+      const current = await tx.hospitalStaffInvitation.findFirst({
+        where: { id: input.invitationId, hospitalId: input.hospitalId },
+      });
+      if (!current) throw invitationNotFound();
+      if (current.status === 'PENDING' && current.expiresAt <= input.now) {
+        await expireInvitationRow(tx, current.id);
+        throw invitationExpired();
+      }
+      if (current.status !== 'PENDING') throw invitationNotPending(current.status);
+      if (current.version !== input.expectedVersion) throw invitationVersionConflict();
+      const claimed = await tx.hospitalStaffInvitation.updateMany({
+        where: { id: current.id, status: 'PENDING', version: input.expectedVersion },
+        data: {
+          status: 'REVOKED',
+          pendingKey: null,
+          revokedAt: input.now,
+          revokedById: input.actorId,
+          version: { increment: 1 },
+        },
+      });
+      if (claimed.count !== 1) throw invitationVersionConflict();
+      await auditInTx(tx, {
+        actorUserId: input.actorId,
+        hospitalId: input.hospitalId,
+        action: 'hospital.staffInvitation.revoke',
+        resourceType: 'staff_invitation',
+        resourceId: current.id,
+        correlationId: input.correlationId,
+        outcome: 'SUCCESS',
+        previousState: 'PENDING',
+        newState: 'REVOKED',
+        reason: input.reason,
+      });
+      const fresh = await tx.hospitalStaffInvitation.findUniqueOrThrow({
+        where: { id: current.id },
+        include: invitationInclude,
+      });
+      return toStaffInvitationRow(fresh);
+    });
+  }
+
+  async previewStaffInvitation(tokenDigest: Buffer) {
+    const inv = await this.prisma.hospitalStaffInvitation.findUnique({
+      where: { tokenDigest: bytesOf(tokenDigest) },
+      include: {
+        hospital: { select: { name: true } },
+        departments: {
+          include: { department: { select: { id: true, name: true } } },
+          orderBy: { createdAt: 'asc' },
+        },
+      },
+    });
+    if (!inv) throw invitationInvalid();
+    if (inv.status === 'EXPIRED' || (inv.status === 'PENDING' && inv.expiresAt <= new Date())) {
+      throw invitationExpired();
+    }
+    if (inv.status !== 'PENDING') throw invitationInvalid();
+    return {
+      hospitalName: inv.hospital.name,
+      invitedRole: inv.role,
+      departments: inv.departments.map((d) => ({ id: d.department.id, name: d.department.name })),
+      expiresAt: inv.expiresAt,
+    };
+  }
+
+  async acceptStaffInvitation(input: AcceptStaffInvitationRepoInput) {
+    return this.prisma.$transaction(async (tx) => {
+      const inv = await tx.hospitalStaffInvitation.findUnique({
+        where: { tokenDigest: bytesOf(input.tokenDigest) },
+        include: {
+          hospital: { select: { id: true, status: true } },
+          departments: { include: { department: true } },
+        },
+      });
+      if (!inv) throw invitationInvalid();
+      if (inv.status === 'PENDING' && inv.expiresAt <= input.now) {
+        await expireInvitationRow(tx, inv.id);
+        throw invitationExpired();
+      }
+      if (inv.status === 'EXPIRED') throw invitationExpired();
+      if (inv.status !== 'PENDING') throw invitationInvalid();
+      if (input.normalizedVerifiedEmail !== inv.normalizedEmail) {
+        throw codedRepoError(
+          ERROR_CODES.INVITATION_EMAIL_MISMATCH,
+          403,
+          'This invitation was issued for a different email address. Sign in with the invited account to accept it.',
+        );
+      }
+      const user = await tx.user.findUnique({ where: { id: input.userId } });
+      if (!user) throw invitationInvalid();
+      if (user.accountStatus !== 'ACTIVE') {
+        throw codedRepoError(
+          ERROR_CODES.CONFLICT,
+          409,
+          'Your account is not active, so this invitation cannot be accepted.',
+        );
+      }
+      assertHospitalAcceptable(inv.hospital.status);
+      const inviterMembership = await tx.hospitalMembership.findUnique({
+        where: {
+          userId_hospitalId: { userId: inv.invitedById, hospitalId: inv.hospitalId },
+        },
+        select: { role: true, status: true },
+      });
+      const inviter = await tx.user.findUnique({
+        where: { id: inv.invitedById },
+        select: { accountStatus: true },
+      });
+      if (
+        !inviter ||
+        inviter.accountStatus !== 'ACTIVE' ||
+        !inviterMembership ||
+        inviterMembership.role !== 'HOSPITAL_ADMIN' ||
+        inviterMembership.status !== 'ACTIVE'
+      ) {
+        throw codedRepoError(
+          ERROR_CODES.INVITING_ADMIN_INELIGIBLE,
+          409,
+          'The administrator who issued this invitation is no longer eligible. Ask a current hospital administrator for a new invitation.',
+        );
+      }
+      const existing = await tx.hospitalMembership.findUnique({
+        where: { userId_hospitalId: { userId: input.userId, hospitalId: inv.hospitalId } },
+        select: { status: true },
+      });
+      if (existing) {
+        if (existing.status === 'REVOKED') {
+          throw codedRepoError(
+            ERROR_CODES.MEMBERSHIP_REVOKED,
+            409,
+            'Your membership in this hospital was revoked and cannot be restored through an invitation.',
+          );
+        }
+        throw codedRepoError(
+          ERROR_CODES.MEMBERSHIP_ALREADY_EXISTS,
+          409,
+          'You already have a membership in this hospital.',
+        );
+      }
+      const departments = inv.departments.map((d) => d.department);
+      if (departments.some((d) => d.status === 'ARCHIVED')) {
+        throw codedRepoError(
+          ERROR_CODES.DEPARTMENT_ARCHIVED,
+          409,
+          'One of the departments in this invitation has been archived. Ask an administrator for a corrected invitation.',
+        );
+      }
+      if (inv.role === 'DOCTOR' && departments.length === 0) {
+        throw codedRepoError(
+          ERROR_CODES.VALIDATION_FAILED,
+          400,
+          'This doctor invitation has no department. Ask an administrator for a corrected invitation.',
+        );
+      }
+      const membership = await tx.hospitalMembership.create({
+        data: {
+          userId: input.userId,
+          hospitalId: inv.hospitalId,
+          role: inv.role,
+          status: 'ACTIVE',
+        },
+      });
+      if (departments.length > 0) {
+        await tx.membershipDepartment.createMany({
+          data: departments.map((d) => ({
+            membershipId: membership.id,
+            departmentId: d.id,
+            hospitalId: inv.hospitalId,
+          })),
+        });
+      }
+      if (inv.role === 'DOCTOR') {
+        const existingProfile = await tx.doctorProfile.findUnique({
+          where: { userId_hospitalId: { userId: input.userId, hospitalId: inv.hospitalId } },
+          select: { id: true },
+        });
+        if (!existingProfile) {
+          await tx.doctorProfile.create({
+            data: {
+              userId: input.userId,
+              hospitalId: inv.hospitalId,
+              displayName: user.fullName,
+              verificationStatus: 'UNVERIFIED',
+            },
+          });
+        }
+      }
+      const claimed = await tx.hospitalStaffInvitation.updateMany({
+        where: { id: inv.id, status: 'PENDING' },
+        data: {
+          status: 'ACCEPTED',
+          pendingKey: null,
+          acceptedById: input.userId,
+          acceptedMembershipId: membership.id,
+          acceptedAt: input.now,
+          version: { increment: 1 },
+        },
+      });
+      if (claimed.count !== 1) throw invitationNotPending('no longer pending');
+      await auditInTx(tx, {
+        actorUserId: input.userId,
+        hospitalId: inv.hospitalId,
+        action: 'hospital.staffInvitation.accept',
+        resourceType: 'staff_invitation',
+        resourceId: inv.id,
+        correlationId: input.correlationId,
+        outcome: 'SUCCESS',
+        previousState: 'PENDING',
+        newState: 'ACCEPTED',
+      });
+      return {
+        membershipId: membership.id,
+        hospitalId: inv.hospitalId,
+        role: inv.role,
+        status: 'ACTIVE' as const,
+      };
+    });
+  }
+
+  async declineStaffInvitation(input: DeclineStaffInvitationRepoInput) {
+    return this.prisma.$transaction(async (tx) => {
+      const inv = await tx.hospitalStaffInvitation.findUnique({
+        where: { tokenDigest: bytesOf(input.tokenDigest) },
+        select: {
+          id: true,
+          hospitalId: true,
+          status: true,
+          expiresAt: true,
+          normalizedEmail: true,
+        },
+      });
+      if (!inv) throw invitationInvalid();
+      if (inv.status === 'PENDING' && inv.expiresAt <= input.now) {
+        await expireInvitationRow(tx, inv.id);
+        throw invitationExpired();
+      }
+      if (inv.status === 'EXPIRED') throw invitationExpired();
+      if (inv.status !== 'PENDING') throw invitationInvalid();
+      if (input.normalizedVerifiedEmail !== inv.normalizedEmail) {
+        throw codedRepoError(
+          ERROR_CODES.INVITATION_EMAIL_MISMATCH,
+          403,
+          'This invitation was issued for a different email address.',
+        );
+      }
+      const claimed = await tx.hospitalStaffInvitation.updateMany({
+        where: { id: inv.id, status: 'PENDING' },
+        data: {
+          status: 'DECLINED',
+          pendingKey: null,
+          declinedAt: input.now,
+          version: { increment: 1 },
+        },
+      });
+      if (claimed.count !== 1) throw invitationNotPending('no longer pending');
+      await auditInTx(tx, {
+        actorUserId: input.userId,
+        hospitalId: inv.hospitalId,
+        action: 'hospital.staffInvitation.decline',
+        resourceType: 'staff_invitation',
+        resourceId: inv.id,
+        correlationId: input.correlationId,
+        outcome: 'SUCCESS',
+        previousState: 'PENDING',
+        newState: 'DECLINED',
+      });
+      return { status: 'DECLINED' as const };
+    });
   }
 
   // --- Phase 2.1: hospital onboarding applications ---
@@ -1288,6 +2194,11 @@ type MembershipRow = {
   status: MembershipRecord['status'];
   createdAt: Date;
   updatedAt: Date;
+  lifecycleVersion: number;
+  suspendedAt: Date | null;
+  suspendedById: string | null;
+  revokedAt: Date | null;
+  revokedById: string | null;
 };
 function toMembershipRecord(row: MembershipRow): MembershipRecord {
   return {
@@ -1298,6 +2209,11 @@ function toMembershipRecord(row: MembershipRow): MembershipRecord {
     status: row.status,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
+    lifecycleVersion: row.lifecycleVersion,
+    suspendedAt: row.suspendedAt,
+    suspendedById: row.suspendedById,
+    revokedAt: row.revokedAt,
+    revokedById: row.revokedById,
   };
 }
 
@@ -1323,6 +2239,298 @@ function toPreferencesRecord(row: PreferencesRow): UserPreferencesRecord {
 
 function toAuditLogRecord(row: AuditLogRecord): AuditLogRecord {
   return { ...row };
+}
+
+// ---------------------------------------------------------------------------
+// Phase 2.2 helpers (Prisma adapter internals)
+// ---------------------------------------------------------------------------
+
+const staffInclude = {
+  user: true,
+  departments: {
+    include: { department: { select: { id: true, name: true, status: true } } },
+    orderBy: { createdAt: 'asc' as const },
+  },
+} satisfies Prisma.HospitalMembershipInclude;
+
+const departmentCountInclude = {
+  _count: {
+    select: {
+      memberships: {
+        where: { membership: { status: { in: ['ACTIVE', 'SUSPENDED'] as const } } },
+      },
+    },
+  },
+} satisfies Prisma.DepartmentInclude;
+
+const invitationInclude = {
+  departments: {
+    include: { department: { select: { id: true, name: true, status: true } } },
+    orderBy: { createdAt: 'asc' as const },
+  },
+} satisfies Prisma.HospitalStaffInvitationInclude;
+
+type StaffRowWithRelations = Prisma.HospitalMembershipGetPayload<{ include: typeof staffInclude }>;
+type DepartmentRowWithCount = Prisma.DepartmentGetPayload<{
+  include: typeof departmentCountInclude;
+}>;
+type InvitationRowWithRelations = Prisma.HospitalStaffInvitationGetPayload<{
+  include: typeof invitationInclude;
+}>;
+
+function toStaffRow(
+  row: StaffRowWithRelations,
+  verification: Map<string, DoctorProfileRecord['verificationStatus']>,
+): StaffRow {
+  return {
+    ...toMembershipRecord(row),
+    user: toUserRecord(row.user),
+    departments: row.departments.map((d) => ({
+      id: d.department.id,
+      name: d.department.name,
+      status: d.department.status,
+    })),
+    verificationStatus: row.role === 'DOCTOR' ? (verification.get(row.userId) ?? null) : null,
+  };
+}
+
+function toDepartmentRow(row: DepartmentRowWithCount): DepartmentRow {
+  const { _count, ...department } = row;
+  return { ...toDepartmentRecord(department), staffCount: _count.memberships };
+}
+
+function toStaffInvitationRow(row: InvitationRowWithRelations): StaffInvitationRow {
+  return {
+    ...toInvitationRecord(row),
+    departments: row.departments.map((d) => ({
+      id: d.department.id,
+      name: d.department.name,
+      status: d.department.status,
+    })),
+  };
+}
+
+function toInvitationRecord(row: InvitationRowWithRelations): StaffInvitationRecord {
+  return {
+    id: row.id,
+    hospitalId: row.hospitalId,
+    invitedEmail: row.invitedEmail,
+    normalizedEmail: row.normalizedEmail,
+    role: row.role,
+    status: row.status,
+    tokenDigest: Buffer.from(row.tokenDigest),
+    pendingKey: row.pendingKey,
+    tokenVersion: row.tokenVersion,
+    version: row.version,
+    expiresAt: row.expiresAt,
+    invitedById: row.invitedById,
+    acceptedById: row.acceptedById,
+    acceptedMembershipId: row.acceptedMembershipId,
+    acceptedAt: row.acceptedAt,
+    declinedAt: row.declinedAt,
+    revokedAt: row.revokedAt,
+    revokedById: row.revokedById,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+  };
+}
+
+/** Prisma Bytes wants a concrete ArrayBuffer-backed view. */
+function bytesOf(value: Buffer): Uint8Array<ArrayBuffer> {
+  return new Uint8Array(value);
+}
+
+async function auditInTx(
+  tx: Prisma.TransactionClient,
+  entry: {
+    actorUserId: string | null;
+    hospitalId: string | null;
+    action: string;
+    resourceType: string;
+    resourceId: string | null;
+    correlationId: string;
+    outcome: 'SUCCESS' | 'FAILURE' | 'DENIED';
+    previousState?: string | null;
+    newState?: string | null;
+    reason?: string | null;
+  },
+): Promise<void> {
+  await tx.auditLog.create({
+    data: {
+      actorUserId: entry.actorUserId,
+      hospitalId: entry.hospitalId,
+      action: entry.action,
+      resourceType: entry.resourceType,
+      resourceId: entry.resourceId,
+      correlationId: entry.correlationId,
+      outcome: entry.outcome,
+      previousState: entry.previousState ?? null,
+      newState: entry.newState ?? null,
+      reason: entry.reason ?? null,
+    },
+  });
+}
+
+function departmentNotFound() {
+  return codedRepoError(
+    ERROR_CODES.DEPARTMENT_NOT_FOUND,
+    404,
+    'Department was not found in this hospital.',
+  );
+}
+function departmentVersionConflict() {
+  return codedRepoError(
+    ERROR_CODES.DEPARTMENT_VERSION_CONFLICT,
+    409,
+    'This department changed since you loaded it. Refresh and try again.',
+  );
+}
+function membershipNotFound() {
+  return codedRepoError(
+    ERROR_CODES.MEMBERSHIP_NOT_FOUND,
+    404,
+    'Staff membership was not found in this hospital.',
+  );
+}
+function membershipVersionConflict() {
+  return codedRepoError(
+    ERROR_CODES.MEMBERSHIP_VERSION_CONFLICT,
+    409,
+    'This membership changed since you loaded it. Refresh and try again.',
+  );
+}
+function invitationNotFound() {
+  return codedRepoError(
+    ERROR_CODES.INVITATION_NOT_FOUND,
+    404,
+    'Staff invitation was not found in this hospital.',
+  );
+}
+function invitationInvalid() {
+  return codedRepoError(
+    ERROR_CODES.INVITATION_INVALID,
+    404,
+    'This invitation link is invalid or has already been used.',
+  );
+}
+function invitationExpired() {
+  return codedRepoError(
+    ERROR_CODES.INVITATION_EXPIRED,
+    409,
+    'This invitation has expired. Ask a hospital administrator for a new invitation.',
+  );
+}
+function invitationNotPending(status: string) {
+  return codedRepoError(
+    ERROR_CODES.INVITATION_NOT_PENDING,
+    409,
+    `This invitation is ${status} and can no longer be used.`,
+  );
+}
+function invitationVersionConflict() {
+  return codedRepoError(
+    ERROR_CODES.INVITATION_VERSION_CONFLICT,
+    409,
+    'This invitation changed since you loaded it. Refresh and try again.',
+  );
+}
+
+function assertStaffManageable(
+  membership: { role: MembershipRole; userId: string },
+  actorId: string,
+): void {
+  if (membership.role === 'HOSPITAL_ADMIN' || membership.userId === actorId) {
+    throw codedRepoError(
+      ERROR_CODES.STAFF_ROLE_NOT_MANAGEABLE,
+      403,
+      'Hospital administrator memberships cannot be modified through staff management.',
+    );
+  }
+}
+
+async function expireStaleInvitations(
+  tx: Prisma.TransactionClient,
+  hospitalId: string,
+  now: Date,
+): Promise<void> {
+  await tx.hospitalStaffInvitation.updateMany({
+    where: { hospitalId, status: 'PENDING', expiresAt: { lte: now } },
+    data: { status: 'EXPIRED', pendingKey: null, version: { increment: 1 } },
+  });
+}
+
+async function expireInvitationRow(
+  tx: Prisma.TransactionClient,
+  invitationId: string,
+): Promise<void> {
+  await tx.hospitalStaffInvitation.updateMany({
+    where: { id: invitationId, status: 'PENDING' },
+    data: { status: 'EXPIRED', pendingKey: null, version: { increment: 1 } },
+  });
+}
+
+async function assertHospitalInvitationable(
+  tx: Prisma.TransactionClient,
+  hospitalId: string,
+): Promise<void> {
+  const hospital = await tx.hospital.findUnique({
+    where: { id: hospitalId },
+    select: { status: true },
+  });
+  if (!hospital) throw codedRepoError(ERROR_CODES.NOT_FOUND, 404, 'Hospital was not found.');
+  assertHospitalAcceptable(hospital.status);
+}
+
+function assertHospitalAcceptable(status: string): void {
+  if (status === 'SUSPENDED') {
+    throw codedRepoError(
+      ERROR_CODES.HOSPITAL_SUSPENDED,
+      403,
+      'This organization is suspended and cannot accept staff invitations right now.',
+    );
+  }
+  if (status === 'DISABLED') {
+    throw codedRepoError(
+      ERROR_CODES.HOSPITAL_DISABLED,
+      403,
+      'This organization has been disabled and cannot accept staff invitations.',
+    );
+  }
+}
+
+async function validateInvitationDepartments(
+  tx: Prisma.TransactionClient,
+  hospitalId: string,
+  role: MembershipRole,
+  departmentIds: string[],
+): Promise<void> {
+  const unique = [...new Set(departmentIds)];
+  if (role === 'DOCTOR' && unique.length === 0) {
+    throw codedRepoError(
+      ERROR_CODES.VALIDATION_FAILED,
+      400,
+      'A doctor invitation must include at least one department.',
+    );
+  }
+  if (unique.length === 0) return;
+  const departments = await tx.department.findMany({
+    where: { id: { in: unique }, hospitalId },
+    select: { id: true, status: true },
+  });
+  if (departments.length !== unique.length) {
+    throw codedRepoError(
+      ERROR_CODES.CROSS_TENANT_ASSIGNMENT,
+      409,
+      'One or more departments do not belong to this hospital.',
+    );
+  }
+  if (departments.some((d) => d.status === 'ARCHIVED')) {
+    throw codedRepoError(
+      ERROR_CODES.DEPARTMENT_ARCHIVED,
+      409,
+      'Archived departments cannot be added to invitations. Restore the department first.',
+    );
+  }
 }
 
 export type { MembershipWithHospital };

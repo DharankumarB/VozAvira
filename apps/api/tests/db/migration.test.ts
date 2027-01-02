@@ -89,12 +89,12 @@ describe('Phase 1 migration SQL (real PostgreSQL semantics via PGlite)', () => {
     ).rejects.toThrow(/duplicate key|unique/i);
 
     await db.query(
-      `INSERT INTO "Department" (id, "hospitalId", name, "updatedAt") VALUES (gen_random_uuid(), $1, 'Cardiology', now())`,
+      `INSERT INTO "Department" (id, "hospitalId", name, "normalizedName", "updatedAt") VALUES (gen_random_uuid(), $1, 'Cardiology', 'cardiology', now())`,
       [hospitalId],
     );
     await expect(
       db.query(
-        `INSERT INTO "Department" (id, "hospitalId", name, "updatedAt") VALUES (gen_random_uuid(), $1, 'Cardiology', now())`,
+        `INSERT INTO "Department" (id, "hospitalId", name, "normalizedName", "updatedAt") VALUES (gen_random_uuid(), $1, 'Cardiology', 'cardiology', now())`,
         [hospitalId],
       ),
     ).rejects.toThrow(/duplicate key|unique/i);
@@ -103,7 +103,7 @@ describe('Phase 1 migration SQL (real PostgreSQL semantics via PGlite)', () => {
   it('enforces foreign keys (no orphaned departments or profiles)', async () => {
     await expect(
       db.query(
-        `INSERT INTO "Department" (id, "hospitalId", name, "updatedAt") VALUES (gen_random_uuid(), '00000000-0000-0000-0000-000000000000', 'Ghost', now())`,
+        `INSERT INTO "Department" (id, "hospitalId", name, "normalizedName", "updatedAt") VALUES (gen_random_uuid(), '00000000-0000-0000-0000-000000000000', 'Ghost', 'ghost', now())`,
       ),
     ).rejects.toThrow(/foreign key/i);
     await expect(

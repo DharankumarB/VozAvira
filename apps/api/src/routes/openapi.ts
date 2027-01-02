@@ -32,6 +32,18 @@ const hospitalId = {
   required: true,
   schema: { type: 'string', format: 'uuid' },
 };
+const membershipId = {
+  name: 'membershipId',
+  in: 'path',
+  required: true,
+  schema: { type: 'string', format: 'uuid' },
+};
+const invitationId = {
+  name: 'invitationId',
+  in: 'path',
+  required: true,
+  schema: { type: 'string', format: 'uuid' },
+};
 const pageRef = { name: 'page', in: 'query', schema: { type: 'integer', minimum: 1, default: 1 } };
 const pageSizeRef = {
   name: 'pageSize',
@@ -45,7 +57,7 @@ export const openApiSpec = {
     title: 'VozAvira API',
     version: '0.1.0',
     description:
-      'Phase 1+2.1: authentication/profile synchronization, role-based workspaces, hospital tenant isolation, platform administration, hospital onboarding applications and organization lifecycle management. Appointment/queue/AI/payment features are future phases and are intentionally absent.',
+      'Phase 1+2.1+2.2: authentication/profile synchronization, role-based workspaces, hospital tenant isolation, platform administration, hospital onboarding applications, organization lifecycle management, department management, secure staff invitations and membership lifecycle. Appointment/queue/AI/payment features are future phases and are intentionally absent.',
   },
   servers: [{ url: '/api/v1' }],
   components: {
@@ -238,13 +250,287 @@ export const openApiSpec = {
       },
     },
     '/hospitals/{hospitalId}/departments/{id}': {
+      get: {
+        summary: 'Department detail incl. staff assignment count (tenant members)',
+        security: bearer,
+        parameters: [hospitalId, id],
+        responses: {
+          200: envelope({ $ref: '#/components/schemas/Department' }),
+          403: errorResponse(),
+          404: errorResponse(),
+        },
+      },
       patch: {
-        summary: 'Update department (hospital admin only); audited',
+        summary:
+          'Update department (hospital admin only, optimistic version); audited. Status changes use archive/restore.',
         security: bearer,
         parameters: [hospitalId, id],
         responses: {
           200: envelope({ $ref: '#/components/schemas/Department' }),
           404: errorResponse(),
+          409: errorResponse(),
+        },
+      },
+    },
+    '/hospitals/{hospitalId}/departments/{id}/archive': {
+      post: {
+        summary:
+          'Archive department (hospital admin only). Blocked (409 DEPARTMENT_IN_USE) while active/suspended assignments or unexpired pending invitations reference it; audited.',
+        security: bearer,
+        parameters: [hospitalId, id],
+        responses: {
+          200: envelope({ $ref: '#/components/schemas/Department' }),
+          403: errorResponse(),
+          404: errorResponse(),
+          409: errorResponse(),
+        },
+      },
+    },
+    '/hospitals/{hospitalId}/departments/{id}/restore': {
+      post: {
+        summary:
+          'Restore an archived department (hospital admin only); revalidates normalized uniqueness; audited. Removed assignments are NOT recreated.',
+        security: bearer,
+        parameters: [hospitalId, id],
+        responses: {
+          200: envelope({ $ref: '#/components/schemas/Department' }),
+          403: errorResponse(),
+          404: errorResponse(),
+          409: errorResponse(),
+        },
+      },
+    },
+    '/hospitals/{hospitalId}/departments/{id}/history': {
+      get: {
+        summary: 'Department audit history (hospital admin only)',
+        security: bearer,
+        parameters: [hospitalId, id, pageRef, pageSizeRef],
+        responses: {
+          200: envelope({ type: 'array', items: { type: 'object' } }),
+          403: errorResponse(),
+          404: errorResponse(),
+        },
+      },
+    },
+    '/hospitals/{hospitalId}/staff/summary': {
+      get: {
+        summary:
+          'Real staff/department/invitation counts for the hospital dashboard (hospital admin only)',
+        security: bearer,
+        parameters: [hospitalId],
+        responses: { 200: envelope({ type: 'object' }), 403: errorResponse() },
+      },
+    },
+    '/hospitals/{hospitalId}/my-membership': {
+      get: {
+        summary:
+          'Caller own membership in this hospital incl. department assignments and (doctors) verificationStatus. Membership status is distinct from professional verification.',
+        security: bearer,
+        parameters: [hospitalId],
+        responses: {
+          200: envelope({ type: 'object' }),
+          403: errorResponse(),
+          404: errorResponse(),
+        },
+      },
+    },
+    '/hospitals/{hospitalId}/staff/{membershipId}': {
+      get: {
+        summary:
+          'Staff detail (hospital admin only, tenant-scoped). No Firebase UIDs or cross-hospital affiliations are exposed.',
+        security: bearer,
+        parameters: [hospitalId, membershipId],
+        responses: {
+          200: envelope({ type: 'object' }),
+          403: errorResponse(),
+          404: errorResponse(),
+        },
+      },
+    },
+    '/hospitals/{hospitalId}/staff/{membershipId}/departments': {
+      put: {
+        summary:
+          'Replace department assignments (hospital admin only, optimistic version); audited. Doctors require >=1 department; cross-tenant/archived departments are rejected.',
+        security: bearer,
+        parameters: [hospitalId, membershipId],
+        responses: {
+          200: envelope({ type: 'object' }),
+          403: errorResponse(),
+          404: errorResponse(),
+          409: errorResponse(),
+        },
+      },
+    },
+    '/hospitals/{hospitalId}/staff/{membershipId}/suspend': {
+      post: {
+        summary:
+          'Suspend a DOCTOR/RECEPTIONIST membership in this hospital only (reason + expectedVersion required); audited. Global account untouched.',
+        security: bearer,
+        parameters: [hospitalId, membershipId],
+        responses: {
+          200: envelope({ type: 'object' }),
+          403: errorResponse(),
+          404: errorResponse(),
+          409: errorResponse(),
+        },
+      },
+    },
+    '/hospitals/{hospitalId}/staff/{membershipId}/reactivate': {
+      post: {
+        summary:
+          'Reactivate a suspended membership (reason + expectedVersion); never revives REVOKED memberships; audited.',
+        security: bearer,
+        parameters: [hospitalId, membershipId],
+        responses: {
+          200: envelope({ type: 'object' }),
+          403: errorResponse(),
+          404: errorResponse(),
+          409: errorResponse(),
+        },
+      },
+    },
+    '/hospitals/{hospitalId}/staff/{membershipId}/revoke': {
+      post: {
+        summary:
+          'Revoke a membership permanently (reason + expectedVersion); audited. Revoked memberships cannot be restored via invitations in Phase 2.2.',
+        security: bearer,
+        parameters: [hospitalId, membershipId],
+        responses: {
+          200: envelope({ type: 'object' }),
+          403: errorResponse(),
+          404: errorResponse(),
+          409: errorResponse(),
+        },
+      },
+    },
+    '/hospitals/{hospitalId}/staff/{membershipId}/history': {
+      get: {
+        summary: 'Staff audit history (hospital admin only)',
+        security: bearer,
+        parameters: [hospitalId, membershipId, pageRef, pageSizeRef],
+        responses: {
+          200: envelope({ type: 'array', items: { type: 'object' } }),
+          403: errorResponse(),
+          404: errorResponse(),
+        },
+      },
+    },
+    '/hospitals/{hospitalId}/staff-invitations': {
+      get: {
+        summary:
+          'List staff invitations (hospital admin only). Never contains token material or digests.',
+        security: bearer,
+        parameters: [hospitalId, pageRef, pageSizeRef],
+        responses: {
+          200: envelope({ type: 'array', items: { type: 'object' } }),
+          403: errorResponse(),
+        },
+      },
+      post: {
+        summary:
+          'Create a DOCTOR/RECEPTIONIST invitation. Returns the one-time fragment-only link (/staff/invitation#token=...) exactly once; delivery is manual (no email/SMS in Phase 2.2). Rate-limited; audited.',
+        security: bearer,
+        parameters: [hospitalId],
+        responses: {
+          201: envelope({ type: 'object' }),
+          403: errorResponse(),
+          409: errorResponse(),
+          429: errorResponse(),
+        },
+      },
+    },
+    '/hospitals/{hospitalId}/staff-invitations/{invitationId}': {
+      get: {
+        summary: 'Invitation detail (hospital admin only)',
+        security: bearer,
+        parameters: [hospitalId, invitationId],
+        responses: {
+          200: envelope({ type: 'object' }),
+          403: errorResponse(),
+          404: errorResponse(),
+        },
+      },
+    },
+    '/hospitals/{hospitalId}/staff-invitations/{invitationId}/rotate': {
+      post: {
+        summary:
+          'Rotate a PENDING invitation token (hospital admin only, optimistic version). The old token stops working atomically; returns the new link once; audited.',
+        security: bearer,
+        parameters: [hospitalId, invitationId],
+        responses: {
+          200: envelope({ type: 'object' }),
+          403: errorResponse(),
+          404: errorResponse(),
+          409: errorResponse(),
+          429: errorResponse(),
+        },
+      },
+    },
+    '/hospitals/{hospitalId}/staff-invitations/{invitationId}/revoke': {
+      post: {
+        summary:
+          'Revoke a PENDING invitation (hospital admin only, reason + expectedVersion); audited. Terminal.',
+        security: bearer,
+        parameters: [hospitalId, invitationId],
+        responses: {
+          200: envelope({ type: 'object' }),
+          403: errorResponse(),
+          404: errorResponse(),
+          409: errorResponse(),
+        },
+      },
+    },
+    '/hospitals/{hospitalId}/staff-invitations/{invitationId}/history': {
+      get: {
+        summary: 'Invitation audit history (hospital admin only)',
+        security: bearer,
+        parameters: [hospitalId, invitationId, pageRef, pageSizeRef],
+        responses: {
+          200: envelope({ type: 'array', items: { type: 'object' } }),
+          403: errorResponse(),
+          404: errorResponse(),
+        },
+      },
+    },
+    '/staff-invitations/preview': {
+      post: {
+        summary:
+          'Invitee preview of an invitation by token (POST body only, authenticated + verified email). Read-only; creates nothing; generic errors avoid token enumeration. Rate-limited.',
+        security: bearer,
+        responses: {
+          200: envelope({ type: 'object' }),
+          403: errorResponse(),
+          404: errorResponse(),
+          409: errorResponse(),
+          429: errorResponse(),
+        },
+      },
+    },
+    '/staff-invitations/accept': {
+      post: {
+        summary:
+          'Accept an invitation (POST body token only). Binds to the Firebase-verified email; transactionally provisions membership + assignments (+ UNVERIFIED DoctorProfile for doctors) and marks the invitation ACCEPTED; audited. Rate-limited.',
+        security: bearer,
+        responses: {
+          201: envelope({ type: 'object' }),
+          403: errorResponse(),
+          404: errorResponse(),
+          409: errorResponse(),
+          429: errorResponse(),
+        },
+      },
+    },
+    '/staff-invitations/decline': {
+      post: {
+        summary:
+          'Decline an invitation (POST body token only, verified-email bound); audited. Terminal. Rate-limited.',
+        security: bearer,
+        responses: {
+          200: envelope({ type: 'object' }),
+          403: errorResponse(),
+          404: errorResponse(),
+          409: errorResponse(),
+          429: errorResponse(),
         },
       },
     },

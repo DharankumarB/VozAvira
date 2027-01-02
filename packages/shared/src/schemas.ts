@@ -199,6 +199,7 @@ export const hospitalStaffQuerySchema = paginationQuerySchema.extend({
   status: z.enum(MEMBERSHIP_STATUSES).optional(),
   departmentId: uuidSchema.optional(),
 });
+export type HospitalStaffQuery = z.infer<typeof hospitalStaffQuerySchema>;
 
 export const adminUsersQuerySchema = paginationQuerySchema.extend({
   status: z.enum(ACCOUNT_STATUSES).optional(),
