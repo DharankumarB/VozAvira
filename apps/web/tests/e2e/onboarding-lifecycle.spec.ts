@@ -207,7 +207,13 @@ test.describe('hospital onboarding & lifecycle (Phase 2.1)', () => {
     await page.getByRole('button', { name: /begin review/i }).click();
     await page.getByRole('button', { name: /approve application/i }).click();
     await page.getByRole('button', { name: /approve and create hospital/i }).click();
+    await expect(
+      page.getByText(
+        /application approved\. the hospital and its first administrator were created/i,
+      ),
+    ).toBeVisible();
 
+    await page.getByRole('link', { name: /open hospital record/i }).click();
     await expect(page).toHaveURL(/\/platform\/hospitals\/[0-9a-f-]{36}/);
     hospitalId = page.url().match(/\/platform\/hospitals\/([0-9a-f-]+)/)?.[1] ?? '';
     expect(hospitalId).toBeTruthy();
