@@ -143,6 +143,9 @@ test.describe('receptionist & hospital admin journeys', () => {
     await dialog.getByLabel(/department name/i).fill(deptName);
     await dialog.getByRole('button', { name: /create department/i }).click();
     await expect(page.getByText('Department created.')).toBeVisible();
+    // Find it through the page's own server-side search (viewport- and
+    // pagination-independent listing proof).
+    await page.getByLabel(/search departments/i).fill(deptName);
     await expect(page.getByText(deptName).first()).toBeVisible();
 
     await page.goto('/hospital/doctors');

@@ -602,12 +602,17 @@ test.describe('Phase 2.2 — membership lifecycle & assignments', () => {
     await dialog.getByRole('button', { name: /save assignments/i }).click();
     await expect(page.getByText(deptB.name).first()).toBeVisible();
 
+    // Reload so the second dialog definitely starts from server-fresh
+    // assignments rather than the mutation's cache-update timing.
+    await page.reload();
     await page.getByRole('button', { name: /manage departments/i }).click();
     const dialog2 = page.getByRole('dialog');
     await dialog2.getByLabel(new RegExp(deptB.name)).uncheck();
     // Pre-submit rejection: explanatory alert + disabled Save (the API
     // independently enforces the same rule).
-    await expect(dialog2.getByText(/must belong to at least one department/i)).toBeVisible();
+    await expect(dialog2.getByRole('alert').first()).toContainText(
+      /must belong to at least one department/i,
+    );
     await expect(dialog2.getByRole('button', { name: /save assignments/i })).toBeDisabled();
   });
 });
