@@ -1,7 +1,6 @@
 import { effectiveRoles, type AuthProfile, type PaginationMeta } from '@vozavira/shared';
 import type {
   AuditLogRecord,
-  DepartmentRecord,
   DepartmentRow,
   DoctorProfileRecord,
   HospitalApplicationEventRecord,

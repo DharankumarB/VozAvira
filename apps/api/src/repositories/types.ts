@@ -23,7 +23,6 @@ import type {
   MembershipWithHospital,
   NewAuditEntry,
   StaffCountsRecord,
-  StaffInvitationRecord,
   StaffInvitationRow,
   PaginatedResult,
   PatientProfileRecord,

@@ -77,7 +77,6 @@ function StaffDirectory({
 }) {
   const { membership, hospitalId } = useAdminHospital();
   const [searchParams] = useSearchParams();
-  const [notice, setNotice] = useState<string | null>(null);
 
   const [searchInput, setSearchInput] = useState(searchParams.get('search') ?? '');
   const [search, setSearch] = useState(searchParams.get('search') ?? '');
@@ -139,15 +138,6 @@ function StaffDirectory({
           ) : undefined
         }
       />
-
-      {notice ? (
-        <p
-          role="status"
-          className="rounded-lg border border-care/40 bg-care-soft px-4 py-3 text-sm font-medium text-care-dark dark:text-teal-200"
-        >
-          {notice}
-        </p>
-      ) : null}
 
       {!membership ? (
         <EmptyState

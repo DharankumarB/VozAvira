@@ -3,7 +3,7 @@ import type { ProvisionMembershipInput, UpdateHospitalInput } from '@vozavira/sh
 import type { HospitalService } from '../services/hospitalService.js';
 import { asyncHandler } from '../middleware/asyncHandler.js';
 import { isPlatformAdmin, requireAuthUser } from '../middleware/authenticate.js';
-import { validatedBody, validatedParams, validatedQuery } from '../middleware/validate.js';
+import { validatedBody, validatedParams } from '../middleware/validate.js';
 import { sendSuccess } from '../utils/errors.js';
 
 interface HospitalIdParams {
