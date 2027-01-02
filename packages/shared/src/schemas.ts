@@ -5,7 +5,9 @@ import {
   HOSPITAL_APPLICATION_STATUSES,
   HOSPITAL_LIFECYCLE_STATUSES,
   HOSPITAL_STATUSES,
+  INVITABLE_ROLES,
   MEMBERSHIP_ROLES,
+  MEMBERSHIP_STATUSES,
   ORGANIZATION_TYPES,
   THEME_PREFERENCES,
 } from './roles.js';
@@ -110,23 +112,72 @@ export const updateDoctorProfileSchema = z
   .refine((value) => Object.keys(value).length > 0, { message: 'No updatable fields provided' });
 export type UpdateDoctorProfileInput = z.infer<typeof updateDoctorProfileSchema>;
 
+const departmentCodeSchema = z
+  .string()
+  .trim()
+  .max(20)
+  .regex(
+    /^[A-Za-z0-9][A-Za-z0-9-_]*$/,
+    'Code may contain letters, numbers, hyphens and underscores',
+  )
+  .nullable()
+  .optional();
+
 export const createDepartmentSchema = z
   .object({
     name: z.string().trim().min(2).max(200),
+    code: departmentCodeSchema,
     description: z.string().trim().max(1000).nullable().optional(),
+    location: z.string().trim().max(200).nullable().optional(),
   })
   .strict();
 export type CreateDepartmentInput = z.infer<typeof createDepartmentSchema>;
 
+/**
+ * Department edit (Phase 2.2). Status is NOT editable here — archiving and
+ * restoration are dedicated audited operations with dependency checks.
+ * `expectedVersion` is required (optimistic concurrency).
+ */
 export const updateDepartmentSchema = z
   .object({
     name: z.string().trim().min(2).max(200).optional(),
+    code: departmentCodeSchema,
     description: z.string().trim().max(1000).nullable().optional(),
-    status: z.enum(DEPARTMENT_STATUSES).optional(),
+    location: z.string().trim().max(200).nullable().optional(),
+    expectedVersion: z.number().int().positive(),
   })
   .strict()
-  .refine((value) => Object.keys(value).length > 0, { message: 'No updatable fields provided' });
+  .refine(
+    (value) =>
+      value.name !== undefined ||
+      value.code !== undefined ||
+      value.description !== undefined ||
+      value.location !== undefined,
+    { message: 'No updatable fields provided' },
+  );
 export type UpdateDepartmentInput = z.infer<typeof updateDepartmentSchema>;
+
+export const departmentQuerySchema = paginationQuerySchema.extend({
+  search: z.string().trim().min(1).max(120).optional(),
+  status: z.enum(DEPARTMENT_STATUSES).optional(),
+});
+export type DepartmentQuery = z.infer<typeof departmentQuerySchema>;
+
+export const departmentArchiveSchema = z
+  .object({
+    expectedVersion: z.number().int().positive(),
+    reason: z.string().trim().min(10).max(500).optional(),
+  })
+  .strict();
+export type DepartmentArchiveInput = z.infer<typeof departmentArchiveSchema>;
+
+export const departmentRestoreSchema = z
+  .object({
+    expectedVersion: z.number().int().positive(),
+    reason: z.string().trim().min(10).max(500).optional(),
+  })
+  .strict();
+export type DepartmentRestoreInput = z.infer<typeof departmentRestoreSchema>;
 
 /**
  * Controlled staff provisioning (platform admin or the hospital's own
@@ -143,7 +194,10 @@ export const provisionMembershipSchema = z
 export type ProvisionMembershipInput = z.infer<typeof provisionMembershipSchema>;
 
 export const hospitalStaffQuerySchema = paginationQuerySchema.extend({
+  search: z.string().trim().min(1).max(120).optional(),
   role: z.enum(MEMBERSHIP_ROLES).optional(),
+  status: z.enum(MEMBERSHIP_STATUSES).optional(),
+  departmentId: uuidSchema.optional(),
 });
 
 export const adminUsersQuerySchema = paginationQuerySchema.extend({
@@ -354,3 +408,84 @@ export type AdminHospitalApplicationsQuery = z.infer<typeof adminHospitalApplica
 
 export const lifecycleEventsQuerySchema = paginationQuerySchema;
 export type LifecycleEventsQuery = z.infer<typeof lifecycleEventsQuerySchema>;
+
+// ---------------------------------------------------------------------------
+// Phase 2.2 — department assignments, staff invitations & membership lifecycle.
+// Invitation tokens travel ONLY in the URL fragment to the dedicated
+// frontend page and then in this POST body; the server stores SHA-256
+// digests only. Identity fields (email/uid/role/status) are never accepted
+// from invitee requests — acceptance binds to the server-verified identity.
+// ---------------------------------------------------------------------------
+
+const invitationTokenSchema = z
+  .string()
+  .min(40)
+  .max(64)
+  .regex(/^[A-Za-z0-9_-]+$/, 'Malformed invitation token');
+
+export const createStaffInvitationSchema = z
+  .object({
+    email: emailSchema,
+    role: z.enum(INVITABLE_ROLES),
+    departmentIds: z.array(uuidSchema).max(20).default([]),
+  })
+  .strict();
+export type CreateStaffInvitationInput = z.infer<typeof createStaffInvitationSchema>;
+
+export const staffInvitationPreviewSchema = z
+  .object({
+    token: invitationTokenSchema,
+  })
+  .strict();
+export type StaffInvitationPreviewInput = z.infer<typeof staffInvitationPreviewSchema>;
+
+export const acceptStaffInvitationSchema = z
+  .object({
+    token: invitationTokenSchema,
+  })
+  .strict();
+export type AcceptStaffInvitationInput = z.infer<typeof acceptStaffInvitationSchema>;
+
+export const declineStaffInvitationSchema = z
+  .object({
+    token: invitationTokenSchema,
+  })
+  .strict();
+export type DeclineStaffInvitationInput = z.infer<typeof declineStaffInvitationSchema>;
+
+export const rotateStaffInvitationSchema = z
+  .object({
+    expectedVersion: z.number().int().positive(),
+  })
+  .strict();
+export type RotateStaffInvitationInput = z.infer<typeof rotateStaffInvitationSchema>;
+
+export const revokeStaffInvitationSchema = z
+  .object({
+    expectedVersion: z.number().int().positive(),
+    reason: z.string().trim().min(10).max(500),
+  })
+  .strict();
+export type RevokeStaffInvitationInput = z.infer<typeof revokeStaffInvitationSchema>;
+
+export const staffInvitationsQuerySchema = paginationQuerySchema.extend({
+  status: z.enum(['PENDING', 'ACCEPTED', 'DECLINED', 'REVOKED', 'EXPIRED']).optional(),
+  search: z.string().trim().min(1).max(120).optional(),
+});
+export type StaffInvitationsQuery = z.infer<typeof staffInvitationsQuerySchema>;
+
+export const membershipTransitionSchema = z
+  .object({
+    expectedVersion: z.number().int().positive(),
+    reason: z.string().trim().min(10).max(500),
+  })
+  .strict();
+export type MembershipTransitionInput = z.infer<typeof membershipTransitionSchema>;
+
+export const assignDepartmentsSchema = z
+  .object({
+    departmentIds: z.array(uuidSchema).max(20),
+    expectedVersion: z.number().int().positive(),
+  })
+  .strict();
+export type AssignDepartmentsInput = z.infer<typeof assignDepartmentsSchema>;
