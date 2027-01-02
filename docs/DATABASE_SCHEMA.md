@@ -62,7 +62,10 @@ the status change and its audit record.
 - `addressLine1`, `addressLine2`, `city`, `stateRegion`, `postalCode`,
   `country` (structured address alongside Phase 1’s free-text `address`)
 - `website`, `registrationReference` (stored as supplied; **unverified** —
-  nothing treats it as licensing/accreditation evidence), `description`
+  nothing treats it as licensing/accreditation evidence; `@unique` since
+  migration `20270103000000` so concurrent approvals cannot both commit
+  the same reference — PostgreSQL still allows multiple NULLs),
+  `description`
 - `onboardingSource` (e.g. `APPLICATION` for Phase 2.1 provisioning,
   `LEGACY_SEED` for seeded Phase 1 hospitals; null otherwise)
 - `approvedAt`, `approvedById`
@@ -102,5 +105,7 @@ Organization **names are not globally unique** (no unique constraint);
 CI (`database` job) applies all migrations to a fresh PostgreSQL database
 and runs a drift check (`prisma migrate diff` against the schema). The
 Phase 1 → 2.1 upgrade path preserves legacy hospitals with the new columns
-null and `lifecycleVersion = 1` (proven locally against an embedded
-PostgreSQL during development; real-PostgreSQL proof is the CI job).
+null and `lifecycleVersion = 1` — proven against real PostgreSQL by
+`postgresPhase21Upgrade.test.ts` in the CI `database` job (Phase 1
+migration → synthetic legacy fixtures → 2.1/2.1.2 migrations → preservation
++ Prisma-compat + drift assertions).

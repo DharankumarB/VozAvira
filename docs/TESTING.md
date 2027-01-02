@@ -7,7 +7,7 @@
 | Shared contracts     | `packages/shared/tests/*.test.ts` | Vitest                          | 30    | No                       |
 | API unit + integration | `apps/api/tests/unit`, `tests/integration` | Vitest + Supertest (in-memory repo, fake token verifier) | 100 | No |
 | Migration proof      | `apps/api/tests/db/migration.test.ts`     | Vitest + PGlite (embedded PostgreSQL) | 6 | No server needed |
-| Prisma-over-TCP      | `apps/api/tests/db/prisma.integration.test.ts` | Vitest + real Prisma Client | — | Yes: `TEST_DATABASE_URL` after `migrate deploy` |
+| Prisma-over-TCP      | `apps/api/tests/db/prisma.integration.test.ts` + `postgresPhase21{Rollback,Upgrade}.test.ts` | Vitest + real Prisma Client against isolated throwaway databases | 25 (4 + 15 + 6) | Yes: `TEST_DATABASE_URL` (fail-closed) |
 | Web component        | `apps/web/src/**/*.test.tsx`              | Vitest + React Testing Library  | 48    | No                       |
 | Web e2e              | `apps/web/tests/e2e/*.spec.ts`            | Playwright (chromium + mobile-chrome projects) | 70 listed | Yes: API + PostgreSQL + Auth emulator |
 
@@ -90,6 +90,35 @@ sync + direct-DB role grants (the operator paths), then writes
 `tests/e2e/.seeded.json` (git-ignored). CI's `e2e` job does exactly this and
 sets `E2E_REQUIRE_SEED=1`, so a failed seed fails the job instead of silently
 skipping the workspace journeys.
+
+## Phase 2.1.2 real-PostgreSQL acceptance suites
+
+`test:db:prisma` now also runs two isolated-database suites (each creates
+and drops its own database; missing `TEST_DATABASE_URL` fails closed):
+
+- **`postgresPhase21Rollback.test.ts` (15 tests)** — production services +
+  Prisma repository on real PostgreSQL. Test-only triggers inject failures
+  at hospital creation, membership creation, the approval-update claim,
+  lifecycle-event creation and required audit writes (approval and
+  lifecycle), asserting the persisted state after each rollback (no
+  partial hospital/membership, application still UNDER_REVIEW at the same
+  version, no orphan audit/lifecycle rows). Concurrency: approve/approve,
+  approve-vs-reject, approve-vs-request-changes, concurrent lifecycle
+  transitions, stale lifecycle version, identical-name approvals and
+  concurrent duplicate registration references.
+- **`postgresPhase21Upgrade.test.ts` (6 tests)** — Phase 1 migration only,
+  synthetic legacy fixtures, then 2.1/2.1.2 migrations: preservation of
+  ids/values/relationships, legacy nulls + `lifecycleVersion` 1, zero
+  fabricated applications/history, Prisma read/write compatibility, empty
+  `migrate diff`.
+- A new forward migration (`20270103000000`) makes
+  `Hospital.registrationReference` `@unique` (multiple NULLs still allowed)
+  so concurrent duplicate-reference approvals cannot both commit; the
+  in-transaction check remains the fast path.
+
+These supersede the Phase 2.1.1 PARTIAL classifications for rollback and
+duplicate handling (see `docs/PHASE_2_1_1_AUDIT.md` §5.1). The in-memory
+failure-injection tests remain supplementary unit-level evidence.
 
 ## Phase 2.1 additions
 

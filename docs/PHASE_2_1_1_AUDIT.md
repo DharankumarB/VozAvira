@@ -67,11 +67,13 @@ version, plus the E2E journey.
   fails on the DB unique index, rolls back cleanly, and receives a
   conflict (retry then succeeds with `-2`). No corruption; graceful enough,
   noted for a future retry loop.
-- **O-2 Duplicate registration references** are checked inside the approval
-  transaction but have no DB unique index; a perfect race between two
-  applications sharing a reference is theoretically possible. Both would
-  need simultaneous approval by admins; impact is a duplicate unverified
-  string, not a privilege issue.
+- **O-2 Duplicate registration references** were checked inside the
+  approval transaction with no DB unique index, so a perfect race could
+  commit both. **Resolved in Phase 2.1.2:** `Hospital.registrationReference`
+  is now `@unique` (forward migration `20270103000000`; PostgreSQL still
+  allows multiple NULLs), and the real-PG concurrency suite proves at most
+  one concurrent approval commits while the loser stays cleanly
+  UNDER_REVIEW and deterministically conflicts on retry.
 - **O-3 Email verification at provisioning** is enforced at
   create/submit time (verified route guard); approval re-checks
   `accountStatus = ACTIVE` but not the stored `emailVerified` flag, which
@@ -149,14 +151,14 @@ Verified at HTTP level (Supertest) with two independent applicants
 | Requirement | Result | Evidence / notes |
 |---|---|---|
 | Atomic hospital + membership + APPROVED + createdHospitalId + lifecycle event + audit | PASS | code read (single `$transaction`: claim → hospital → membership → link → event → lifecycle → audit); in-memory full-state assertions |
-| Rollback on audit/membership failure | PASS (in-memory) / PARTIAL (real PG) | failure-injection tests prove the *emulation*; on PG the same code runs in one tx and the e2e approval proves the happy path, but no PG failure-injection hook exists to prove rollback against PostgreSQL directly |
+| Rollback on audit/membership failure | PASS (real PostgreSQL, Phase 2.1.2) | `postgresPhase21Rollback.test.ts` (CI `database` job): test-only triggers fail hospital INSERT, membership INSERT, approval UPDATE, lifecycle-event INSERT and audit INSERT during real `HospitalLifecycleService` approvals; persisted state asserted after each (no hospital/membership, still UNDER_REVIEW at same version, createdHospitalId null, no orphan audit/lifecycle rows). In-memory injection remains supplementary |
 | Patient role / unrelated memberships preserved | PASS | effectiveRoles asserted pre/post; provisioning only inserts one membership (code) |
 | Inactive applicant blocked | PASS | `ACCOUNT_INACTIVE` 409, state unchanged (suspended-account test) |
 | Email verification rules | PARTIAL | enforced at create/submit via verified guard; approval checks account ACTIVE (O-3) |
 | Repeated approval: no duplicate org/membership | PASS | idempotent replay test (in-memory) + concurrent dual-approve e2e on real PG (one hospital, `alreadyApproved` exactly once, one membership) |
 | Names not globally unique | PASS | duplicate-name approval succeeds with `-2` slug |
 | Slug uniqueness | PASS / PARTIAL race | DB unique index + candidate selection; concurrent same-name race degrades to clean rollback + conflict (O-1) |
-| Duplicate registration reference | PASS / PARTIAL race | in-tx check + 409 test; no DB unique index (O-2) |
+| Duplicate registration reference | PASS | in-tx check + 409 test + DB `@unique` backstop (Phase 2.1.2 migration); concurrent real-PG suite proves exactly one commits |
 
 ### 3.5 Lifecycle & tenant restriction (original Phase 2.1 scope)
 
@@ -168,7 +170,7 @@ Verified at HTTP level (Supertest) with two independent applicants
 | Platform inspection narrowed (reads any status; writes ACTIVE only; no profile-PATCH lifecycle) | PASS (guard code + API assertions incl. platform PATCH 403) |
 | Reactivation eligibility (≥1 ACTIVE admin on ACTIVE account; suspended memberships never auto-restored) | PASS (API blocked→restored sequence) |
 | Concurrent transitions: one winner, audit agrees | PASS (API) |
-| Audit-failure rollback of lifecycle | PASS (in-memory injection; PARTIAL for PG as §3.4) |
+| Audit-failure rollback of lifecycle | PASS (real PG, Phase 2.1.2) | trigger-on-audit and trigger-on-hospital-update cases assert status/version/history unchanged |
 | No hospital deletion; hospital admins cannot lifecycle-manage | PASS (no endpoint; API 403 assertion) |
 
 ## 4. E2E journey coverage (spec §2 question)
@@ -200,6 +202,30 @@ Live Firebase verification not performed (emulator-only); no independent
 penetration test; legal/privacy review outstanding; no real clinical data;
 PG-level rollback proof limited to in-memory injection + construction
 (O-1…O-5 above). Phase 2.2/2.3 not started.
+
+## 5.1 Phase 2.1.2 real-PostgreSQL evidence (supersedes PARTIALs)
+
+Executed in the CI `database` job (`test:db:prisma`, fail-closed without
+`TEST_DATABASE_URL`; each suite creates and drops its own database):
+
+- `postgresPhase21Rollback.test.ts` — **15 tests**: positive-control
+  approval commit; 6 approval failure-injections (hospital INSERT,
+  membership INSERT, approval UPDATE claim, lifecycle-event INSERT,
+  audit INSERT) + 2 lifecycle failure-injections, each asserting the
+  persisted post-rollback state; concurrency: approve/approve,
+  approve/reject, approve/request-changes, concurrent lifecycle
+  transitions, stale lifecycle version, identical-name approvals settling
+  to distinct slugs, concurrent duplicate registration references.
+- `postgresPhase21Upgrade.test.ts` — **6 tests**: Phase 1 migration →
+  synthetic legacy fixtures → Phase 2.1 (+2.1.2) migrations → preservation
+  of every record/relationship, legacy nulls + `lifecycleVersion` 1, zero
+  fabricated applications/events, Prisma read/write compatibility, empty
+  `migrate diff` drift.
+- First CI execution failed on two test-harness defects (un-cast uuid raw
+  params; an invalid Prisma count filter) and a transient Phase 1 web
+  flake — all in test code, fixed without touching assertions; the
+  failure output itself proves these suites execute in the job. Green
+  run: `7e08a76` onward, 7/7 jobs.
 
 ## 6. Audit verdict
 
