@@ -853,7 +853,7 @@ test.describe('Phase 2.2 — responsive admin pages', () => {
       });
       expect(
         overflow.scrollWidth,
-        `horizontal overflow at ${path} (${overflow.scrollWidth} > ${overflow.clientWidth}): ${JSON.stringify(overflow.offenders)}`,
+        `horizontal overflow at ${path} (${overflow.scrollWidth} > ${overflow.clientWidth}): ${JSON.stringify(overflow.offenders)} chain: ${overflow.chain.join(' | ')}`,
       ).toBeLessThanOrEqual(overflow.clientWidth + 1);
     }
   });
