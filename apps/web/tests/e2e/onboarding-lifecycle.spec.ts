@@ -224,7 +224,9 @@ test.describe('hospital onboarding & lifecycle (Phase 2.1)', () => {
 
     await loginViaUi(page, applicant.email, applicant.password);
     await page.goto('/patient/hospital-applications');
-    await expect(page.getByText(orgName).first()).toBeVisible();
+    // The row's organization-name span is responsively hidden on mobile
+    // (`hidden md:block`), so assert the actionable workspace button instead.
+    await expect(page.getByRole('button', { name: /open hospital workspace/i })).toBeVisible();
     await page.getByRole('button', { name: /open hospital workspace/i }).click();
     await expect(page).toHaveURL(/\/hospital\/overview/);
     await expect(page.getByText(new RegExp(`Administration for ${orgName}`))).toBeVisible();
