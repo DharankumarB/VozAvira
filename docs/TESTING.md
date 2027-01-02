@@ -8,13 +8,13 @@
 | API unit + integration | `apps/api/tests/unit`, `tests/integration` | Vitest + Supertest (in-memory repo, fake token verifier) | 71 | No |
 | Migration proof      | `apps/api/tests/db/migration.test.ts`     | Vitest + PGlite (embedded PostgreSQL) | 6 | No server needed |
 | Prisma-over-TCP      | `apps/api/tests/db/prisma.integration.test.ts` | Vitest + real Prisma Client | — | Yes: `TEST_DATABASE_URL` after `migrate deploy` |
-| Web component        | `apps/web/src/**/*.test.tsx`              | Vitest + React Testing Library  | 29    | No                       |
+| Web component        | `apps/web/src/**/*.test.tsx`              | Vitest + React Testing Library  | 30    | No                       |
 | Web e2e              | `apps/web/tests/e2e/*.spec.ts`            | Playwright (chromium + mobile-chrome projects) | 54 listed | Yes: API + PostgreSQL + Auth emulator |
 
 Run everything that needs no services:
 
 ```bash
-npm run test            # shared + API + web (113 tests)
+npm run test            # shared + API + web (114 tests)
 npm run test:db --workspace=@vozavira/api   # +6 migration proofs
 ```
 
@@ -103,7 +103,7 @@ skipping the workspace journeys.
   mandatory in CI; the corrected run must be green before merge. Live-
   Firebase verification has **not** been performed and must not be claimed;
   the emulator path is the substitute. Everything listed as “no services
-  needed” was executed locally and passes (113 + 6 tests, typechecks,
+  needed” was executed locally and passes (114 + 6 tests, typechecks,
   builds, lint).
 - No test is skipped in the mandatory suites. Locally, e2e workspace specs
   skip only when the staging seed is unavailable (with the reason printed);

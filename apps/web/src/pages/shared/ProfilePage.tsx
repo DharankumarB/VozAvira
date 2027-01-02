@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -60,8 +60,16 @@ export function ProfilePage() {
     formState: { errors, isSubmitting, isDirty },
   } = useForm<Values>({ resolver: zodResolver(schema), mode: 'onTouched' });
 
+  // Seed the form from the server profile, but never wipe in-progress edits
+  // when a background profile refresh lands (auth-state can re-emit the same
+  // user with a fresh profile object while the user is typing). A refresh
+  // only re-seeds when the form is clean, or when the signed-in user changed.
+  const seededForUserRef = useRef<string | null>(null);
   useEffect(() => {
-    if (profile) {
+    if (!profile) return;
+    const isNewUser = seededForUserRef.current !== profile.id;
+    if (isNewUser || !isDirty) {
+      seededForUserRef.current = profile.id;
       reset({
         fullName: profile.fullName,
         phone: profile.phone ?? '',
@@ -69,7 +77,7 @@ export function ProfilePage() {
         profileImageUrl: profile.profileImageUrl ?? '',
       });
     }
-  }, [profile, reset]);
+  }, [profile, reset, isDirty]);
 
   const mutation = useMutation({
     mutationFn: (values: Values) =>
@@ -79,7 +87,15 @@ export function ProfilePage() {
         preferredLanguage: values.preferredLanguage,
         profileImageUrl: values.profileImageUrl ? values.profileImageUrl : null,
       }),
-    onSuccess: async () => {
+    onSuccess: async (saved) => {
+      // Saved values become the new clean defaults, then refresh the shared
+      // profile state (the effect above re-seeds because the form is clean).
+      reset({
+        fullName: saved.fullName,
+        phone: saved.phone ?? '',
+        preferredLanguage: saved.preferredLanguage,
+        profileImageUrl: saved.profileImageUrl ?? '',
+      });
       await refreshProfile();
       await queryClient.invalidateQueries({ queryKey: ['auth-profile'] });
       setNotice('Profile saved.');

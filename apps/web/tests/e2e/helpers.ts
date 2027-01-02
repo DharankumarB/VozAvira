@@ -3,6 +3,8 @@ import { join } from 'node:path';
 import type { APIRequestContext, Page } from '@playwright/test';
 
 export const EMULATOR_BASE = process.env.E2E_AUTH_EMULATOR_URL ?? 'http://localhost:9099';
+export const EMULATOR_PROJECT_ID =
+  process.env.E2E_FIREBASE_PROJECT_ID ?? process.env.VITE_FIREBASE_PROJECT_ID ?? 'vozavira-e2e';
 export const API_BASE = process.env.E2E_API_URL ?? 'http://localhost:4000/api/v1';
 
 export const E2E_PASSWORD = 'Password1';
@@ -63,17 +65,36 @@ export async function signUpOrIn(
   return { idToken: body.idToken, localId: body.localId };
 }
 
-/** Marks an emulator user email-verified via accounts:update (emulator supports this). */
+/**
+ * Marks an emulator user email-verified through the emulator's admin
+ * endpoint. The client accounts:update call (idToken + emailVerified)
+ * answers 200 but does NOT apply the flag in the Auth emulator, so it must
+ * not be used here; projects/{project}/accounts:update with localId and
+ * `Authorization: Bearer owner` is the endpoint that applies it. The
+ * response flag is asserted because a 200 alone does not prove the update.
+ * Callers must sign in again afterwards so the issued token carries the
+ * email_verified claim.
+ */
 export async function markEmailVerified(
   request: APIRequestContext,
-  idToken: string,
+  localId: string,
 ): Promise<void> {
-  await request.post(
-    `${EMULATOR_BASE}/identitytoolkit.googleapis.com/v1/accounts:update?key=fake-api-key`,
+  const res = await request.post(
+    `${EMULATOR_BASE}/v1/projects/${EMULATOR_PROJECT_ID}/accounts:update`,
     {
-      data: { idToken, emailVerified: true },
+      headers: { Authorization: 'Bearer owner' },
+      data: { localId, emailVerified: true },
     },
   );
+  const body = (await res.json().catch(() => ({}))) as {
+    emailVerified?: boolean;
+    error?: { message?: string };
+  };
+  if (res.status() !== 200 || body.emailVerified !== true) {
+    throw new Error(
+      `Emulator admin email verification failed for ${localId} (${res.status()}): ${body.error?.message ?? 'emailVerified not set'}`,
+    );
+  }
 }
 
 export async function syncWithBackend(

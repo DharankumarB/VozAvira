@@ -52,11 +52,15 @@ export default async function globalSetup(_config: FullConfig): Promise<void> {
 
     const profiles: Partial<Record<UserKey, { id: string }>> = {};
     for (const [key, user] of Object.entries(USERS)) {
-      const { idToken } = await signUpOrIn(api, user.email, E2E_PASSWORD);
+      const { idToken, localId } = await signUpOrIn(api, user.email, E2E_PASSWORD);
+      let token = idToken;
       if (key !== 'doctorUnverified') {
-        await markEmailVerified(api, idToken);
+        await markEmailVerified(api, localId);
+        // Sign in again so the token used for sync carries email_verified=true
+        // (claims are baked in at issuance; the pre-update token does not).
+        token = (await signUpOrIn(api, user.email, E2E_PASSWORD)).idToken;
       }
-      const profile = await syncWithBackend(api, idToken);
+      const profile = await syncWithBackend(api, token);
       profiles[key as UserKey] = { id: String(profile.id) };
     }
 
