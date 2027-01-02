@@ -97,6 +97,50 @@ describe('HospitalApplicationFormPage', () => {
     });
   });
 
+  it('withdraw after submit in the same session sends the post-submit version (stale-version regression)', async () => {
+    const user = userEvent.setup();
+    const draft = {
+      ...makeApplicationSummary({ id: 'app-1', status: 'DRAFT' as const, version: 1 }),
+      events: [],
+    };
+    const submitted = {
+      ...makeApplicationSummary({ id: 'app-1', status: 'SUBMITTED' as const, version: 2 }),
+      events: [],
+    };
+    mockApi.fetchHospitalApplication.mockResolvedValueOnce(draft).mockResolvedValue(submitted);
+    mockApi.submitHospitalApplication.mockResolvedValue(
+      makeApplicationSummary({ id: 'app-1', status: 'SUBMITTED', version: 2 }),
+    );
+    mockApi.withdrawHospitalApplication.mockResolvedValue(
+      makeApplicationSummary({ id: 'app-1', status: 'WITHDRAWN', version: 3 }),
+    );
+
+    renderExisting('app-1');
+
+    await screen.findByLabelText(/hospital or clinic name/i);
+    await user.click(screen.getByRole('button', { name: /^continue$/i }));
+    await user.click(screen.getByRole('button', { name: /^continue$/i }));
+    await user.click(screen.getByRole('button', { name: /^continue$/i }));
+    await user.click(screen.getByLabelText(/i confirm i am authorized/i));
+    await user.click(screen.getByLabelText(/i acknowledge the privacy notice/i));
+    await user.click(screen.getByRole('button', { name: /submit application/i }));
+    expect(await screen.findByText(/application submitted for review/i)).toBeInTheDocument();
+    expect(mockApi.submitHospitalApplication).toHaveBeenCalledWith(
+      'app-1',
+      expect.objectContaining({ expectedVersion: 1 }),
+    );
+
+    await user.click(screen.getByRole('button', { name: /^withdraw application$/i }));
+    const confirmButtons = screen.getAllByRole('button', { name: /^withdraw application$/i });
+    await user.click(confirmButtons[confirmButtons.length - 1] as HTMLElement);
+
+    expect(mockApi.withdrawHospitalApplication).toHaveBeenCalledWith(
+      'app-1',
+      expect.objectContaining({ expectedVersion: 2 }),
+    );
+    expect(await screen.findByText(/^application withdrawn\.$/i)).toBeInTheDocument();
+  });
+
   it('shows the reviewer message and server values when reopening a changes-requested application', async () => {
     mockApi.fetchHospitalApplication.mockResolvedValue({
       ...makeApplicationSummary({ id: 'app-1', status: 'CHANGES_REQUESTED', version: 4 }),

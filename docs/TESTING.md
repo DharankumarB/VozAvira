@@ -8,13 +8,13 @@
 | API unit + integration | `apps/api/tests/unit`, `tests/integration` | Vitest + Supertest (in-memory repo, fake token verifier) | 100 | No |
 | Migration proof      | `apps/api/tests/db/migration.test.ts`     | Vitest + PGlite (embedded PostgreSQL) | 6 | No server needed |
 | Prisma-over-TCP      | `apps/api/tests/db/prisma.integration.test.ts` | Vitest + real Prisma Client | — | Yes: `TEST_DATABASE_URL` after `migrate deploy` |
-| Web component        | `apps/web/src/**/*.test.tsx`              | Vitest + React Testing Library  | 47    | No                       |
+| Web component        | `apps/web/src/**/*.test.tsx`              | Vitest + React Testing Library  | 48    | No                       |
 | Web e2e              | `apps/web/tests/e2e/*.spec.ts`            | Playwright (chromium + mobile-chrome projects) | 70 listed | Yes: API + PostgreSQL + Auth emulator |
 
 Run everything that needs no services:
 
 ```bash
-npm run test            # shared + API + web (177 tests)
+npm run test            # shared + API + web (178 tests)
 npm run test:db --workspace=@vozavira/api   # +6 migration proofs
 ```
 

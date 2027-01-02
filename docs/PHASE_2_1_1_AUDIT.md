@@ -6,8 +6,9 @@ report and green CI were treated as claims to verify, not as evidence.
 Method: baseline re-verification against GitHub, full-diff review against
 `main` (`b5b38dfe7b34d6d24426e2a2695a400289aa7e4a`), code inspection of the
 services/repositories/serializers, reproduction tests for suspected gaps,
-and re-execution of all local gates. One real defect was found and fixed
-(F-1); one E2E coverage gap was closed (F-2). Everything else audited
+and re-execution of all local gates. Two real defects were found and fixed
+(F-1 self-review, F-3 stale form version); one E2E coverage gap was closed
+(F-2). Everything else audited
 passed as claimed.
 
 ## 1. Repository & baseline verification — PASS
@@ -45,6 +46,19 @@ the journey (submit → withdraw with reason → terminal badge → API
 resubmit rejected 409). The onboarding spec now has 8 tests × 2 projects
 = 16 executions, covering all ten originally requested journeys (mapping
 in §4).
+
+### F-3 (FAIL → FIXED): stale form version broke withdraw-after-submit in one session
+
+Found by the new F-2 withdrawal E2E journey on first CI execution (both
+projects): after a successful submit, the applicant form kept sending the
+pre-submit `expectedVersion`, so an immediate withdraw in the same session
+failed with a version conflict (the resubmit-after-changes flow had masked
+this by reloading the page). Root cause: the submit mutation's `onSuccess`
+invalidated queries but never updated the component's `localVersion`,
+which takes precedence over the refetched record. **Fix:** submit and
+withdraw `onSuccess` now store the server-returned version; regression
+covered by an RTL test asserting withdraw is called with the post-submit
+version, plus the E2E journey.
 
 ### Accepted observations (no code change)
 

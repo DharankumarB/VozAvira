@@ -313,7 +313,11 @@ export function HospitalApplicationFormPage() {
         acknowledgePrivacy: true,
       });
     },
-    onSuccess: async () => {
+    onSuccess: async (saved) => {
+      // Track the new server version: `version` prefers localVersion over the
+      // refetched record, so without this the next action in the same session
+      // (e.g. withdraw after submit) would send a stale expectedVersion.
+      setLocalVersion(saved.version);
       setNotice('Application submitted for review. The VozAvira platform team will review it.');
       setServerError(null);
       await invalidate();
@@ -333,7 +337,8 @@ export function HospitalApplicationFormPage() {
         reason: withdrawReason.trim() ? withdrawReason.trim() : undefined,
       });
     },
-    onSuccess: async () => {
+    onSuccess: async (saved) => {
+      setLocalVersion(saved.version);
       setWithdrawOpen(false);
       setNotice('Application withdrawn.');
       setServerError(null);
