@@ -397,11 +397,12 @@ test.describe('Phase 2.2 — staff invitations', () => {
 
     await loginAs(page, ADMIN_A);
     await page.goto('/hospital/invitations');
-    await page
-      .locator('tr', { hasText: email })
-      .first()
-      .getByRole('button', { name: /rotate link/i })
-      .click();
+    const rotateCard = page
+      .locator('div')
+      .filter({ hasText: email })
+      .filter({ has: page.getByRole('button', { name: /rotate link/i }) })
+      .last();
+    await rotateCard.getByRole('button', { name: /rotate link/i }).click();
     await confirmSensitiveDialog(page, 'Rotate link', { checkbox: true });
     await expect(page.getByRole('heading', { name: /invitation link rotated/i })).toBeVisible();
     const newLink = await page.getByLabel('Invitation link', { exact: true }).inputValue();
@@ -432,11 +433,12 @@ test.describe('Phase 2.2 — staff invitations', () => {
 
     await loginAs(page, ADMIN_A);
     await page.goto('/hospital/invitations');
-    await page
-      .locator('tr', { hasText: email })
-      .first()
-      .getByRole('button', { name: /^revoke$/i })
-      .click();
+    const revokeCard = page
+      .locator('div')
+      .filter({ hasText: email })
+      .filter({ has: page.getByRole('button', { name: /^revoke$/i }) })
+      .last();
+    await revokeCard.getByRole('button', { name: /^revoke$/i }).click();
     await confirmSensitiveDialog(page, 'Revoke invitation', {
       reason: 'Sent to the wrong address during e2e setup.',
       checkbox: true,
