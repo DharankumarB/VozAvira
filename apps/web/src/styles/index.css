@@ -1,0 +1,74 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+ * Semantic design tokens. Components consume Tailwind mappings
+ * (bg-surface, text-ink, border-line, ...) bound to these variables, so
+ * LIGHT/DARK/SYSTEM preference switching is a data attribute change.
+ * Brand hues stay fixed; only neutrals move between themes.
+ */
+:root {
+  --bg-page: 250 250 252;
+  --surface: 255 255 255;
+  --surface-elevated: 255 255 255;
+  --text-primary: 23 23 37;
+  --text-secondary: 102 112 133;
+  --border: 229 231 235;
+  color-scheme: light;
+}
+
+[data-theme='dark'] {
+  --bg-page: 18 16 30;
+  --surface: 27 24 48;
+  --surface-elevated: 34 30 58;
+  --text-primary: 242 240 250;
+  --text-secondary: 167 163 184;
+  --border: 58 52 84;
+  color-scheme: dark;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  @apply bg-page text-ink font-sans antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* Visible, consistent focus for keyboard users (WCAG 2.4.7 / 2.2 focus appearance). */
+:focus-visible {
+  outline: 2px solid #7950d4;
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+[data-theme='dark'] :focus-visible {
+  outline-color: #a685e8;
+}
+
+::selection {
+  background: #7950d4;
+  color: #ffffff;
+}
+
+/* Reduced motion: disable smooth scroll and non-essential animation. */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Thin, theme-aware scrollbars for sidebars/panels. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(var(--border)) transparent;
+}

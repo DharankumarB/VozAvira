@@ -1,0 +1,101 @@
+# Testing
+
+## Suites at a glance
+
+| Suite                | Location                                  | Engine                          | Tests | Needs external services? |
+| -------------------- | ----------------------------------------- | ------------------------------- | ----- | ------------------------ |
+| Shared contracts     | `packages/shared/tests/permissions.test.ts` | Vitest                          | 13    | No                       |
+| API unit + integration | `apps/api/tests/unit`, `tests/integration` | Vitest + Supertest (in-memory repo, fake token verifier) | 70 | No |
+| Migration proof      | `apps/api/tests/db/migration.test.ts`     | Vitest + PGlite (embedded PostgreSQL) | 6 | No server needed |
+| Prisma-over-TCP      | `apps/api/tests/db/prisma.integration.test.ts` | Vitest + real Prisma Client | — | Yes: `TEST_DATABASE_URL` after `migrate deploy` |
+| Web component        | `apps/web/src/**/*.test.tsx`              | Vitest + React Testing Library  | 29    | No                       |
+| Web e2e              | `apps/web/tests/e2e/*.spec.ts`            | Playwright (chromium + mobile-chrome projects) | 54 listed | Yes: API + PostgreSQL + Auth emulator |
+
+Run everything that needs no services:
+
+```bash
+npm run test            # shared + API + web (118 tests)
+npm run test:db --workspace=@vozavira/api   # +6 migration proofs
+```
+
+## What each suite proves
+
+- **Shared** — permission matrix invariants (deny-by-default facts, platform
+  admin excluded from clinical permissions, `PRIVILEGED_ROLES`).
+- **API integration** — route-level behaviour end to end through Express:
+  token errors (expired/invalid/revoked), fail-closed unconfigured auth,
+  sync idempotency, disabled/suspended account matrices, unverified-email
+  gating, strict-schema mass-assignment rejections, tenant isolation
+  (Hospital A vs B fixtures, cross-tenant 403s), membership provisioning
+  (incl. doctor-profile auto-creation as `UNVERIFIED`), audit writes,
+  deterministic Prisma-error mapping (P2002→409, P2025→404), generic 500s.
+  The verifier is a faithful fake — it proves middleware/service logic, not
+  live Firebase cryptography.
+- **Migration proof** — the checked-in `migration.sql` physically applies to
+  an empty embedded PostgreSQL and enforces uniques/FKs/cascades/defaults.
+- **Prisma-over-TCP** — the real Prisma Client against real PostgreSQL
+  (exercises generated client + repositories end to end). CI-only by design.
+- **Web component** — auth forms (validation, show/hide password, terms,
+  enumeration-safe reset), patient-only registration (no role picker),
+  session restoration and route guards (unauthenticated redirect with
+  `next`, wrong-role 403, unverified gating), mobile drawer navigation,
+  profile persistence through the API contract, landing anchors/FAQ.
+  Firebase and the API client are mocked at the module boundary.
+- **Playwright e2e** — real browser journeys against the built frontend:
+  landing + anchors + legal pages, client-side auth validation, responsive
+  overflow checks at 320–1920 px, and (with seeded staging) patient/doctor/
+  receptionist/hospital-admin/platform-admin journeys incl. session restore,
+  profile persistence, cross-tenant API rejection, and a retryable UI error
+  state when the API fails.
+
+## CI mapping (`.github/workflows/ci.yml`)
+
+| Job            | Steps                                                                 |
+| -------------- | --------------------------------------------------------------------- |
+| `lint-format`  | `npm run format:check`, `npm run lint`                                |
+| `typecheck`    | shared build + `prisma generate` + strict typecheck everywhere        |
+| `unit-tests`   | shared, API, PGlite migration, web suites                             |
+| `database`     | Postgres 16 service: `migrate deploy` on empty DB, `migrate diff` drift check vs shadow DB, seed smoke, Prisma-over-TCP suite |
+| `build`        | `npm run build` (shared + API + web production builds)                |
+| `security`     | `npm audit --audit-level=high` (tree currently audits clean: 0 findings) |
+| `e2e`          | Postgres + Firebase Auth emulator + built API + Playwright install + full e2e run; report uploaded on failure |
+
+No job uses `continue-on-error`. Branch protection should require all seven
+checks before merge (repository setting, not expressible in-tree).
+
+## Running e2e locally
+
+Playwright needs three backing services — the specs skip workspace journeys
+(with the seed reason printed) when staging is absent, but landing/auth/
+responsive specs still run:
+
+```bash
+# terminal 1: database + migrations (see docs/SETUP.md)
+# terminal 2: auth emulator
+npx firebase-tools emulators:start --only auth
+# terminal 3: API against the migrated DB, emulator verification on
+FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 npm run dev:api
+# terminal 4: browser tests (builds the web app with demo Firebase config)
+npx playwright install chromium   # once
+VITE_FIREBASE_API_KEY=demo VITE_FIREBASE_AUTH_DOMAIN=demo.firebaseapp.com \
+VITE_FIREBASE_PROJECT_ID=vozavira-e2e VITE_FIREBASE_APP_ID=1:0:web:demo \
+VITE_FIREBASE_AUTH_EMULATOR_URL=http://127.0.0.1:9099 \
+VITE_API_BASE_URL=http://localhost:4000/api/v1 \
+npm run test:e2e
+```
+
+`tests/e2e/global-setup.ts` seeds emulator users through the real backend
+sync + direct-DB role grants (the operator paths), then writes
+`tests/e2e/.seeded.json` (git-ignored). CI's `e2e` job does exactly this.
+
+## Honest limitations
+
+- The authoring sandbox for Phase 1 had no browser binaries, no PostgreSQL
+  server, no Java, and no route to Prisma engine downloads. The Playwright
+  and Prisma-over-TCP suites are wired into CI (above) and have now executed
+  and passed there (`database` and `e2e` jobs). Live-Firebase verification
+  has **not** been performed and must not be claimed; the emulator path is
+  the verified substitute. Everything listed as “no services needed” was
+  executed locally and passes (118 + 6 tests, typechecks, builds, lint).
+- No test is skipped in the mandatory suites. E2E workspace specs skip only
+  when the staging seed is unavailable, always with a printed reason.

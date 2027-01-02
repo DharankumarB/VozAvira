@@ -1,0 +1,12 @@
+import { defineConfig } from 'vitest/config';
+
+// Prisma-over-PostgreSQL suite (requires TEST_DATABASE_URL + migrate deploy).
+// Kept separate from the default and PGlite suites so a missing test database
+// can never be mistaken for a passing run. See docs/TESTING.md.
+export default defineConfig({
+  test: {
+    environment: 'node',
+    include: ['tests/db/prisma.integration.test.ts'],
+    testTimeout: 60_000,
+  },
+});

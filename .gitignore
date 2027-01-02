@@ -1,0 +1,30 @@
+# Dependencies & builds
+node_modules/
+dist/
+build/
+coverage/
+playwright-report/
+test-results/
+apps/web/tests/e2e/.seeded.json
+.turbo/
+.vite/
+*.tsbuildinfo
+
+# Environment / secrets — never commit
+.env
+.env.*
+!.env.example
+*.pem
+*service-account*.json
+firebase-adminsdk*.json
+
+# Logs & OS
+*.log
+.DS_Store
+Thumbs.db
+
+# Local tooling
+.firebase/
+.idea/
+.vscode/*
+!.vscode/extensions.json
